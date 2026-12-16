@@ -163,6 +163,63 @@
       flex-wrap: wrap;
     }
 
+    .mobile-log-btn {
+      display: none;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-dark);
+      background-color: var(--obsidian-soft);
+      color: var(--ink-dark);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mobile-log-btn[aria-selected="true"] {
+      border-color: var(--gold-dark);
+      color: var(--gold-dark);
+    }
+
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 45;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      background-color: var(--obsidian);
+      border-top: 2px solid var(--crimson);
+    }
+
+    .bottom-tab {
+      min-height: 56px;
+      padding: 6px 4px;
+      border: 0;
+      border-top: 3px solid transparent;
+      background: transparent;
+      color: var(--ink-muted-dark);
+      font-size: 0.75rem;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .bottom-tab[aria-selected="true"] {
+      color: var(--gold-dark);
+      border-top-color: var(--gold-dark);
+      background-color: rgba(255, 255, 255, 0.05);
+    }
+
+    @media (max-width: 680px) {
+      .topbar-tabs { display: none !important; }
+      .mobile-log-btn { display: inline-flex; align-items: center; }
+      .bottom-nav { display: grid; }
+      main.container { padding-bottom: 84px; }
+      .toast { bottom: 72px !important; }
+    }
+
     .store-status-pill {
       display: inline-flex;
       align-items: center;
@@ -1201,6 +1258,7 @@
         </div>
 
         <div class="topbar-controls">
+          <button type="button" class="mobile-log-btn" data-mobile-tab="bitacora" aria-selected="false">Bitácora</button>
           <span class="store-status-pill" id="store-status-pill">
             <span class="status-indicator" aria-hidden="true"></span>
             <span id="store-status-text">Tienda abierta</span>
@@ -1474,6 +1532,13 @@
     </form>
   </dialog>
 
+  <nav class="bottom-nav" aria-label="Navegación móvil">
+    <button type="button" class="bottom-tab" data-mobile-tab="operacion" aria-selected="true">Operación</button>
+    <button type="button" class="bottom-tab" data-mobile-tab="venta" aria-selected="false">Venta</button>
+    <button type="button" class="bottom-tab" data-mobile-tab="inventario" aria-selected="false">Stock</button>
+    <button type="button" class="bottom-tab" data-mobile-tab="finanzas" aria-selected="false">Finanzas</button>
+  </nav>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script>
@@ -1715,10 +1780,17 @@
           t.tabIndex = selected ? 0 : -1;
           if (selected && focusTab) t.focus();
         });
+        document.querySelectorAll('[data-mobile-tab]').forEach((btn) => {
+          btn.setAttribute('aria-selected', String(btn.dataset.mobileTab === key));
+        });
         Object.keys(el.panels).forEach((k) => {
           el.panels[k].hidden = k !== key;
         });
       }
+
+      document.querySelectorAll('[data-mobile-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => activateTab(btn.dataset.mobileTab, false));
+      });
 
       const tabKeyById = {
         'tab-operacion': 'operacion',

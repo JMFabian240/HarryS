@@ -72,6 +72,32 @@
     .state-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--visor); }
     .btn-pause { min-height: 44px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--turbine); background: transparent; color: var(--turbine); font-weight: 700; font-size: 13px; }
     .btn-pause:hover { background: var(--turbine); color: var(--hull-dark); }
+    .mobile-log-btn { display: none; min-height: 44px; padding: 0 12px; border-radius: 6px; border: 1px solid #355573; background: var(--hull-navy); color: #dce6ef; font-weight: 700; font-size: 13px; }
+    .mobile-log-btn[aria-selected="true"] { border-color: var(--turbine); color: var(--turbine); }
+
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 30;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      background: var(--hull-dark);
+      border-top: 2px solid var(--turbine);
+    }
+    .bottom-tab {
+      min-height: 56px;
+      padding: 6px 4px;
+      border: 0;
+      border-top: 3px solid transparent;
+      background: transparent;
+      color: #b8c9d8;
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      text-align: center;
+    }
+    .bottom-tab[aria-selected="true"] { color: var(--turbine); border-top-color: var(--turbine); background: rgba(255,255,255,.05); }
 
     .workspace { max-width: 1360px; margin: 0 auto; padding: 24px clamp(16px, 3vw, 40px) 48px; }
     .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px; margin-bottom: 18px; }
@@ -214,6 +240,11 @@
       .work-grid, .sale-grid, .finance-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 680px) {
+      .nav-tabs { display: none; }
+      .mobile-log-btn { display: inline-flex; align-items: center; }
+      .bottom-nav { display: grid; }
+      .workspace { padding-bottom: 84px; }
+      .toast { bottom: 72px; }
       .order-row { grid-template-columns: 80px minmax(0, 1fr) auto; gap: 6px 10px; }
       .order-row .order-kind { grid-column: 1 / 3; }
       .order-row .window { grid-column: 1 / 3; }
@@ -249,6 +280,7 @@
       </nav>
 
       <div class="top-controls">
+        <button class="mobile-log-btn" type="button" data-target="bitacora" aria-selected="false">Bitácora</button>
         <div class="state-pill" id="store-state" aria-live="polite"><span class="state-dot"></span><strong>Abierta · 17:30</strong></div>
         <button class="btn-pause" id="pause-store" type="button">Pausar tienda</button>
       </div>
@@ -403,6 +435,13 @@
     </form>
   </dialog>
 
+  <nav class="bottom-nav" aria-label="Navegación móvil">
+    <button class="bottom-tab" type="button" data-target="operacion" aria-selected="true">Operación</button>
+    <button class="bottom-tab" type="button" data-target="venta" aria-selected="false">Venta</button>
+    <button class="bottom-tab" type="button" data-target="inventario" aria-selected="false">Stock</button>
+    <button class="bottom-tab" type="button" data-target="finanzas" aria-selected="false">Finanzas</button>
+  </nav>
+
   <div class="toast" id="toast" role="status" aria-live="polite"><strong></strong><span></span></div>
 
   <script>
@@ -453,7 +492,7 @@
     }
 
     function switchPanel(id) {
-      $$('.nav-tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.target === id)));
+      $$('[data-target]').forEach(t => t.setAttribute('aria-selected', String(t.dataset.target === id)));
       $$('.panel').forEach(p => { p.hidden = p.id !== id; });
     }
     $$('.nav-tab').forEach((t, idx, all) => {
@@ -466,6 +505,7 @@
         next.focus(); switchPanel(next.dataset.target);
       });
     });
+    $$('.bottom-tab, .mobile-log-btn').forEach(b => b.addEventListener('click', () => switchPanel(b.dataset.target)));
 
     function applyPause(paused) {
       document.body.classList.toggle('store-paused', paused);

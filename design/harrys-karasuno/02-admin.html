@@ -84,36 +84,26 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* ── App Shell (Coach's Left Rail + Console Main) ── */
+    /* ── App Shell (Topbar Horizontal + Bottom Nav Mobile) ── */
     .console-shell {
-      display: grid;
-      grid-template-columns: 1fr;
+      display: block;
       min-height: 100vh;
     }
 
-    @media (min-width: 960px) {
-      .console-shell {
-        grid-template-columns: 236px minmax(0, 1fr);
-      }
-    }
-
-    /* ── Crow-Black Left Rail ── */
+    /* ── Crow-Black Horizontal Topbar ── */
     .coach-rail {
       background: var(--crow-950);
       color: var(--chalk);
       border-bottom: 3px solid var(--orange-court);
+      position: sticky;
+      top: 0;
+      z-index: 40;
       display: flex;
-      flex-direction: column;
-    }
-
-    @media (min-width: 960px) {
-      .coach-rail {
-        border-bottom: 0;
-        border-right: 1px solid var(--crow-750);
-        position: sticky;
-        top: 0;
-        height: 100vh;
-      }
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      padding: 8px 16px;
     }
 
     .rail-brand {
@@ -121,8 +111,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--crow-750);
+      padding: 4px 0;
     }
 
     .rail-brand-left {
@@ -162,17 +151,69 @@
     .rail-tablist {
       display: flex;
       flex-direction: row;
-      overflow-x: auto;
-      scrollbar-width: thin;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
     }
 
-    @media (min-width: 960px) {
-      .rail-tablist {
-        flex-direction: column;
-        overflow-x: visible;
-        padding-top: 8px;
-        flex: 1;
-      }
+    .rail-footer { display: none !important; }
+
+    .mobile-log-btn {
+      display: none;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--crow-750);
+      background: var(--crow-850);
+      color: var(--chalk);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mobile-log-btn[aria-selected="true"] {
+      border-color: var(--orange-court);
+      color: var(--orange-court);
+    }
+
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 45;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      background: var(--crow-950);
+      border-top: 3px solid var(--orange-court);
+    }
+
+    .bottom-tab {
+      min-height: 56px;
+      padding: 6px 4px;
+      border: 0;
+      border-top: 3px solid transparent;
+      background: transparent;
+      color: var(--muted-dark);
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .bottom-tab[aria-selected="true"] {
+      color: var(--orange-court);
+      border-top-color: var(--orange-court);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    @media (max-width: 680px) {
+      .rail-brand { width: 100%; }
+      .rail-tablist { display: none !important; }
+      .mobile-log-btn { display: inline-flex; align-items: center; }
+      .bottom-nav { display: grid; }
+      .console-shell { padding-bottom: 84px; }
+      .toast-region { bottom: 72px !important; }
     }
 
     .rail-tab {
@@ -1310,6 +1351,7 @@
             <div class="rail-sub">Consola única</div>
           </div>
         </div>
+        <button type="button" class="mobile-log-btn" data-mobile-tab="bitacora" aria-selected="false">Bitácora</button>
         <span class="mono" style="font-size: 12px; color: var(--orange-court);">ADMIN</span>
       </div>
 
@@ -1675,6 +1717,13 @@
     </form>
   </dialog>
 
+  <nav class="bottom-nav" aria-label="Navegación móvil">
+    <button type="button" class="bottom-tab" data-mobile-tab="operacion" aria-selected="true">Operación</button>
+    <button type="button" class="bottom-tab" data-mobile-tab="venta" aria-selected="false">Venta</button>
+    <button type="button" class="bottom-tab" data-mobile-tab="inventario" aria-selected="false">Stock</button>
+    <button type="button" class="bottom-tab" data-mobile-tab="finanzas" aria-selected="false">Finanzas</button>
+  </nav>
+
   <!-- Toast Region -->
   <div class="toast-region" aria-live="polite" aria-atomic="true" id="toast-region"></div>
 
@@ -1848,10 +1897,17 @@
           btn.tabIndex = active ? 0 : -1;
           if (active && focusTab) btn.focus();
         });
+        document.querySelectorAll('[data-mobile-tab]').forEach(btn => {
+          btn.setAttribute('aria-selected', btn.dataset.mobileTab === tabKey ? 'true' : 'false');
+        });
         Object.entries(tabPanels).forEach(([k, el]) => {
           el.hidden = k !== tabKey;
         });
       }
+
+      document.querySelectorAll('[data-mobile-tab]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.mobileTab, false));
+      });
 
       tabButtons.forEach((btn, idx) => {
         btn.addEventListener('click', () => switchTab(btn.dataset.tab, false));
