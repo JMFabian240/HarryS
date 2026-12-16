@@ -1,0 +1,20 @@
+{
+  "title": "Harry´S — Propuesta Karasuno (Club de Voleibol)",
+  "brief": "Dos vistas responsivas para Harry´S inspiradas en la estética atlética de marcador y cancha de Karasuno High (Haikyuu!!): negro cuervo, naranja de cancha y duela clara. Incluye una tienda pública de ritmo ágil con geometría de cancha y dorsales de catálogo, y una consola de entrenador con tablero de métricas, ventanas del día, inventario, venta directa, finanzas y bitácora.",
+  "artboards": [
+    {
+      "file": "01-tienda.html",
+      "title": "Tienda pública — Marcador y cancha",
+      "tradeoff": "Un héroe compacto con cinta de marcador superior y geometría limpia de cancha establece carácter atlético sin desplazar el catálogo; prioriza velocidad de selección, filtros claros y flujo de orden presencial sin pasarelas en línea.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-admin.html",
+      "title": "Panel de administración — Consola del entrenador",
+      "tradeoff": "El riel lateral negro cuervo con barra naranja activa y la franja superior de marcador condensan KPIs, ventanas y operación diaria en el primer viewport; sacrifica decoración para acelerar cobros, edición de artículos y control de inventario.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

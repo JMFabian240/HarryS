@@ -1,0 +1,2107 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Harry´S — Tienda estudiantil · Karasuno Court</title>
+  <style>
+    :root {
+      --crow-950: #121316;
+      --crow-850: #1e2026;
+      --crow-750: #2b2e36;
+      --orange-court: #f26419;
+      --orange-court-hover: #ff7830;
+      --orange-ink: #b54106;
+      --orange-tint: #fff1e8;
+      --maple: #f6f4ef;
+      --chalk: #ffffff;
+      --court-line: #d8cbb8;
+      --court-line-strong: #bfa98c;
+      --ink-light: #121316;
+      --muted-light: #4c5059;
+      --muted-dark: #c4c8d1;
+      --ok: #1f6e58;
+      --ok-soft: #e6f4ef;
+      --ok-on-dark: #6ee0bc;
+      --danger: #b02a2a;
+      --danger-soft: #fdecec;
+
+      --font-display: "Trebuchet MS", "Arial Narrow", "Impact", sans-serif;
+      --font-body: "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "Consolas", "SFMono-Regular", monospace;
+
+      --radius-sm: 6px;
+      --radius-md: 12px;
+      --radius-lg: 14px;
+      --shadow-card: 0 10px 24px -14px rgba(18, 19, 22, 0.22);
+      --shadow-drawer: -12px 0 36px rgba(18, 19, 22, 0.34);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scrollbar-color: var(--court-line-strong) var(--maple);
+    }
+
+    body {
+      margin: 0;
+      min-width: 360px;
+      background-color: var(--maple);
+      color: var(--ink-light);
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.5;
+      caret-color: var(--orange-ink);
+      overflow-x: hidden;
+    }
+
+    ::selection {
+      background: var(--orange-court);
+      color: var(--crow-950);
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--orange-court);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      z-index: 999;
+      background: var(--orange-court);
+      color: var(--crow-950);
+      font-weight: 700;
+      padding: 12px 18px;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+    }
+    .skip-link:focus {
+      left: 12px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding-inline: 16px;
+    }
+
+    @media (min-width: 768px) {
+      .container {
+        padding-inline: 28px;
+      }
+    }
+
+    /* ── Scoreboard Ribbon ── */
+    .scoreboard-ribbon {
+      background: var(--crow-950);
+      color: var(--chalk);
+      border-bottom: 3px solid var(--orange-court);
+      font-size: 13px;
+    }
+
+    .scoreboard-ribbon__inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      padding-block: 8px;
+    }
+
+    .scoreboard-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: var(--chalk);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--ok-on-dark);
+      flex: 0 0 auto;
+    }
+
+    .scoreboard-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 14px;
+      color: var(--muted-dark);
+      font-size: 12px;
+    }
+
+    .scoreboard-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--crow-850);
+      border: 1px solid var(--crow-750);
+      border-radius: 4px;
+      padding: 2px 8px;
+      color: var(--chalk);
+    }
+
+    .scoreboard-pill strong {
+      color: var(--orange-court);
+      font-weight: 700;
+    }
+
+    /* ── Header ── */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--chalk);
+      border-bottom: 1px solid var(--court-line);
+    }
+
+    .header-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-block: 10px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--crow-950);
+      min-height: 44px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: var(--crow-950);
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.05;
+    }
+
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted-light);
+    }
+
+    .header-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 120ms var(--ease-out);
+      white-space: nowrap;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--orange-court);
+      color: var(--crow-950);
+      border-color: var(--orange-court);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--orange-court-hover);
+      border-color: var(--orange-court-hover);
+    }
+
+    .btn-dark {
+      background: var(--crow-950);
+      color: var(--chalk);
+      border-color: var(--crow-950);
+    }
+
+    .btn-dark:hover:not(:disabled) {
+      background: var(--crow-850);
+    }
+
+    .btn-outline {
+      background: var(--chalk);
+      color: var(--crow-950);
+      border-color: var(--court-line-strong);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: var(--maple);
+      border-color: var(--crow-950);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--crow-950);
+      border-color: transparent;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--maple);
+    }
+
+    .btn-danger-outline {
+      background: var(--chalk);
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    .btn-danger-outline:hover:not(:disabled) {
+      background: var(--danger-soft);
+    }
+
+    .cart-count-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--crow-950);
+      color: var(--chalk);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    /* ── Hero (Compact Athletic Court ~480px desktop) ── */
+    .hero {
+      background: var(--crow-950);
+      color: var(--chalk);
+      border-bottom: 4px solid var(--orange-court);
+    }
+
+    .hero-inner {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 28px;
+      align-items: center;
+      padding-block: 34px 38px;
+    }
+
+    @media (min-width: 900px) {
+      .hero-inner {
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+        min-height: 468px;
+        padding-block: 36px;
+        gap: 40px;
+      }
+    }
+
+    .hero-copy h1 {
+      margin: 0 0 14px;
+      font-family: var(--font-display);
+      font-size: clamp(2.5rem, 5.4vw, 4.15rem);
+      font-weight: 800;
+      line-height: 0.96;
+      letter-spacing: -0.025em;
+      text-transform: uppercase;
+      color: var(--chalk);
+      text-wrap: balance;
+    }
+
+    .hero-copy h1 span {
+      color: var(--orange-court);
+    }
+
+    .hero-lead {
+      margin: 0 0 22px;
+      max-width: 52ch;
+      color: var(--muted-dark);
+      font-size: 16px;
+      line-height: 1.55;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .btn-hero-secondary {
+      background: var(--crow-850);
+      color: var(--chalk);
+      border: 1px solid var(--crow-750);
+    }
+
+    .btn-hero-secondary:hover:not(:disabled) {
+      background: var(--crow-750);
+      border-color: var(--orange-court);
+    }
+
+    .hero-scoreboard {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--crow-750);
+      border: 1px solid var(--crow-750);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    .hero-score-cell {
+      background: var(--crow-850);
+      padding: 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .hero-score-label {
+      font-size: 12px;
+      color: var(--muted-dark);
+    }
+
+    .hero-score-value {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--chalk);
+    }
+
+    .hero-score-value--accent {
+      color: var(--orange-court);
+    }
+
+    @media (max-width: 480px) {
+      .hero-scoreboard {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hero-visual {
+      width: 100%;
+      background: var(--crow-850);
+      border: 1px solid var(--crow-750);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    .hero-visual svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 360px;
+    }
+
+    /* ── Catalog Section ── */
+    .catalog-section {
+      padding-block: 44px 56px;
+    }
+
+    .catalog-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 2px solid var(--crow-950);
+      margin-bottom: 22px;
+    }
+
+    .catalog-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.75rem, 3vw, 2.35rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+      line-height: 1.05;
+      color: var(--crow-950);
+    }
+
+    .catalog-note {
+      margin: 6px 0 0;
+      font-size: 14px;
+      color: var(--muted-light);
+    }
+
+    .catalog-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-btn {
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 1px solid var(--court-line-strong);
+      background: var(--chalk);
+      color: var(--crow-950);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+    }
+
+    .filter-btn:hover {
+      border-color: var(--crow-950);
+    }
+
+    .filter-btn[aria-pressed="true"] {
+      background: var(--crow-950);
+      color: var(--chalk);
+      border-color: var(--crow-950);
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1 1 250px;
+      max-width: 360px;
+    }
+
+    .search-box input {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 44px 0 40px;
+      border: 1px solid var(--court-line-strong);
+      border-radius: var(--radius-sm);
+      background: var(--chalk);
+      color: var(--crow-950);
+      font-family: var(--font-body);
+      font-size: 14px;
+    }
+
+    .search-box input::placeholder {
+      color: var(--muted-light);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: var(--muted-light);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 44px;
+      height: 44px;
+      border: 0;
+      background: transparent;
+      color: var(--muted-light);
+      cursor: pointer;
+      display: none;
+      place-items: center;
+    }
+
+    .search-clear.visible {
+      display: grid;
+    }
+
+    /* ── Product Roster Grid ── */
+    .roster-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 680px) {
+      .roster-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 1060px) {
+      .roster-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .product-card {
+      background: var(--chalk);
+      border: 1px solid var(--court-line);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: border-color 150ms var(--ease-out), transform 160ms var(--ease-out);
+    }
+
+    .product-card:hover {
+      border-color: var(--crow-950);
+      transform: translateY(-2px);
+    }
+
+    .product-card__top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--crow-950);
+      color: var(--chalk);
+    }
+
+    .jersey-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--orange-court);
+      letter-spacing: 0.04em;
+    }
+
+    .jersey-tag span {
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted-dark);
+      letter-spacing: 0;
+    }
+
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--crow-850);
+      color: var(--chalk);
+      border: 1px solid var(--crow-750);
+    }
+
+    .tag-pill--remate {
+      background: var(--orange-court);
+      color: var(--crow-950);
+      border-color: var(--orange-court);
+    }
+
+    .product-card__body {
+      padding: 18px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 10px;
+    }
+
+    .product-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1.15;
+      color: var(--crow-950);
+    }
+
+    .product-desc {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted-light);
+      flex: 1;
+    }
+
+    .product-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--court-line);
+    }
+
+    .product-price-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .product-price {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--crow-950);
+      line-height: 1.1;
+    }
+
+    .product-stock {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ok);
+    }
+
+    .product-stock--low {
+      color: var(--orange-ink);
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      background: var(--chalk);
+      border: 1px solid var(--court-line);
+      border-radius: var(--radius-md);
+      padding: 36px 20px;
+      text-align: center;
+    }
+
+    .empty-state h3 {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-size: 22px;
+      color: var(--crow-950);
+    }
+
+    .empty-state p {
+      margin: 0 0 18px;
+      color: var(--muted-light);
+    }
+
+    /* ── Court Rules Strip ── */
+    .rules-strip {
+      background: var(--chalk);
+      border-top: 1px solid var(--court-line);
+      border-bottom: 1px solid var(--court-line);
+      padding-block: 34px;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    @media (min-width: 780px) {
+      .rules-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .rule-item {
+      padding: 16px 18px;
+      background: var(--maple);
+      border: 1px solid var(--court-line);
+      border-radius: var(--radius-md);
+    }
+
+    .rule-item h3 {
+      margin: 0 0 6px;
+      font-family: var(--font-display);
+      font-size: 18px;
+      color: var(--crow-950);
+      text-transform: uppercase;
+    }
+
+    .rule-item p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted-light);
+    }
+
+    /* ── Footer (LFPDPPP / ARCO) ── */
+    .site-footer {
+      background: var(--crow-950);
+      color: var(--muted-dark);
+      padding-block: 34px 40px;
+      font-size: 13px;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 820px) {
+      .footer-grid {
+        grid-template-columns: 1.4fr 1fr;
+        align-items: start;
+      }
+    }
+
+    .footer-title {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-size: 18px;
+      color: var(--chalk);
+      text-transform: uppercase;
+    }
+
+    .footer-text {
+      margin: 0 0 10px;
+      max-width: 70ch;
+      color: var(--muted-dark);
+    }
+
+    .footer-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: var(--muted-dark);
+    }
+
+    .footer-meta strong {
+      color: var(--chalk);
+    }
+
+    /* ── Cart Drawer ── */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(18, 19, 22, 0.56);
+      display: none;
+    }
+
+    .drawer-backdrop.open {
+      display: block;
+    }
+
+    .cart-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 90;
+      width: min(100vw, 420px);
+      background: var(--chalk);
+      box-shadow: var(--shadow-drawer);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 220ms var(--ease-out);
+      visibility: hidden;
+    }
+
+    .cart-drawer.open {
+      transform: translateX(0);
+      visibility: visible;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      background: var(--crow-950);
+      color: var(--chalk);
+      border-bottom: 3px solid var(--orange-court);
+    }
+
+    .drawer-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 20px;
+      text-transform: uppercase;
+    }
+
+    .drawer-close {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--crow-750);
+      background: var(--crow-850);
+      color: var(--chalk);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .drawer-close:hover {
+      border-color: var(--orange-court);
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cart-item {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--court-line);
+      border-radius: var(--radius-sm);
+      background: var(--maple);
+    }
+
+    .cart-item__title {
+      margin: 0 0 4px;
+      font-weight: 700;
+      color: var(--crow-950);
+      font-size: 15px;
+    }
+
+    .cart-item__sub {
+      font-size: 13px;
+      color: var(--muted-light);
+    }
+
+    .qty-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .qty-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--court-line-strong);
+      background: var(--chalk);
+      color: var(--crow-950);
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .qty-btn:hover:not(:disabled) {
+      border-color: var(--crow-950);
+      background: var(--orange-tint);
+    }
+
+    .qty-val {
+      min-width: 28px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .drawer-foot {
+      padding: 16px 20px 20px;
+      border-top: 1px solid var(--court-line);
+      background: var(--chalk);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .drawer-total-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .drawer-total-amount {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      color: var(--crow-950);
+    }
+
+    /* ── Dialogs ── */
+    dialog {
+      width: min(calc(100vw - 24px), 540px);
+      max-height: calc(100vh - 32px);
+      padding: 0;
+      border: 1px solid var(--crow-750);
+      border-radius: var(--radius-md);
+      background: var(--chalk);
+      color: var(--crow-950);
+      box-shadow: 0 24px 48px rgba(18, 19, 22, 0.36);
+      overflow: hidden;
+    }
+
+    dialog::backdrop {
+      background: rgba(18, 19, 22, 0.64);
+    }
+
+    .dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      background: var(--crow-950);
+      color: var(--chalk);
+      border-bottom: 3px solid var(--orange-court);
+    }
+
+    .dialog-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 20px;
+      text-transform: uppercase;
+    }
+
+    .dialog-body {
+      padding: 20px;
+      overflow-y: auto;
+      max-height: calc(100vh - 150px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--crow-950);
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid var(--court-line-strong);
+      border-radius: var(--radius-sm);
+      background: var(--chalk);
+      color: var(--crow-950);
+      font-family: var(--font-body);
+      font-size: 15px;
+    }
+
+    .field-hint {
+      font-size: 12px;
+      color: var(--muted-light);
+    }
+
+    .notice-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--court-line-strong);
+      background: var(--maple);
+      font-size: 13px;
+      color: var(--crow-950);
+    }
+
+    .notice-box--accent {
+      background: var(--orange-tint);
+      border-color: var(--orange-ink);
+    }
+
+    .notice-box--ok {
+      background: var(--ok-soft);
+      border-color: var(--ok);
+    }
+
+    .notice-box--danger {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .summary-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      border: 1px solid var(--court-line);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    .summary-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--court-line);
+      font-size: 14px;
+    }
+
+    .summary-list li:last-child {
+      border-bottom: 0;
+      background: var(--maple);
+      font-weight: 700;
+    }
+
+    .confirm-code-box {
+      background: var(--crow-950);
+      color: var(--chalk);
+      border-radius: var(--radius-sm);
+      padding: 18px;
+      text-align: center;
+      border: 2px solid var(--orange-court);
+    }
+
+    .confirm-code-label {
+      font-size: 12px;
+      color: var(--muted-dark);
+      margin-bottom: 4px;
+    }
+
+    .confirm-code-value {
+      font-family: var(--font-mono);
+      font-size: 36px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--orange-court);
+      line-height: 1.1;
+    }
+
+    .schedule-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    .schedule-table th,
+    .schedule-table td {
+      text-align: left;
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--court-line);
+    }
+
+    .schedule-table th {
+      font-size: 12px;
+      text-transform: uppercase;
+      color: var(--muted-light);
+      background: var(--maple);
+    }
+
+    .dialog-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    /* ── Toast ── */
+    .toast-region {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      z-index: 120;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      background: var(--crow-950);
+      color: var(--chalk);
+      border: 1px solid var(--orange-court);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: var(--shadow-card);
+      max-width: 460px;
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#catalogo">Ir al catálogo</a>
+
+  <!-- Scoreboard Ribbon -->
+  <div class="scoreboard-ribbon" role="region" aria-label="Estado de la tienda">
+    <div class="container scoreboard-ribbon__inner">
+      <div class="scoreboard-status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>Abierta hasta <strong class="mono">17:30</strong> · Miércoles 18 feb</span>
+      </div>
+      <div class="scoreboard-meta">
+        <span class="scoreboard-pill">Siguiente ventana <strong class="mono">14:20—14:50</strong></span>
+        <span class="mono">Actualizado el 18 feb · 12:42</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#catalogo" aria-label="Harry´S inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="4" width="20" height="16" rx="2" stroke="#f26419" stroke-width="2"/>
+            <line x1="12" y1="4" x2="12" y2="20" stroke="#ffffff" stroke-width="2"/>
+            <line x1="6.5" y1="4" x2="6.5" y2="20" stroke="#f26419" stroke-width="1.5" stroke-dasharray="2 2"/>
+            <line x1="17.5" y1="4" x2="17.5" y2="20" stroke="#f26419" stroke-width="1.5" stroke-dasharray="2 2"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Harry´S</span>
+          <span class="brand-sub">Tienda universitaria · L–V</span>
+        </span>
+      </a>
+
+      <nav class="header-nav" aria-label="Acciones principales">
+        <button type="button" class="btn btn-outline" id="open-schedule-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <polyline points="12 7 12 12 15.5 14"/>
+          </svg>
+          <span>Horarios</span>
+        </button>
+
+        <button type="button" class="btn btn-outline" id="open-login-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M5 20a7 7 0 0 1 14 0"/>
+          </svg>
+          <span id="login-btn-label">Iniciar sesión</span>
+        </button>
+
+        <button type="button" class="btn btn-primary" id="open-cart-btn" aria-haspopup="dialog" aria-controls="cart-drawer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M6 7h12l-1 13H7L6 7z"/>
+            <path d="M9 7a3 3 0 0 1 6 0"/>
+          </svg>
+          <span>Bolsa</span>
+          <span class="cart-count-badge" id="cart-badge">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Compact Hero (~480px desktop) -->
+    <section class="hero" aria-label="Bienvenida y estado de cancha">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <h1>Juega tu <span>receso.</span></h1>
+          <p class="hero-lead">
+            Prepara tu orden antes del corte y recoge en ventana con tu código corto. Sin filas y sin cobros en línea: pagas presencialmente en efectivo, transferencia o fiado estudiantil.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#catalogo">Explorar catálogo</a>
+            <button type="button" class="btn btn-hero-secondary" id="hero-schedule-btn">Ver ventanas de entrega</button>
+          </div>
+
+          <div class="hero-scoreboard" aria-label="Marcador operativo">
+            <div class="hero-score-cell">
+              <span class="hero-score-label">Próximo corte</span>
+              <span class="hero-score-value hero-score-value--accent">13:50</span>
+            </div>
+            <div class="hero-score-cell">
+              <span class="hero-score-label">Ventana activa</span>
+              <span class="hero-score-value">14:20—14:50</span>
+            </div>
+            <div class="hero-score-cell">
+              <span class="hero-score-label">Fecha oficial</span>
+              <span class="hero-score-value">2026-02-18</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clean Geometric Volleyball Court & Net SVG -->
+        <div class="hero-visual" aria-hidden="true">
+          <svg viewBox="0 0 520 340" fill="none" xmlns="http://www.w3.org/2000/svg" role="img">
+            <!-- Outer maple court slab -->
+            <rect x="14" y="16" width="492" height="308" rx="10" fill="#121316" stroke="#f26419" stroke-width="2.5"/>
+            <!-- Inner court floor -->
+            <rect x="42" y="42" width="436" height="256" fill="#23262e" stroke="#f6f4ef" stroke-width="2.5"/>
+            <!-- Attack zone highlight (Karasuno orange court) -->
+            <rect x="182" y="43.5" width="156" height="253" fill="#f26419" fill-opacity="0.16"/>
+            <!-- Left & Right 3m attack lines -->
+            <line x1="182" y1="42" x2="182" y2="298" stroke="#f26419" stroke-width="2.5"/>
+            <line x1="338" y1="42" x2="338" y2="298" stroke="#f26419" stroke-width="2.5"/>
+            <!-- Attack line extension dashes -->
+            <line x1="182" y1="26" x2="182" y2="38" stroke="#f6f4ef" stroke-width="2"/>
+            <line x1="182" y1="302" x2="182" y2="314" stroke="#f6f4ef" stroke-width="2"/>
+            <line x1="338" y1="26" x2="338" y2="38" stroke="#f6f4ef" stroke-width="2"/>
+            <line x1="338" y1="302" x2="338" y2="314" stroke="#f6f4ef" stroke-width="2"/>
+
+            <!-- Center net band & clean geometric mesh -->
+            <rect x="252" y="28" width="16" height="284" fill="#121316" stroke="#f6f4ef" stroke-width="2"/>
+            <line x1="260" y1="28" x2="260" y2="312" stroke="#f26419" stroke-width="2"/>
+            <line x1="252" y1="68" x2="268" y2="68" stroke="#f6f4ef" stroke-width="1.5"/>
+            <line x1="252" y1="108" x2="268" y2="108" stroke="#f6f4ef" stroke-width="1.5"/>
+            <line x1="252" y1="148" x2="268" y2="148" stroke="#f6f4ef" stroke-width="1.5"/>
+            <line x1="252" y1="188" x2="268" y2="188" stroke="#f6f4ef" stroke-width="1.5"/>
+            <line x1="252" y1="228" x2="268" y2="228" stroke="#f6f4ef" stroke-width="1.5"/>
+            <line x1="252" y1="268" x2="268" y2="268" stroke="#f6f4ef" stroke-width="1.5"/>
+            <!-- Net posts -->
+            <circle cx="260" cy="24" r="6" fill="#f26419"/>
+            <circle cx="260" cy="316" r="6" fill="#f26419"/>
+
+            <!-- Jersey stripe bands (top-left & bottom-right) -->
+            <rect x="58" y="58" width="96" height="8" fill="#f26419"/>
+            <rect x="58" y="70" width="96" height="3" fill="#f6f4ef"/>
+            <rect x="366" y="274" width="96" height="8" fill="#f26419"/>
+            <rect x="366" y="267" width="96" height="3" fill="#f6f4ef"/>
+
+            <!-- Geometric court trajectory arc -->
+            <path d="M112 222 Q 214 96 376 154" stroke="#f26419" stroke-width="3" stroke-dasharray="8 6" fill="none"/>
+            <circle cx="376" cy="154" r="14" fill="#f6f4ef" stroke="#121316" stroke-width="2.5"/>
+            <path d="M364 149 Q 376 156 388 149" stroke="#f26419" stroke-width="2" fill="none"/>
+            <path d="M364 159 Q 376 152 388 159" stroke="#121316" stroke-width="2" fill="none"/>
+
+            <!-- Scoreboard jersey numerals -->
+            <text x="64" y="266" fill="#f6f4ef" font-family="Consolas, monospace" font-size="38" font-weight="700">10</text>
+            <text x="394" y="102" fill="#f26419" font-family="Consolas, monospace" font-size="32" font-weight="700">09</text>
+            <text x="64" y="286" fill="#c4c8d1" font-family="Consolas, monospace" font-size="12">SET 02 · 14:20</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Catalog -->
+    <section class="catalog-section" id="catalogo" aria-labelledby="catalogo-heading">
+      <div class="container">
+        <div class="catalog-head">
+          <div>
+            <h2 id="catalogo-heading">Catálogo del día</h2>
+            <p class="catalog-note">Precios en MXN · Máximo 5 unidades por producto en órdenes en línea.</p>
+          </div>
+          <span class="mono" style="font-size: 13px; color: var(--muted-light);" id="catalog-count">5 productos disponibles</span>
+        </div>
+
+        <div class="catalog-controls">
+          <div class="filter-group" role="group" aria-label="Filtrar por categoría">
+            <button type="button" class="filter-btn" data-filter="Todo" aria-pressed="true">Todo</button>
+            <button type="button" class="filter-btn" data-filter="Bebidas" aria-pressed="false">Bebidas</button>
+            <button type="button" class="filter-btn" data-filter="Snacks" aria-pressed="false">Snacks</button>
+            <button type="button" class="filter-btn" data-filter="Del día" aria-pressed="false">Del día</button>
+            <button type="button" class="filter-btn" data-filter="Remate" aria-pressed="false">Remate</button>
+          </div>
+
+          <div class="search-box">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/>
+              <line x1="16.5" y1="16.5" x2="21" y2="21"/>
+            </svg>
+            <label class="sr-only" for="catalog-search">Buscar producto</label>
+            <input type="search" id="catalog-search" placeholder="Buscar bebida o snack..." autocomplete="off">
+            <button type="button" class="search-clear" id="search-clear" aria-label="Limpiar búsqueda">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                <line x1="6" y1="6" x2="18" y2="18"/>
+                <line x1="18" y1="6" x2="6" y2="18"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="roster-grid" id="product-grid" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Operational Rules Summary -->
+    <section class="rules-strip" aria-label="Cómo funciona Harry´S">
+      <div class="container rules-grid">
+        <div class="rule-item">
+          <h3>Código corto en entrega</h3>
+          <p>Al confirmar recibes un código de 6 caracteres (como <span class="mono">HD-X7A</span>). Solo dilo en mostrador; no usamos códigos QR ni pagos en línea.</p>
+        </div>
+        <div class="rule-item">
+          <h3>Ventana de gracia (RN-15)</h3>
+          <p>Puedes cancelar tu orden sin penalización dentro de los primeros 5 minutos después de confirmarla.</p>
+        </div>
+        <div class="rule-item">
+          <h3>Consulta sin conexión</h3>
+          <p>Si pierdes señal en el campus, puedes seguir viendo este catálogo y tus códigos activos. <span class="mono">Actualizado el 18 feb · 12:42</span>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <h2 class="footer-title">Aviso de privacidad · LFPDPPP (ARCO)</h2>
+        <p class="footer-text">
+          Harry´S trata únicamente tu nombre de usuario estudiantil, correo institucional e historial de órdenes y saldos para gestionar entregas presenciales y control de fiado. Puedes ejercer tus derechos de Acceso, Rectificación, Cancelación y Oposición (ARCO) directamente en mostrador o vía correo de administración conforme a la LFPDPPP.
+        </p>
+      </div>
+      <div class="footer-meta">
+        <span><strong>Horario oficial:</strong> Lunes a viernes · 09:00 a 17:30</span>
+        <span><strong>Zona horaria:</strong> <span class="mono">America/Mexico_City</span></span>
+        <span><strong>Sincronización:</strong> <span class="mono">Actualizado el 18 feb · 12:42</span></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Cart Drawer -->
+  <div class="drawer-backdrop" id="cart-backdrop" aria-hidden="true"></div>
+  <aside class="cart-drawer" id="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" aria-hidden="true">
+    <div class="drawer-head">
+      <h2 id="cart-drawer-title">Tu bolsa</h2>
+      <button type="button" class="drawer-close" id="close-cart-btn" aria-label="Cerrar bolsa">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18"/>
+          <line x1="18" y1="6" x2="6" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="cart-items"></div>
+    <div class="drawer-foot">
+      <div class="drawer-total-row">
+        <span>Total estimado</span>
+        <span class="drawer-total-amount" id="cart-subtotal">$0</span>
+      </div>
+      <button type="button" class="btn btn-primary" id="proceed-checkout-btn" disabled>Continuar al resumen</button>
+    </div>
+  </aside>
+
+  <!-- Checkout Dialog -->
+  <dialog id="checkout-dialog" aria-labelledby="checkout-title">
+    <div class="dialog-head">
+      <h2 id="checkout-title">Confirmar orden</h2>
+      <button type="button" class="drawer-close" data-close-dialog="checkout-dialog" aria-label="Cerrar confirmación">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18"/>
+          <line x1="18" y1="6" x2="6" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-body" id="checkout-content">
+      <!-- Form State -->
+      <div id="checkout-form-view">
+        <div id="checkout-auth-gate" class="notice-box notice-box--accent" hidden>
+          <strong>Sesión requerida para confirmar.</strong> Inicia sesión con tu cuenta estudiantil (demo: <span class="mono">@luna.r</span>) para generar tu código corto.
+          <div style="margin-top: 10px;">
+            <button type="button" class="btn btn-dark" id="checkout-open-login-btn">Iniciar sesión ahora</button>
+          </div>
+        </div>
+
+        <div id="checkout-signed-badge" class="notice-box notice-box--ok" hidden>
+          Orden vinculada a <strong class="mono" id="checkout-user-handle">@luna.r</strong> · Pago presencial al recoger.
+        </div>
+
+        <div>
+          <h3 style="margin: 0 0 8px; font-size: 14px; text-transform: uppercase; color: var(--muted-light);">Resumen de artículos</h3>
+          <ul class="summary-list" id="checkout-summary-list"></ul>
+        </div>
+
+        <form id="checkout-form" novalidate style="display: flex; flex-direction: column; gap: 14px;">
+          <div class="field">
+            <label for="mode">Modalidad</label>
+            <select id="mode" name="mode">
+              <option value="Compra">Compra (siguiente ventana de hoy)</option>
+              <option value="Apartado">Apartado (ventanas disponibles hoy)</option>
+              <option value="Pedido">Pedido (ventanas de mañana jueves 19 feb)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="window">Ventana de entrega</label>
+            <select id="window" name="window"></select>
+            <span class="field-hint">Zona horaria oficial: America/Mexico_City · Corte 30 min antes de cada ventana.</span>
+          </div>
+
+          <div class="notice-box">
+            <strong>Regla de cancelación (RN-15):</strong> tienes 5 minutos de gracia tras confirmar para cancelar sin penalización. El pago se liquida en mostrador (efectivo, transferencia o fiado).
+          </div>
+
+          <div class="dialog-actions">
+            <button type="button" class="btn btn-outline" data-close-dialog="checkout-dialog">Volver</button>
+            <button type="submit" class="btn btn-primary" id="confirm-order-btn">Confirmar y generar código</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Confirmation State (HD-X7A) -->
+      <div id="checkout-confirm-view" hidden style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="confirm-code-box">
+          <div class="confirm-code-label">TU CÓDIGO CORTO DE ENTREGA</div>
+          <div class="confirm-code-value" id="confirm-code">HD-X7A</div>
+        </div>
+
+        <div class="notice-box notice-box--ok" id="confirm-meta"></div>
+
+        <div class="notice-box" id="confirm-grace-box">
+          <strong>Cancelación sin penalización (RN-15):</strong> disponible durante los primeros 5 minutos después de confirmar.
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-danger-outline" id="cancel-grace-btn">Cancelar orden (5 min)</button>
+          <button type="button" class="btn btn-dark" data-close-dialog="checkout-dialog">Listo</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Schedule Dialog -->
+  <dialog id="schedule-dialog" aria-labelledby="schedule-title">
+    <div class="dialog-head">
+      <h2 id="schedule-title">Horarios y ventanas</h2>
+      <button type="button" class="drawer-close" data-close-dialog="schedule-dialog" aria-label="Cerrar horarios">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18"/>
+          <line x1="18" y1="6" x2="6" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <p style="margin: 0; font-size: 14px; color: var(--muted-light);">
+        Servicio presencial de lunes a viernes de <strong class="mono">09:00 a 17:30</strong> (<span class="mono">America/Mexico_City</span>). Hoy: <strong>Miércoles 18 feb · 2026-02-18</strong>.
+      </p>
+      <table class="schedule-table">
+        <thead>
+          <tr>
+            <th>Ventana</th>
+            <th>Corte de orden</th>
+            <th>Estado hoy</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="mono"><strong>12:30—13:00</strong></td>
+            <td class="mono">12:00</td>
+            <td>Cerrada</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>14:20—14:50</strong></td>
+            <td class="mono">13:50</td>
+            <td style="color: var(--ok); font-weight: 700;">Siguiente activa</td>
+          </tr>
+          <tr>
+            <td class="mono"><strong>16:30—17:00</strong></td>
+            <td class="mono">16:00</td>
+            <td>Programada</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="notice-box">
+        Las órdenes no recogidas expiran entre 1 y 2 h después del cierre de su ventana (salvo pausa operativa de tienda).
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-dark" data-close-dialog="schedule-dialog">Entendido</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Login Dialog (NOT pre-filled) -->
+  <dialog id="login-dialog" aria-labelledby="login-title">
+    <div class="dialog-head">
+      <h2 id="login-title">Acceso estudiantil</h2>
+      <button type="button" class="drawer-close" data-close-dialog="login-dialog" aria-label="Cerrar inicio de sesión">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18"/>
+          <line x1="18" y1="6" x2="6" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <form id="login-form" novalidate style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="notice-box">
+          Acceso con usuario y contraseña propios (sin OAuth). Para probar la demo, escribe el usuario <strong class="mono">@luna.r</strong> y cualquier contraseña de al menos 4 caracteres.
+        </div>
+
+        <div class="field">
+          <label for="login-handle">Usuario estudiantil</label>
+          <input type="text" id="login-handle" name="handle" placeholder="@luna.r" autocomplete="username" required>
+        </div>
+
+        <div class="field">
+          <label for="login-pass">Contraseña</label>
+          <input type="password" id="login-pass" name="password" placeholder="Ingresa tu contraseña" autocomplete="current-password" required>
+        </div>
+
+        <div id="login-error" class="notice-box notice-box--danger" hidden role="alert"></div>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline" id="logout-btn" hidden>Cerrar sesión</button>
+          <button type="button" class="btn btn-outline" data-close-dialog="login-dialog">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Entrar</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Toast Region -->
+  <div class="toast-region" aria-live="polite" aria-atomic="true" id="toast-region"></div>
+
+  <script>
+    (function () {
+      const mxn = new Intl.NumberFormat('es-MX', {
+        style: 'currency',
+        currency: 'MXN',
+        maximumFractionDigits: 0
+      });
+
+      const PRODUCTS = [
+        {
+          id: 'p1',
+          jersey: '01',
+          name: 'Café frío',
+          price: 24,
+          stock: 9,
+          categories: ['Bebidas', 'Del día'],
+          desc: 'Cold brew de tueste medio con hielo en vaso de 355 ml.',
+          badge: 'Del día'
+        },
+        {
+          id: 'p2',
+          jersey: '02',
+          name: 'Sándwich de pollo',
+          price: 45,
+          stock: 6,
+          categories: ['Del día'],
+          desc: 'Pan integral, pechuga a la plancha, lechuga fresca y aderezo ligero.',
+          badge: 'Del día'
+        },
+        {
+          id: 'p3',
+          jersey: '03',
+          name: 'Agua mineral',
+          price: 17,
+          stock: 14,
+          categories: ['Bebidas'],
+          desc: 'Botella fría de 600 ml con gas fino para recuperar energía.',
+          badge: 'Bebidas'
+        },
+        {
+          id: 'p4',
+          jersey: '04',
+          name: 'Galletas de avena',
+          price: 20,
+          stock: 11,
+          categories: ['Snacks'],
+          desc: 'Paquete con 3 piezas horneadas con avena entera y canela.',
+          badge: 'Snacks'
+        },
+        {
+          id: 'p5',
+          jersey: '05',
+          name: 'Papas limón · remate',
+          price: 12,
+          stock: 4,
+          categories: ['Snacks', 'Remate'],
+          desc: 'Precio reducido por lote del día. Misma frescura, último turno.',
+          badge: 'Remate',
+          isRemate: true
+        }
+      ];
+
+      const MODE_WINDOWS = {
+        Compra: [
+          'Miércoles 18 feb · 14:20—14:50'
+        ],
+        Apartado: [
+          'Miércoles 18 feb · 14:20—14:50',
+          'Miércoles 18 feb · 16:30—17:00'
+        ],
+        Pedido: [
+          'Jueves 19 feb · 12:30—13:00',
+          'Jueves 19 feb · 14:20—14:50',
+          'Jueves 19 feb · 16:30—17:00'
+        ]
+      };
+
+      const state = {
+        filter: 'Todo',
+        search: '',
+        cart: {},
+        user: null,
+        lastTrigger: null,
+        pendingReturnToCheckout: false
+      };
+
+      const productGrid = document.getElementById('product-grid');
+      const catalogCount = document.getElementById('catalog-count');
+      const searchInput = document.getElementById('catalog-search');
+      const searchClear = document.getElementById('search-clear');
+      const cartBadge = document.getElementById('cart-badge');
+      const cartDrawer = document.getElementById('cart-drawer');
+      const cartBackdrop = document.getElementById('cart-backdrop');
+      const cartItemsEl = document.getElementById('cart-items');
+      const cartSubtotalEl = document.getElementById('cart-subtotal');
+      const proceedCheckoutBtn = document.getElementById('proceed-checkout-btn');
+
+      const checkoutDialog = document.getElementById('checkout-dialog');
+      const checkoutFormView = document.getElementById('checkout-form-view');
+      const checkoutConfirmView = document.getElementById('checkout-confirm-view');
+      const checkoutAuthGate = document.getElementById('checkout-auth-gate');
+      const checkoutSignedBadge = document.getElementById('checkout-signed-badge');
+      const checkoutUserHandle = document.getElementById('checkout-user-handle');
+      const checkoutSummaryList = document.getElementById('checkout-summary-list');
+      const modeSelect = document.getElementById('mode');
+      const windowSelect = document.getElementById('window');
+      const confirmOrderBtn = document.getElementById('confirm-order-btn');
+      const confirmMeta = document.getElementById('confirm-meta');
+      const confirmGraceBox = document.getElementById('confirm-grace-box');
+      const cancelGraceBtn = document.getElementById('cancel-grace-btn');
+
+      const scheduleDialog = document.getElementById('schedule-dialog');
+      const loginDialog = document.getElementById('login-dialog');
+      const loginForm = document.getElementById('login-form');
+      const loginHandleInput = document.getElementById('login-handle');
+      const loginPassInput = document.getElementById('login-pass');
+      const loginError = document.getElementById('login-error');
+      const loginBtnLabel = document.getElementById('login-btn-label');
+      const logoutBtn = document.getElementById('logout-btn');
+      const toastRegion = document.getElementById('toast-region');
+
+      let toastTimer = null;
+      function showToast(message) {
+        toastRegion.innerHTML = '';
+        const div = document.createElement('div');
+        div.className = 'toast';
+        div.textContent = message;
+        toastRegion.appendChild(div);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastRegion.innerHTML = '';
+        }, 3200);
+      }
+
+      function getCartEntries() {
+        return Object.entries(state.cart)
+          .filter(([, qty]) => qty > 0)
+          .map(([id, qty]) => {
+            const product = PRODUCTS.find(p => p.id === id);
+            return { product, qty };
+          });
+      }
+
+      function renderProducts() {
+        const q = state.search.trim().toLowerCase();
+        const filtered = PRODUCTS.filter(p => {
+          const matchesFilter = state.filter === 'Todo' || p.categories.includes(state.filter);
+          const matchesSearch = !q || p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q) || p.jersey.includes(q);
+          return matchesFilter && matchesSearch;
+        });
+
+        catalogCount.textContent = filtered.length === 1
+          ? '1 producto disponible'
+          : `${filtered.length} productos disponibles`;
+
+        if (filtered.length === 0) {
+          productGrid.innerHTML = `
+            <div class="empty-state">
+              <h3>Sin coincidencias en el catálogo</h3>
+              <p>No encontramos productos con "${state.search || state.filter}".</p>
+              <button type="button" class="btn btn-dark" id="reset-filters-btn">Limpiar filtros</button>
+            </div>
+          `;
+          document.getElementById('reset-filters-btn').addEventListener('click', () => {
+            state.filter = 'Todo';
+            state.search = '';
+            searchInput.value = '';
+            searchClear.classList.remove('visible');
+            document.querySelectorAll('.filter-btn').forEach(b => {
+              b.setAttribute('aria-pressed', b.dataset.filter === 'Todo' ? 'true' : 'false');
+            });
+            renderProducts();
+          });
+          return;
+        }
+
+        productGrid.innerHTML = filtered.map(p => {
+          const inCart = state.cart[p.id] || 0;
+          const lowStock = p.stock <= 5;
+          return `
+            <article class="product-card">
+              <div class="product-card__top">
+                <span class="jersey-tag">#${p.jersey} <span>${p.categories[0]}</span></span>
+                <span class="tag-pill ${p.isRemate ? 'tag-pill--remate' : ''}">${p.badge}</span>
+              </div>
+              <div class="product-card__body">
+                <h3 class="product-title">${p.name}</h3>
+                <p class="product-desc">${p.desc}</p>
+                <div class="product-meta">
+                  <div class="product-price-wrap">
+                    <span class="product-price">${mxn.format(p.price)}</span>
+                    <span class="product-stock ${lowStock ? 'product-stock--low' : ''}">
+                      ${p.stock} disponibles${inCart > 0 ? ` · ${inCart} en bolsa` : ''}
+                    </span>
+                  </div>
+                  <button type="button" class="btn btn-primary" data-add-product="${p.id}">
+                    Agregar
+                  </button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function addToCart(productId) {
+        const product = PRODUCTS.find(p => p.id === productId);
+        if (!product) return;
+        const current = state.cart[productId] || 0;
+        const maxAllowed = Math.min(5, product.stock);
+        if (current >= maxAllowed) {
+          showToast(
+            product.stock < 5
+              ? `Solo quedan ${product.stock} unidades de ${product.name}.`
+              : `Límite máximo de 5 unidades por producto en órdenes en línea.`
+          );
+          return;
+        }
+        state.cart[productId] = current + 1;
+        updateCartUI();
+        renderProducts();
+        showToast(`Agregado: ${product.name} (${state.cart[productId]})`);
+      }
+
+      function changeCartQty(productId, delta) {
+        const product = PRODUCTS.find(p => p.id === productId);
+        if (!product) return;
+        const current = state.cart[productId] || 0;
+        const next = current + delta;
+        const maxAllowed = Math.min(5, product.stock);
+        if (next > maxAllowed) {
+          showToast(`Máximo ${maxAllowed} unidades disponibles para ${product.name}.`);
+          return;
+        }
+        if (next <= 0) {
+          delete state.cart[productId];
+        } else {
+          state.cart[productId] = next;
+        }
+        updateCartUI();
+        renderProducts();
+      }
+
+      function updateCartUI() {
+        const entries = getCartEntries();
+        const totalItems = entries.reduce((sum, e) => sum + e.qty, 0);
+        const subtotal = entries.reduce((sum, e) => sum + e.product.price * e.qty, 0);
+
+        cartBadge.textContent = String(totalItems);
+        cartSubtotalEl.textContent = mxn.format(subtotal);
+        proceedCheckoutBtn.disabled = entries.length === 0;
+
+        if (entries.length === 0) {
+          cartItemsEl.innerHTML = `
+            <div class="notice-box">
+              Tu bolsa está vacía. Agrega bebidas o snacks del catálogo para armar tu orden.
+            </div>
+          `;
+          return;
+        }
+
+        cartItemsEl.innerHTML = entries.map(({ product, qty }) => `
+          <div class="cart-item">
+            <div>
+              <p class="cart-item__title"><span class="mono" style="color: var(--orange-ink);">#${product.jersey}</span> ${product.name}</p>
+              <div class="cart-item__sub mono">${mxn.format(product.price)} c/u · Subtotal ${mxn.format(product.price * qty)}</div>
+            </div>
+            <div class="qty-controls">
+              <button type="button" class="qty-btn" data-qty-dec="${product.id}" aria-label="Quitar uno de ${product.name}">−</button>
+              <span class="qty-val" aria-live="polite">${qty}</span>
+              <button type="button" class="qty-btn" data-qty-inc="${product.id}" aria-label="Agregar uno de ${product.name}">+</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      /* ── Focus Trap for Cart Drawer ── */
+      function getFocusable(container) {
+        return Array.from(container.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ));
+      }
+
+      function openCartDrawer(trigger) {
+        state.lastTrigger = trigger || document.activeElement;
+        cartBackdrop.classList.add('open');
+        cartDrawer.classList.add('open');
+        cartDrawer.setAttribute('aria-hidden', 'false');
+        document.getElementById('close-cart-btn').focus();
+      }
+
+      function closeCartDrawer() {
+        cartBackdrop.classList.remove('open');
+        cartDrawer.classList.remove('open');
+        cartDrawer.setAttribute('aria-hidden', 'true');
+        if (state.lastTrigger && typeof state.lastTrigger.focus === 'function') {
+          state.lastTrigger.focus();
+        }
+      }
+
+      cartDrawer.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeCartDrawer();
+          return;
+        }
+        if (e.key === 'Tab') {
+          const focusables = getFocusable(cartDrawer);
+          if (focusables.length === 0) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      });
+
+      /* ── Checkout Flow ── */
+      function syncModeWindows() {
+        const mode = modeSelect.value;
+        const options = MODE_WINDOWS[mode] || [];
+        windowSelect.innerHTML = options
+          .map(w => `<option value="${w}">${w}</option>`)
+          .join('');
+      }
+
+      function syncCheckoutAuthState() {
+        if (state.user) {
+          checkoutAuthGate.hidden = true;
+          checkoutSignedBadge.hidden = false;
+          checkoutUserHandle.textContent = state.user;
+          confirmOrderBtn.disabled = false;
+        } else {
+          checkoutAuthGate.hidden = false;
+          checkoutSignedBadge.hidden = true;
+          confirmOrderBtn.disabled = true;
+        }
+      }
+
+      function openCheckoutDialog() {
+        const entries = getCartEntries();
+        if (entries.length === 0) return;
+        closeCartDrawer();
+
+        checkoutFormView.hidden = false;
+        checkoutConfirmView.hidden = true;
+        cancelGraceBtn.disabled = false;
+        cancelGraceBtn.textContent = 'Cancelar orden (5 min)';
+
+        const total = entries.reduce((sum, e) => sum + e.product.price * e.qty, 0);
+        checkoutSummaryList.innerHTML = entries
+          .map(({ product, qty }) => `
+            <li>
+              <span><strong class="mono">${qty}×</strong> ${product.name}</span>
+              <span class="mono">${mxn.format(product.price * qty)}</span>
+            </li>
+          `)
+          .join('') + `
+            <li>
+              <span>Total a pagar en mostrador</span>
+              <span class="mono">${mxn.format(total)}</span>
+            </li>
+          `;
+
+        syncModeWindows();
+        syncCheckoutAuthState();
+        checkoutDialog.showModal();
+      }
+
+      modeSelect.addEventListener('change', syncModeWindows);
+
+      document.getElementById('checkout-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!state.user) {
+          showToast('Inicia sesión para confirmar tu orden.');
+          return;
+        }
+        const entries = getCartEntries();
+        if (entries.length === 0) return;
+        const total = entries.reduce((sum, item) => sum + item.product.price * item.qty, 0);
+        const selectedMode = modeSelect.value;
+        const selectedWindow = windowSelect.value;
+
+        confirmMeta.innerHTML = `
+          <strong>${selectedMode} confirmada para ${state.user}</strong><br>
+          Ventana: <span class="mono">${selectedWindow}</span> · Total: <strong class="mono">${mxn.format(total)}</strong> (pago presencial).
+        `;
+        confirmGraceBox.className = 'notice-box';
+        confirmGraceBox.innerHTML = '<strong>Cancelación sin penalización (RN-15):</strong> disponible durante los primeros 5 minutos después de confirmar.';
+
+        checkoutFormView.hidden = true;
+        checkoutConfirmView.hidden = false;
+
+        state.cart = {};
+        updateCartUI();
+        renderProducts();
+      });
+
+      cancelGraceBtn.addEventListener('click', () => {
+        cancelGraceBtn.disabled = true;
+        cancelGraceBtn.textContent = 'Orden cancelada';
+        confirmGraceBox.className = 'notice-box notice-box--danger';
+        confirmGraceBox.innerHTML = '<strong>Orden HD-X7A cancelada dentro de los 5 min de gracia (RN-15).</strong> Sin penalización registrada.';
+        showToast('Orden HD-X7A cancelada sin penalización.');
+      });
+
+      /* ── Login Flow ── */
+      function openLoginDialog(returnToCheckout) {
+        state.pendingReturnToCheckout = Boolean(returnToCheckout);
+        loginError.hidden = true;
+        loginHandleInput.value = '';
+        loginPassInput.value = '';
+        logoutBtn.hidden = !state.user;
+        loginDialog.showModal();
+        loginHandleInput.focus();
+      }
+
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const rawHandle = loginHandleInput.value.trim();
+        const pass = loginPassInput.value.trim();
+        if (!rawHandle || pass.length < 4) {
+          loginError.textContent = 'Escribe tu usuario (por ejemplo @luna.r) y una contraseña de al menos 4 caracteres.';
+          loginError.hidden = false;
+          return;
+        }
+        const normalized = rawHandle.startsWith('@') ? rawHandle : `@${rawHandle}`;
+        state.user = normalized;
+        loginBtnLabel.textContent = state.user;
+        loginDialog.close();
+        showToast(`Sesión activa como ${state.user}`);
+        if (state.pendingReturnToCheckout) {
+          state.pendingReturnToCheckout = false;
+          syncCheckoutAuthState();
+          if (!checkoutDialog.open) checkoutDialog.showModal();
+        }
+      });
+
+      logoutBtn.addEventListener('click', () => {
+        state.user = null;
+        loginBtnLabel.textContent = 'Iniciar sesión';
+        loginDialog.close();
+        syncCheckoutAuthState();
+        showToast('Sesión cerrada.');
+      });
+
+      /* ── Event Bindings ── */
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filter = btn.dataset.filter;
+          document.querySelectorAll('.filter-btn').forEach(b => {
+            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+          });
+          renderProducts();
+        });
+      });
+
+      searchInput.addEventListener('input', () => {
+        state.search = searchInput.value;
+        searchClear.classList.toggle('visible', state.search.length > 0);
+        renderProducts();
+      });
+
+      searchClear.addEventListener('click', () => {
+        state.search = '';
+        searchInput.value = '';
+        searchClear.classList.remove('visible');
+        searchInput.focus();
+        renderProducts();
+      });
+
+      productGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-add-product]');
+        if (btn) addToCart(btn.dataset.addProduct);
+      });
+
+      cartItemsEl.addEventListener('click', (e) => {
+        const inc = e.target.closest('[data-qty-inc]');
+        const dec = e.target.closest('[data-qty-dec]');
+        if (inc) changeCartQty(inc.dataset.qtyInc, 1);
+        if (dec) changeCartQty(dec.dataset.qtyDec, -1);
+      });
+
+      document.getElementById('open-cart-btn').addEventListener('click', (e) => openCartDrawer(e.currentTarget));
+      document.getElementById('close-cart-btn').addEventListener('click', closeCartDrawer);
+      cartBackdrop.addEventListener('click', closeCartDrawer);
+      proceedCheckoutBtn.addEventListener('click', openCheckoutDialog);
+
+      document.getElementById('open-schedule-btn').addEventListener('click', () => scheduleDialog.showModal());
+      document.getElementById('hero-schedule-btn').addEventListener('click', () => scheduleDialog.showModal());
+      document.getElementById('open-login-btn').addEventListener('click', () => openLoginDialog(false));
+      document.getElementById('checkout-open-login-btn').addEventListener('click', () => {
+        checkoutDialog.close();
+        openLoginDialog(true);
+      });
+
+      document.querySelectorAll('[data-close-dialog]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const dlg = document.getElementById(btn.dataset.closeDialog);
+          if (dlg && dlg.open) dlg.close();
+        });
+      });
+
+      // Init
+      renderProducts();
+      updateCartUI();
+      syncModeWindows();
+    })();
+  </script>
+</body>
+</html>
