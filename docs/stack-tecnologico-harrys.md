@@ -1,0 +1,239 @@
+# Stack Tecnológico, Dependencias y Servicios — Harry'S (PWA)
+
+| Campo | Detalle | 
+| ----- | ----- | 
+| **Proyecto** | Harry'S — Tienda Estudiantil Universitaria (Web App + PWA) | 
+| **Versión del Documento** | 1.2 (Alineado con Alcance v2.7, Arquitectura v3.1, Contenedores Docker y Brevo) | 
+| **Fecha de Congelación** | 16 de diciembre de 2026 | 
+| **Propuesta Seleccionada** | Propuesta 7 — ASP.NET Core (C#) + EF Core + PostgreSQL + Vue 3 PWA | 
+| **Servicio de Correo Prod.** | **Brevo SMTP** (`smtp-relay.brevo.com`, hasta 300 correos/día) | 
+| **Entorno de Ejecución** | **Contenedorizado (Docker + Docker Compose)** en desarrollo y producción | 
+| **Perfil de Ejecución** | 1 desarrollador, 1 repositorio unificado, 6 semanas (3 entregas incrementales) | 
+| **Política de Versiones** | Ramas LTS / estables verificadas a diciembre de 2026 (bloqueadas vía `Directory.Packages.props` y `package-lock.json`) | 
+
+## 1. Resumen del Stack por Capa
+
+El stack tecnológico de **Harry'S** prioriza **tipado estricto de extremo a extremo**, **exactitud financiera nativa** (`decimal` de 128 bits en C# mapeado a `NUMERIC(10,2)` en PostgreSQL), **cero infraestructura intermedia innecesaria** (sin Redis ni brokers de colas), **portabilidad total mediante contenedores Docker** y **máxima velocidad de entrega** para un solo desarrollador en 6 semanas.
+
+| Capa | Tecnología Principal | Versión Fija / Rama | Responsabilidad Principal | 
+| ----- | ----- | ----- | ----- | 
+| **Presentación (PWA)** | **Vue 3 + TypeScript + Tailwind CSS + Vite PWA** | Vue `3.5.47` / Vite `8.4.4` / Tailwind `4.3.5` | Interfaz única responsiva ($\ge 360\text{ px}$) con *lazy-loading* en `/admin/*`, gestión de estado en Pinia y caché offline de consulta (catálogo y códigos cortos con fecha de actualización). | 
+| **Negocio y API REST** | **ASP.NET Core (.NET 10 LTS) + C# 14** | `.NET 10.0 LTS` (soporte hasta nov 2028) | API REST pura (`/api/v1/`), sesiones seguras con cookies `HttpOnly` + CSRF, validación estricta, control RBAC/anti-IDOR, transacciones ACID y *workers* nativos (`BackgroundService`) para `email_outbox` (vía **Brevo**) y tareas horarias en `America/Mexico_City`. | 
+| **Datos y Persistencia** | **PostgreSQL 18 + EF Core 10 + Dapper** | PostgreSQL `18.7` / Npgsql EF `10.0.4` / Dapper `2.1.100` | Fuente única de verdad mediante migraciones EF Core, concurrencia determinista (`FOR UPDATE` con `lock_timeout` / `SKIP LOCKED`), consultas SQL directas para reportes COGS (`RN-26`) y bitácora inmutable de auditoría. | 
+| **Contenedores y Proxy** | **Docker Compose + Nginx** | Docker Engine `27+` / Nginx `1.28-alpine` | Empaquetado reproducible con *multi-stage builds*, terminación TLS 1.2/1.3, entrega directa de estáticos del *build* Vue y `/media/` (sin Node.js residente en producción), *rate limiting* perimetral y proxy inverso hacia el contenedor de la API. | 
+
+## 2. Lenguajes, Runtimes y Motores Base
+
+| Componente | Versión Exacta / Rama Aprobada | Uso en el Proyecto | Vigencia / Justificación | 
+| ----- | ----- | ----- | ----- | 
+| **.NET SDK & ASP.NET Core Runtime** | `10.0.x` (`net10.0`, C# 14) | Compilación (`sdk:10.0`) y ejecución en contenedor ligero (`aspnet:10.0-alpine`) | Rama **LTS activa** (soporte oficial hasta el 14 de noviembre de 2028; .NET 8 y .NET 9 finalizaron soporte el 10 de noviembre de 2026). | 
+| **Node.js (solo desarrollo, CI y *build* Docker)** | `24.x LTS` (imagen `node:24-alpine` en etapa *builder*) | Compilación de assets Vue/Tailwind/Workbox y ejecución de Vitest/Playwright | **No se ejecuta en producción.** La etapa final del contenedor copia solo `dist/` hacia `nginx:1.28-alpine`. | 
+| **TypeScript** | `6.0.x` (con `vue-tsc 3.4.1`) | Tipado estricto (`strict: true`) en todo el frontend | Garantiza contratos de DTO alineados con la API REST y previene errores en tiempo de compilación. | 
+| **PostgreSQL** | `18.7` (imagen `postgres:18-alpine`) | Base de datos relacional única (dominio, sesiones persistidas y `email_outbox`) | Rama estable con soporte hasta noviembre de 2030; incluye `uuidv7()`, sumas de verificación activas por defecto y bloqueos pesimistas maduros. | 
+| **Nginx** | `1.28-alpine` (rama estable) | Contenedor perimetral: estáticos de PWA + `/media/` + proxy inverso `/api/v1/` | Un solo origen para cookies `HttpOnly` + `SameSite=Lax` + CSRF sin necesidad de abrir CORS. | 
+| **Docker & Docker Compose** | Docker Engine `27+` / Compose v2 (`2.29+`) | Orquestación reproducible en local (`docker-compose.yml`) y producción (`docker-compose.prod.yml`) | Aísla red interna, garantiza zona horaria `America/Mexico_City` y facilita mover el proyecto de PC local a VPS sin reinstalar dependencias. | 
+
+## 3. Dependencias y Librerías del Backend (`backend/`)
+
+Se utilizará **Administración Centralizada de Paquetes de NuGet (`Directory.Packages.props`)** para mantener una única fuente de versiones en la solución (`Harrys.Api`, `Harrys.Tests`).
+
+### 3.1 Paquetes de Producción (NuGet)
+
+| Categoría | Paquete NuGet | Versión Fija | Propósito Exacto en Harry'S | 
+| ----- | ----- | ----- | ----- | 
+| **ORM y Driver PostgreSQL** | `Npgsql.EntityFrameworkCore.PostgreSQL` | `10.0.4` | Proveedor EF Core 10 para PostgreSQL (migraciones, transacciones ACID, `NUMERIC(10,2)`, `TIMESTAMPTZ` y `FromSqlInterpolated` para `FOR UPDATE`). | 
+| **Herramientas de Migración** | `Microsoft.EntityFrameworkCore.Design` | `10.0.x` | Generación de migraciones versionadas en diseño (`PrivateAssets="all"`, no se incluye en el binario final). | 
+| **SQL Directo (Reportes)** | `Dapper` | `2.1.100` | Consultas SQL parametrizadas puras exclusivamente para el módulo `reports` (Total recaudado, COGS, recompensas, incobrables, merma y rotación en `RN-26`) sin sobrecarga ni LINQ complejo. | 
+| **Validación de Contratos** | `FluentValidation` | `12.2.0` | Validación tipada de DTOs de entrada con mensajes en español (reglas de contraseñas $\ge 8$ caracteres, límites de 5 unidades, montos positivos en MXN). | 
+| **Registro DI Validación** | `FluentValidation.DependencyInjectionExtensions` | `12.2.0` | Registro automático de validadores en el contenedor nativo de ASP.NET Core. | 
+| **Hashing de Contraseñas** | `Isopoh.Cryptography.Argon2` | `2.0.0` | Cifrado seguro **Argon2id** recomendado por OWASP para contraseñas y códigos temporales (`RN-01`, `3.7`). | 
+| **Correo Transaccional (SMTP)** | `MailKit` | `5.1.0` | Cliente SMTP asíncrono estándar en .NET (encapsulado tras `IEmailSender`) conectado a **Mailpit** en desarrollo y a **Brevo SMTP** (`smtp-relay.brevo.com:587` con STARTTLS) en producción (`RN-27`). | 
+| **Validación DNS / MX** | `DnsClient` | `1.8.0` | Consulta asíncrona de registros DNS/MX en el registro de cuentas (encapsulada tras `IDnsMxValidator`) para rechazar dominios inexistentes (`RN-01`, `CA-02`). | 
+| **Procesamiento de Imágenes** | `SixLabors.ImageSharp` | `4.1.4` | Validación, redimensionado, límite de dimensiones (mitigación de bombas de descompresión) y eliminación de metadatos EXIF en fotos de productos (`3.2`). *(Licencia Split License gratuita para proyectos académicos/independientes con ingresos* $< 1\text{ millón USD}$*.)* | 
+| **Logging Estructurado** | `Serilog.AspNetCore` | `10.0.0` | Logs estructurados en JSON hacia `stdout` (estándar de contenedores Docker, con timestamp UTC, nivel, `request_id`, usuario y módulo) para API, `BackgroundService` y envíos de `email_outbox`. | 
+| **Healthchecks PostgreSQL** | `AspNetCore.HealthChecks.NpgSql` | `9.0.0` | Verificación real de conectividad PostgreSQL expuesta en `GET /api/v1/health/` y consumida por el `HEALTHCHECK` de Docker. | 
+| **OpenAPI (Solo Desarrollo)** | `Microsoft.AspNetCore.OpenApi` + `Scalar.AspNetCore` | `10.0.x` / `3.4.3` | Generación nativa de especificación OpenAPI 3.1 y explorador interactivo habilitado **únicamente en entorno `Development`**. | 
+
+### 3.2 Capacidades Nativas de ASP.NET Core 10 Utilizadas (Cero Paquetes Extra)
+
+Para mantener el stack ligero (**KISS / YAGNI**), las siguientes piezas se implementan directamente con el framework base de `.NET 10`:
+
+* **Autenticación y Sesiones:** `Microsoft.AspNetCore.Authentication.Cookies` + `ITicketStore` personalizado sobre PostgreSQL (cookies `HttpOnly`, `Secure`, `SameSite=Lax`, revocación inmediata al cambiar o restablecer contraseña o aprobar baja ARCO).
+
+* **Protección CSRF:** `IAntiforgery` nativo (`X-CSRF-TOKEN` entregado al arrancar la PWA).
+
+* **Limitación de Peticiones (*Rate Limiting*):** `Microsoft.AspNetCore.RateLimiting` nativo (cuotas diferenciadas para login, registro/OTP, recuperación de contraseña y creación de órdenes, protegiendo además la cuota diaria gratuita de **Brevo**).
+
+* **Tareas Programadas y Outbox:** `BackgroundService` (`IHostedService`) + `PeriodicTimer` nativo para:
+
+  1. Procesamiento cada 15–30 s de la tabla `email_outbox` (`SELECT ... FOR UPDATE SKIP LOCKED`, `RN-27`) enviando vía **Brevo SMTP**.
+
+  2. Tareas programadas, revisadas cada minuto, bajo `TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City")` (instalando `tzdata` en la imagen Alpine) para apertura/cierre diario, expiración 1–2 h post-cierre (`RN-16`) depuración de cuentas no verificadas tras 24–48 h (`RN-01`) y del contenido de correos tras 30 días (configurable).
+
+* **Exactitud Financiera:** Tipo nativo `decimal` (128 bits, precisión exacta en base 10) en C#, sin librerías externas de aritmética decimal.
+
+* **Reloj Testeable:** `System.TimeProvider` nativo de .NET (implementa nuestro patrón *Adapter* de reloj para probar ventanas, gracia de 5 min y expiraciones sin esperar al reloj real).
+
+### 3.3 Referencia de `backend/Directory.Packages.props`
+
+```
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Persistencia -->
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0" />
+    <PackageVersion Include="Dapper" Version="2.1.100" />
+    <!-- Validación, Seguridad, Correo e Imágenes -->
+    <PackageVersion Include="FluentValidation" Version="12.2.0" />
+    <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
+    <PackageVersion Include="Isopoh.Cryptography.Argon2" Version="2.0.0" />
+    <PackageVersion Include="MailKit" Version="5.1.0" />
+    <PackageVersion Include="DnsClient" Version="1.8.0" />
+    <PackageVersion Include="SixLabors.ImageSharp" Version="4.1.4" />
+    <!-- Observabilidad y OpenAPI Dev -->
+    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageVersion Include="AspNetCore.HealthChecks.NpgSql" Version="9.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.4.3" />
+    <!-- Pruebas -->
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.0" />
+    <PackageVersion Include="NetArchTest.Rules" Version="1.3.2" />
+  </ItemGroup>
+</Project>
+
+```
+
+## 4. Dependencias y Librerías del Frontend (`frontend/`)
+
+El frontend es una **única aplicación SPA + PWA en Vue 3** compilada a archivos estáticos por Vite dentro de una etapa de compilación Docker (*multi-stage build*), utilizando *lazy-loading* (`import()`) para que los visitantes y estudiantes nunca descarguen el código del panel administrativo (`/admin/*`).
+
+### 4.1 Dependencias de Producción (`dependencies`)
+
+| Categoría | Paquete npm | Versión Aprobada | Propósito Exacto en Harry'S | 
+| ----- | ----- | ----- | ----- | 
+| **Framework UI** | `vue` | `^3.5.47` | Componentes reactivos con `<script setup lang="ts">` (Composition API). | 
+| **Enrutamiento** | `vue-router` | `^5.7.1` | Navegación SPA, *guards* de UX por rol (`Visitante`, `Cliente`, `Admin`) y carga diferida de `/admin/*`. | 
+| **Estado Global** | `pinia` | `^4.1.0` | Gestión tipada de sesión, carrito (líneas Regular + Remate), estado de la tienda y avisos *in-app*. | 
+| **Iconografía** | `lucide-vue-next` | `^1.0.0` | Set ligero de iconos SVG con *tree-shaking* (catálogo, remate, alertas de stock, *strikes*, panel admin). | 
+
+> **Cliente HTTP y Formateo (Sin Dependencias Extra):** Las peticiones a `/api/v1/` se implementan mediante un *wrapper* tipado sobre **`fetch` nativo** (`src/shared/api/client.ts`) con `credentials: 'include'`, cabecera `X-CSRF-TOKEN` y manejo uniforme del sobre `{code, message, details}`. Las fechas en `America/Mexico_City` y montos en MXN se formatean con las APIs estándar del navegador **`Intl.DateTimeFormat`** e **`Intl.NumberFormat`**.
+
+### 4.2 Dependencias de Construcción, Estilos y PWA (`devDependencies`)
+
+| Categoría | Paquete npm | Versión Aprobada | Propósito Exacto en Harry'S | 
+| ----- | ----- | ----- | ----- | 
+| **Empaquetador** | `vite` | `^8.4.4` | Servidor de desarrollo HMR (proxy `/api/v1/` y `/media/`) y *build* estático de producción. | 
+| **Plugin Vue** | `@vitejs/plugin-vue` | `^6.1.1` | Compilación de Single-File Components (`.vue`). | 
+| **Capacidades PWA** | `vite-plugin-pwa` | `^2.0.0` | Generación automática del Web App Manifest y Service Worker (**Workbox v7**) para instalación móvil y caché offline de consulta (catálogo y códigos cortos con leyenda *"Actualizado el \[fecha y hora\]"*, `3.7`). | 
+| **Estilos CSS** | `tailwindcss` + `@tailwindcss/vite` | `^4.3.5` | Diseño responsivo *mobile-first* ($\ge 360\text{ px}$) usando el motor CSS-first de Tailwind v4 con integración directa en Vite (sin PostCSS extra). | 
+| **Verificación de Tipos** | `typescript` + `vue-tsc` + `@vue/tsconfig` | `^6.0.x` / `^3.4.1` / `^0.9.1` | Compilación y chequeo estricto de tipos en `.ts` y plantillas `.vue`. | 
+
+## 5. Base de Datos y Estrategia de Persistencia
+
+| Componente / Regla | Configuración Específica | Justificación en Harry'S | 
+| ----- | ----- | ----- | 
+| **Motor y Versión** | **PostgreSQL `18.7`** (`postgres:18-alpine` con volumen persistente) | Transacciones ACID estrictas, `NUMERIC(10,2)` exacto, `TIMESTAMPTZ` en UTC y bloqueos por fila. | 
+| **Fuente Única de Verdad** | **Migraciones de EF Core** (`dotnet ef migrations`) | Evita desincronización entre código C# y BD; scripts en `database/` solo como respaldo documental. | 
+| **Separación de Roles SQL** | `harrys_owner` (migraciones/DDL) y `harrys_app` (runtime DML) | Principio de menor privilegio: `harrys_app` no puede alterar tablas ni ejecutar `UPDATE`/`DELETE` sobre `registro_auditoria` ni `movimiento_inventario` (`3.6`, `RN-09`). | 
+| **Concurrencia Crítica** | `SELECT ... FOR UPDATE` con `lock_timeout` de 2 s (HTTP) y `SKIP LOCKED` (*workers*) | Garantiza 0% de sobreventa en la última unidad (`CA-01`) y evita bloqueos en el procesamiento de `email_outbox` y expiraciones. | 
+| **Sembrado Inicial (*Seeds*)** | Comando CLI integrado (`dotnet run -- seed-base`, `seed-demo`) | Crea el primer `ADMIN`, configuración inicial L–V, categorías base y datos de prueba reproducibles. | 
+| **Respaldos** | `pg_dump --format=custom` ejecutado sobre el contenedor `postgres` (cron diario) | Cumple objetivo de recuperación (`3.7`) con verificación periódica de restauración (`pg_restore`). | 
+
+## 6. Arquitectura de Contenedores y Servicios Externos
+
+### 6.1 Contenedores en Desarrollo Local (`docker-compose.yml`)
+
+| Contenedor / Servicio | Imagen / Base | Puertos Locales | Propósito | 
+| ----- | ----- | ----- | ----- | 
+| **`postgres`** | `postgres:18-alpine` | `5432:5432` | Base de datos principal de desarrollo y pruebas de integración (volumen `pgdata_dev`). | 
+| **`mailpit`** | `axllent/mailpit:v1.34.0` | `1025` (SMTP) / `8025` (Web UI) | Capturador SMTP local que reemplaza a Brevo en desarrollo para inspeccionar códigos OTP, correos de recuperación, avisos de puntos negativos y comprobantes sin consumir cuota real. | 
+| **`api`** *(opcional en dev o local con `dotnet watch`)* | `mcr.microsoft.com/dotnet/sdk:10.0` | `8080:8080` | Permite correr el backend contenedorizado o nativo con *hot reload* apuntando a `postgres` y `mailpit`. | 
+| **Frontend Vite (local)** | Node.js `24 LTS` (HMR) | `5173` | Servidor Vite en desarrollo con proxy de `/api/v1/` y `/media/` hacia `http://localhost:8080` bajo el mismo origen. | 
+
+### 6.2 Contenedores y Servicios en Producción (`docker-compose.prod.yml`)
+
+En producción se despliega una **topología de 3 contenedores** conectados mediante una red privada Docker (`harrys_net`), exponiendo hacia internet únicamente el contenedor `nginx` (puertos `80` y `443`):
+
+| Contenedor / Servicio | Imagen / Proveedor | Detalle Operativo y Seguridad | 
+| ----- | ----- | ----- | 
+| **Contenedor `nginx`** | *Multi-stage build*: `node:24-alpine` (compila Vue PWA) $\rightarrow$ `nginx:1.28-alpine` | Sirve el *build* estático de la PWA (`/`), entrega `/media/productos/` (volumen solo lectura) con `nosniff` + `CSP`, aplica *rate limiting* perimetral, termina **TLS 1.2/1.3** (Certbot) y hace proxy de `/api/v1/` hacia `api:8080`. **Sin Node.js en ejecución.** | 
+| **Contenedor `api`** | *Multi-stage build*: `dotnet/sdk:10.0` $\rightarrow$ `dotnet/aspnet:10.0-alpine` (+ `tzdata`) | Corre como usuario **no-root**, ejecuta ASP.NET Core 10 (API REST + `BackgroundService` de `email_outbox` y tareas horarias en `America/Mexico_City`), monta volumen persistente `/app/media` en escritura y expone `HEALTHCHECK` en `/api/v1/health/`. | 
+| **Contenedor `postgres`** | `postgres:18-alpine` | Accesible **solo en `harrys_net`** (sin puerto `5432` expuesto al exterior), con volumen persistente `pgdata_prod` y respaldos automáticos diarios vía `pg_dump`. | 
+| **Servicio de Correo: Brevo** | **Brevo SMTP Relay** (`smtp-relay.brevo.com`, puerto `587` STARTTLS) | **Único servicio de correo de producción** (capa gratuita de hasta **300 correos/día**). Encapsulado tras `IEmailSender` + tabla `email_outbox` para garantizar envío no bloqueante (`RN-27`). | 
+| **Política de Remitente (`no-reply`)** | `SMTP__FROM` configurado en **Brevo** | **Con dominio propio (recomendado):** usar `no-reply@<tudominio>` tras verificar registros DNS **SPF, DKIM y DMARC** en Brevo (máxima entregabilidad y claridad de buzón automático). **Etapa inicial sin dominio propio:** usar un correo dedicado verificado en Brevo como remitente temporal con nombre visible `Harry'S (No responder)` hasta adquirir dominio propio. | 
+| **Hospedaje / Certificados / Backups** | VPS Linux (Ubuntu 24.04 LTS, 1–2 vCPU, 2 GB RAM, 25+ GB SSD; primera etapa reproducible en PC local con Docker Desktop/WSL2) + **Let's Encrypt (Certbot)** + respaldo cifrado externo | HTTPS obligatorio para instalar la PWA y proteger cookies `Secure`; política `restart: unless-stopped` y límites de memoria (`mem_limit`) por contenedor. | 
+
+## 7. Stack de Pruebas, Calidad de Código y CI/CD
+
+### 7.1 Pruebas Automatizadas
+
+| Nivel | Herramienta / Paquete | Versión | Alcance Específico en Harry'S | 
+| ----- | ----- | ----- | ----- | 
+| **Unitarias y Dominio (Backend)** | `xunit.v3` + `xunit.runner.visualstudio` | `4.0.4` / `4.0.2` | Fórmulas puras: costo promedio ponderado (`RN-10`), estrategias de Remate $2 \times 1$ (`RN-13`), aritmética de sobrantes y puntos negativos (`RN-15`, `RN-21`), clasificación de ventanas (`RN-03`) y máquinas de estado (`RN-25`). | 
+| **Integración y Concurrencia (Backend)** | `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory`) + PostgreSQL 18 en Docker | `10.0.x` | Pruebas reales de endpoints `/api/v1/`, permisos RBAC/anti-IDOR y simulación de concurrencia real (`Task.WhenAll`) validando `CA-01` a `CA-09`. | 
+| **Reglas Arquitectónicas (ADP)** | `NetArchTest.Rules` | `1.3.2` | Equivalente en .NET a `import-linter`: falla el build si un módulo base importa un módulo de dominio o si se viola el orden acíclico de capas. | 
+| **Componentes y Stores (Frontend)** | `vitest` + `@vue/test-utils` + `jsdom` | `^5.1.x` / `^2.6.0` | Pruebas de carrito (mezcla Regular + Remate y tope de 5 unidades), visualización de avisos *in-app* y manejo de caché offline. | 
+| **Extremo a Extremo (E2E)** | `@playwright/test` | `^1.66.0` | Flujos críticos puntuales en navegador móvil/escritorio (registro OTP capturado en Mailpit, orden anticipada, venta directa y anulación del mismo día). | 
+
+### 7.2 Calidad Estática y CI/CD
+
+| Herramienta | Versión / Configuración | Ejecución en GitHub Actions (`.github/workflows/ci.yml`) | 
+| ----- | ----- | ----- | 
+| **Roslyn Analyzers + `dotnet format`** | Integrados en `.NET 10 SDK` (`<TreatWarningsAsErrors>` en dominio/CI) | Verifica estilo C#, nulabilidad estricta (`<Nullable>enable</Nullable>`) y advertencias de seguridad. | 
+| **ESLint + Prettier** | `eslint ^9.x`, `eslint-plugin-vue`, `prettier ^3.x`, `eslint-config-prettier ^10.2.0` | Linting y formato consistente en `frontend/src/`. | 
+| **Chequeo de Tipos Frontend** | `vue-tsc --noEmit` (`3.4.1`) | Bloquea el *merge* ante cualquier error de tipos en TypeScript o plantillas Vue. | 
+| **Validación de Imágenes Docker** | `docker build` (backend y nginx/frontend) | Verifica que los `Dockerfile` multi-etapa compilen sin errores antes de fusionar a `main`. | 
+| **Auditoría de Vulnerabilidades** | `dotnet list package --vulnerable` + `npm audit --audit-level=high` | Control de seguridad de dependencias en CI. | 
+
+## 8. Incorporación Progresiva de Dependencias por Entrega
+
+Para evitar instalar o configurar paquetes antes de necesitarlos (**YAGNI**):
+
+| Entrega | Semanas | Paquetes y Servicios que se Activan | 
+| ----- | ----- | ----- | 
+| **Entrega 1: Operar** | Sem 1–2 | `.NET 10`, `EF Core 10 / Npgsql 10.0.4`, `Dapper 2.1.100`, `FluentValidation 12.2.0`, `Argon2 2.0.0`, `MailKit 5.1.0`, `DnsClient 1.8.0`, `ImageSharp 4.1.4`, `Serilog 10.0.0`, contenedores `postgres` + `mailpit` (y `Brevo` configurado para pruebas de staging), `Vue 3`, `Pinia`, `Vue Router`, `Tailwind 4`, `Lucide`, `xUnit v3`, `NetArchTest`., `BackgroundService` (`OutboxWorker`, depuración de cuentas y correos), despliegue `docker-compose.prod.yml` (Nginx + API + Postgres) con HTTPS y respaldos. |
+| **Entrega 2: Ordenar** | Sem 3–4 | `vite-plugin-pwa 2.0.0` (Workbox offline con marca de tiempo), tareas horarias en `BackgroundService` (`America/Mexico_City`) para apertura/cierre y expiración post-cierre, y pruebas de concurrencia `CA-01` / `CA-04`. | 
+| **Entrega 3: Fidelizar** | Sem 5–6 | Sin nuevas dependencias de infraestructura: se reutilizan EF Core, `decimal` nativo, Dapper, `email_outbox` (Brevo), el despliegue productivo de la Entrega 1 y `Playwright 1.66.0` para validación E2E de cierre del proyecto. | 
+
+## 9. Exclusiones Tecnológicas Explícitas (Anti-Sobreingeniería)
+
+Las siguientes tecnologías quedan **explícitamente excluidas** del proyecto para proteger el plazo de 6 semanas y el principio **KISS / YAGNI**:
+
+| Tecnología Excluida | Motivo Técnico de Exclusión en Harry'S | Alternativa Adoptada | 
+| ----- | ----- | ----- | 
+| **Kubernetes / Docker Swarm** | Complejidad operativa desproporcionada para un servidor único con 3 contenedores. | **Docker Compose** en servidor único (`nginx`, `api`, `postgres`). | 
+| **Redis / Memcached** | Agrega un contenedor y servicio extra en memoria innecesario para decenas de estudiantes universitarios. | PostgreSQL 18 (sesiones + `email_outbox`) y `RateLimiter` en memoria del proceso único. | 
+| **Hangfire / Quartz.NET / RabbitMQ / MassTransit** | Sobredimensionados para 1 contenedor monolítico con 3 tareas programadas simples y una cola de correos ligera. | `BackgroundService` + `PeriodicTimer` nativo de .NET 10 + tabla `email_outbox` con `SKIP LOCKED`. | 
+| **MediatR / AutoMapper** | Introducen indirección, reflexión innecesaria y complejidad de depuración en un monolito individual. | Servicios directos por módulo (`Services/`) y métodos de mapeo explícitos en C# (fáciles de rastrear). | 
+| **SignalR / WebSockets** | No se requiere actualización en milisegundos de mapas masivos; agrega complejidad de estado de conexiones. | API REST JSON estándar con recarga bajo demanda y `FOR UPDATE` con `lock_timeout` al confirmar. | 
+| **Axios / Moment.js / Day.js** | Pesos innecesarios cuando el navegador ya provee `fetch` e `Intl.*` de forma nativa. | *Wrapper* propio ligero sobre `fetch` + `Intl.DateTimeFormat` / `Intl.NumberFormat`. | 
+| **SDKs de Pasarelas (Stripe, Mercado Pago)** | Fuera del alcance `4.4` (todos los cobros son presenciales y físicos). | Registro de método físico (efectivo, terminal externa, transferencia manual, fiado). | 
+| **Librerías de QR, PDF o Excel (`QuestPDF`, `EPPlus`, `html5-qrcode`)** | Fuera del alcance `4.2` y `RN-23` (identificación por código corto sin QR y sin exportación de reportes). | Código corto único alfanumérico visible en PWA/offline y respaldo por correo electrónico vía Brevo. | 
+| **OAuth / Proveedores de Identidad Externos (Auth0, Google Auth)** | Fuera del alcance `4.3`. | Cookies `HttpOnly` + Argon2id + validación DNS/MX y OTP propio. | 
+
+## 10. Política de Bloqueo de Versiones y Variables de Entorno
+
+1. **Reproducibilidad exacta:**
+
+   * En `backend/`, todas las versiones quedan centralizadas en `Directory.Packages.props` y bloqueadas mediante `packages.lock.json` (`<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>`).
+
+   * En `frontend/`, se comitea siempre `package-lock.json` y se ejecuta `npm ci` en CI y en el `Dockerfile` multi-etapa.
+
+   * En contenedores, se fijan versiones menores de imágenes base (`postgres:18-alpine`, `nginx:1.28-alpine`, `axllent/mailpit:v1.34.0`, `dotnet/aspnet:10.0-alpine`).
+
+2. **Aislamiento de secretos (`.env.example`):**
+
+   * El repositorio incluirá únicamente `.env.example` documentando las claves requeridas sin valores reales:
+
+     * Base de datos: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `CONNECTION_STRINGS__DEFAULT` (con rol `harrys_app`) y `CONNECTION_STRINGS__MIGRATIONS` (con rol `harrys_owner`).
+
+     * Correo **Brevo** (y Mailpit en local): `SMTP__HOST` (`mailpit` en dev / `smtp-relay.brevo.com` en prod), `SMTP__PORT` (`1025` en dev / `587` en prod), `SMTP__USE_STARTTLS`, `SMTP__USER`, `SMTP__PASS`, `SMTP__FROM` (`no-reply@<dominio>` o remitente verificado en Brevo) y `SMTP__FROM_NAME` (`Harry'S`).
+
+     * Aplicación: `TZ=America/Mexico_City`, `APP__TIMEZONE=America/Mexico_City`, `APP__MEDIA_ROOT=/app/media`, `AUTH__COOKIE_SECURE`, `ADMIN_SEED__EMAIL`, `ADMIN_SEED__USERNAME` y `ADMIN_SEED__PASSWORD`.
+
+   * Los archivos `.env` reales y `appsettings.Development.json` con secretos locales quedarán excluidos en `.gitignore`.
