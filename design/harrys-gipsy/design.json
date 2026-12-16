@@ -1,0 +1,20 @@
+{
+  "title": "Harry´S — Operación de tienda universitaria",
+  "brief": "Dos vistas responsivas para Harry´S: una tienda pública editorial para explorar y preparar órdenes, y una consola administrativa densa para operar entregas, inventario, venta presencial y finanzas. El lenguaje visual usa acero naval, núcleo ámbar y señalética técnica original inspirada en maquinaria de gran escala.",
+  "artboards": [
+    {
+      "file": "01-tienda.html",
+      "title": "Tienda pública",
+      "tradeoff": "La apertura editorial y la ilustración de gran formato crean una identidad memorable; el catálogo comienza después de un primer bloque inmersivo, compensado por acceso directo y estado operativo visible.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-admin.html",
+      "title": "Panel de administración",
+      "tradeoff": "Prioriza densidad, comparación y acciones operativas en el primer viewport; sacrifica amplitud editorial para acelerar el trabajo repetido del administrador.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

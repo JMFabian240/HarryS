@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Harry´S — Tienda pública</title>
+  <style>
+    :root {
+      --steel: #11263b;
+      --midnight: #0b1826;
+      --bone: #f4f0e5;
+      --paper: #fffdf7;
+      --amber: #ffae55;
+      --amber-deep: #d37221;
+      --cyan: #79cfd1;
+      --ink: #172330;
+      --muted: #68737b;
+      --line: #c9c4b8;
+      --danger: #ad3e36;
+      --ok: #327667;
+      --headline: Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Narrow", sans-serif;
+      --body: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --shadow: 0 24px 65px rgba(2, 10, 18, .22);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: var(--midnight); }
+    body { margin: 0; min-width: 320px; color: var(--ink); background: var(--bone); font-family: var(--body); line-height: 1.5; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+    [hidden] { display: none !important; }
+
+    .tech, .eyebrow, .status-code, .product-meta, .cart-label, .field label {
+      font-family: var(--mono);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .site-header {
+      position: absolute;
+      inset: 0 0 auto;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: minmax(180px, .9fr) minmax(320px, 1.2fr) minmax(220px, .9fr);
+      align-items: center;
+      min-height: 98px;
+      padding: 0 clamp(20px, 4vw, 68px);
+      color: var(--bone);
+      border-bottom: 1px solid rgba(255,255,255,.16);
+      background: linear-gradient(180deg, rgba(5,14,23,.78), rgba(5,14,23,.16));
+    }
+    .brand { display: inline-flex; align-items: center; gap: 13px; text-decoration: none; width: fit-content; }
+    .brand svg { width: 48px; height: 48px; filter: drop-shadow(0 0 9px rgba(255,174,85,.32)); }
+    .wordmark { font-family: var(--headline); font-size: 30px; line-height: .82; letter-spacing: .06em; text-transform: uppercase; }
+    .wordmark small { display: block; margin-top: 7px; color: #9eb0bb; font-family: var(--mono); font-size: 8px; letter-spacing: .14em; }
+    .main-nav { display: flex; justify-content: center; gap: clamp(18px, 3vw, 42px); }
+    .main-nav a { color: #d6dcdb; font-size: 12px; font-weight: 760; text-decoration: none; }
+    .main-nav a:hover { color: var(--amber); }
+    .header-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+    .ghost, .cart-trigger, .primary, .secondary, .filter, .qty-button {
+      min-height: 44px;
+      border: 1px solid transparent;
+      font-weight: 800;
+    }
+    .ghost { padding: 9px 15px; color: var(--bone); background: transparent; border-color: rgba(255,255,255,.36); }
+    .ghost:hover { background: rgba(255,255,255,.08); }
+    .cart-trigger { display: inline-flex; align-items: center; gap: 10px; padding: 9px 15px; color: var(--midnight); background: var(--amber); }
+    .cart-count { display: grid; place-items: center; min-width: 23px; height: 23px; padding: 0 6px; color: var(--bone); background: var(--midnight); font-family: var(--mono); font-size: 10px; }
+
+    .hero {
+      min-height: 760px;
+      display: grid;
+      grid-template-columns: minmax(0, .88fr) minmax(520px, 1.12fr);
+      align-items: center;
+      gap: 18px;
+      padding: 146px clamp(22px, 5vw, 78px) 74px;
+      color: var(--bone);
+      background:
+        linear-gradient(90deg, rgba(121,207,209,.035) 1px, transparent 1px),
+        linear-gradient(rgba(121,207,209,.035) 1px, transparent 1px),
+        radial-gradient(circle at 71% 48%, rgba(255,174,85,.13), transparent 23%),
+        linear-gradient(145deg, #0b1826 0%, #11263b 54%, #0a1520 100%);
+      background-size: 42px 42px, 42px 42px, auto, auto;
+      overflow: hidden;
+      position: relative;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      right: -110px;
+      top: 118px;
+      width: 540px;
+      height: 54px;
+      background: repeating-linear-gradient(135deg, var(--amber) 0 24px, #182d40 24px 48px);
+      opacity: .13;
+      transform: rotate(-10deg);
+    }
+    .hero-copy { position: relative; z-index: 2; max-width: 630px; }
+    .eyebrow { display: flex; align-items: center; gap: 10px; color: var(--cyan); font-size: 10px; }
+    .eyebrow::before { content: ""; width: 44px; height: 2px; background: var(--amber); }
+    h1 { max-width: 710px; margin: 18px 0 20px; font-family: var(--headline); font-size: clamp(64px, 8.1vw, 126px); font-weight: 700; line-height: .79; letter-spacing: .018em; text-transform: uppercase; }
+    h1 em { color: var(--amber); font-style: normal; }
+    .hero-lead { max-width: 560px; margin: 0; color: #c3ced2; font-size: clamp(16px, 1.4vw, 20px); }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+    .primary, .secondary { padding: 11px 18px; text-decoration: none; text-align: center; }
+    .primary { color: var(--midnight); background: var(--amber); border-color: var(--amber); clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); }
+    .primary:hover { background: #ffc274; }
+    .secondary { color: var(--bone); background: transparent; border-color: rgba(255,255,255,.4); }
+    .secondary:hover { background: rgba(255,255,255,.08); }
+    .hero-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; max-width: 560px; margin-top: 36px; background: rgba(121,207,209,.25); border: 1px solid rgba(121,207,209,.25); }
+    .fact { min-height: 78px; padding: 13px 15px; background: rgba(6,18,28,.82); }
+    .fact span { display: block; color: #8197a5; font-family: var(--mono); font-size: 8px; letter-spacing: .09em; text-transform: uppercase; }
+    .fact strong { display: block; margin-top: 7px; font-size: 12px; }
+    .fact strong.open { color: var(--cyan); }
+
+    .hero-visual { min-width: 0; align-self: stretch; display: grid; place-items: center; position: relative; }
+    .hero-visual::before, .hero-visual::after { content: ""; position: absolute; border: 1px solid rgba(121,207,209,.18); border-radius: 50%; }
+    .hero-visual::before { width: min(46vw, 650px); aspect-ratio: 1; box-shadow: 0 0 0 34px rgba(121,207,209,.018), 0 0 0 94px rgba(121,207,209,.012); }
+    .hero-visual::after { width: min(30vw, 420px); aspect-ratio: 1; border-style: dashed; }
+    .hero-art { width: min(57vw, 790px); max-height: 650px; position: relative; z-index: 1; filter: drop-shadow(0 35px 36px rgba(0,0,0,.38)); }
+
+    .status-ribbon {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 20px;
+      align-items: center;
+      min-height: 92px;
+      padding: 18px clamp(22px, 5vw, 78px);
+      color: var(--bone);
+      background: var(--steel);
+      border-top: 4px solid var(--amber);
+    }
+    .status-light { width: 13px; height: 13px; background: var(--cyan); border-radius: 50%; box-shadow: 0 0 15px var(--cyan); }
+    .status-ribbon h2 { margin: 0; font-family: var(--headline); font-size: 25px; letter-spacing: .04em; text-transform: uppercase; }
+    .status-ribbon p { margin: 3px 0 0; color: #aebbc2; font-size: 11px; }
+    .status-code { color: var(--amber); font-size: 9px; text-align: right; }
+
+    .catalog { padding: 76px clamp(20px, 5vw, 78px) 92px; background: var(--bone); }
+    .section-head { display: grid; grid-template-columns: 1fr minmax(280px, 460px); gap: 28px; align-items: end; margin-bottom: 28px; }
+    .section-head h2 { margin: 7px 0 0; font-family: var(--headline); font-size: clamp(44px, 6vw, 78px); line-height: .9; letter-spacing: .025em; text-transform: uppercase; color: var(--steel); }
+    .section-head p { margin: 0; color: var(--muted); }
+    .catalog-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; padding: 15px 0 20px; border-top: 1px solid var(--line); }
+    .filters { display: flex; flex-wrap: wrap; gap: 7px; }
+    .filter { padding: 8px 13px; color: var(--steel); background: transparent; border-color: #a8a69f; font-size: 11px; }
+    .filter[aria-pressed="true"] { color: var(--bone); background: var(--steel); border-color: var(--steel); }
+    .search { width: min(100%, 330px); min-height: 44px; padding: 9px 13px; color: var(--ink); background: var(--paper); border: 1px solid #a8a69f; }
+    .product-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+    .product-card { grid-column: span 4; min-width: 0; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 13px 32px rgba(17,38,59,.08); overflow: hidden; }
+    .product-card.featured { grid-column: span 6; }
+    .product-card.is-hidden { display: none; }
+    .product-visual { min-height: 245px; display: grid; place-items: center; color: var(--bone); background: var(--steel); position: relative; overflow: hidden; }
+    .featured .product-visual { min-height: 310px; }
+    .product-visual::before { content: ""; position: absolute; width: 230px; height: 230px; border: 1px solid rgba(121,207,209,.18); border-radius: 50%; box-shadow: 0 0 0 22px rgba(121,207,209,.025); }
+    .product-visual svg { width: 74%; max-height: 235px; position: relative; z-index: 1; filter: drop-shadow(0 18px 18px rgba(0,0,0,.26)); }
+    .featured .product-visual svg { max-height: 290px; }
+    .armor-mark { position: absolute; inset: 17px 17px auto auto; padding: 5px 8px; border: 1px solid rgba(255,174,85,.6); color: var(--amber); font-family: var(--mono); font-size: 8px; letter-spacing: .08em; text-transform: uppercase; }
+    .remate-mark { background: var(--amber); color: var(--midnight); border-color: var(--amber); font-weight: 900; }
+    .product-body { padding: 19px; }
+    .product-meta { color: var(--muted); font-size: 8px; }
+    .product-title-row { display: flex; justify-content: space-between; gap: 16px; align-items: start; margin-top: 7px; }
+    .product-title-row h3 { margin: 0; font-family: var(--headline); font-size: 26px; line-height: 1; letter-spacing: .035em; text-transform: uppercase; color: var(--steel); }
+    .price { flex: 0 0 auto; font-family: var(--headline); font-size: 27px; line-height: 1; color: var(--amber-deep); }
+    .product-body p { min-height: 42px; margin: 11px 0 16px; color: var(--muted); font-size: 12px; }
+    .product-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid #ddd8ce; }
+    .availability { color: var(--ok); font-family: var(--mono); font-size: 9px; font-weight: 800; text-transform: uppercase; }
+    .add-button { min-height: 42px; padding: 8px 14px; color: var(--bone); background: var(--steel); border: 1px solid var(--steel); font-weight: 850; }
+    .add-button:hover { color: var(--midnight); background: var(--amber); border-color: var(--amber); }
+    .no-results { padding: 34px; background: var(--paper); border: 1px solid var(--line); text-align: center; color: var(--muted); }
+
+    .how { display: grid; grid-template-columns: .78fr 1.22fr; color: var(--bone); background: var(--midnight); }
+    .how-intro { padding: 72px clamp(24px, 5vw, 78px); background: linear-gradient(145deg, rgba(121,207,209,.08), transparent 55%); }
+    .how-intro h2 { margin: 8px 0 17px; font-family: var(--headline); font-size: clamp(45px, 6vw, 76px); line-height: .88; text-transform: uppercase; }
+    .how-intro p { max-width: 440px; color: #aebbc2; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); border-left: 1px solid rgba(255,255,255,.12); }
+    .step { min-height: 360px; padding: 64px 28px 32px; border-right: 1px solid rgba(255,255,255,.12); position: relative; overflow: hidden; }
+    .step::after { content: attr(data-step); position: absolute; right: 6px; bottom: -45px; color: rgba(255,255,255,.035); font-family: var(--headline); font-size: 180px; }
+    .step-index { color: var(--amber); font-family: var(--mono); font-size: 10px; }
+    .step h3 { margin: 34px 0 13px; font-family: var(--headline); font-size: 31px; line-height: .95; letter-spacing: .03em; text-transform: uppercase; }
+    .step p { color: #9eacb4; font-size: 12px; }
+
+    footer { display: flex; justify-content: space-between; gap: 30px; padding: 30px clamp(22px, 5vw, 78px); color: #98a8b2; background: #07111b; font-size: 10px; }
+    footer strong { color: var(--bone); }
+
+    .scrim { position: fixed; inset: 0; z-index: 30; display: none; background: rgba(2,9,15,.7); }
+    .scrim.open { display: block; }
+    .cart-drawer { position: absolute; inset: 0 0 0 auto; width: min(92vw, 430px); display: flex; flex-direction: column; background: var(--bone); box-shadow: -20px 0 55px rgba(0,0,0,.34); }
+    .drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 20px; color: var(--bone); background: var(--steel); border-bottom: 4px solid var(--amber); }
+    .drawer-head h2 { margin: 0; font-family: var(--headline); font-size: 29px; letter-spacing: .04em; text-transform: uppercase; }
+    .close { width: 44px; height: 44px; color: var(--bone); background: transparent; border: 1px solid rgba(255,255,255,.35); font-size: 23px; }
+    .cart-lines { flex: 1; overflow: auto; padding: 7px 20px; }
+    .empty-cart { padding: 48px 15px; color: var(--muted); text-align: center; }
+    .cart-line { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 17px 0; border-bottom: 1px solid var(--line); }
+    .cart-line h3 { margin: 0; font-size: 13px; }
+    .cart-line small { color: var(--muted); }
+    .cart-line strong { font-family: var(--mono); }
+    .qty { display: flex; align-items: center; gap: 9px; margin-top: 10px; }
+    .qty-button { width: 34px; min-height: 34px; color: var(--steel); background: transparent; border-color: #aaa79f; }
+    .cart-summary { padding: 19px 20px 22px; background: var(--paper); border-top: 1px solid var(--line); }
+    .cart-total { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+    .cart-total strong { font-family: var(--headline); font-size: 34px; color: var(--steel); }
+    .cart-summary .primary { width: 100%; }
+    .cart-summary .primary:disabled { cursor: not-allowed; opacity: .45; }
+    .cart-note { margin: 11px 0 0; color: var(--muted); font-size: 10px; }
+
+    dialog { width: min(92vw, 560px); padding: 0; color: var(--ink); background: var(--bone); border: 0; box-shadow: var(--shadow); }
+    dialog::backdrop { background: rgba(2,9,15,.74); }
+    .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 20px 22px; color: var(--bone); background: var(--steel); border-bottom: 4px solid var(--amber); }
+    .dialog-head h2 { margin: 0; font-family: var(--headline); font-size: 28px; text-transform: uppercase; letter-spacing: .035em; }
+    .dialog-body { display: grid; gap: 16px; padding: 23px; }
+    .dialog-body p { margin: 0; color: var(--muted); font-size: 12px; }
+    .field { display: grid; gap: 6px; }
+    .field label { color: var(--muted); font-size: 9px; }
+    .field input, .field select { min-height: 46px; padding: 9px 11px; color: var(--ink); background: var(--paper); border: 1px solid #aaa79f; }
+    .dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 9px; margin-top: 4px; }
+    .dialog-actions .secondary { color: var(--steel); border-color: #96948e; background: transparent; }
+    .dialog-status { min-height: 20px; color: var(--ok) !important; font-weight: 750; }
+    .confirmation { padding: 18px; background: var(--steel); color: var(--bone); text-align: center; }
+    .confirmation strong { display: block; margin: 7px 0; color: var(--amber); font-family: var(--headline); font-size: 40px; letter-spacing: .09em; }
+    .confirmation span { color: #b7c3c8; font-size: 11px; }
+    .toast { position: fixed; left: 50%; bottom: 22px; z-index: 50; width: min(92vw, 430px); padding: 14px 17px; color: var(--bone); background: var(--steel); border-left: 5px solid var(--amber); box-shadow: var(--shadow); transform: translate(-50%, 160%); transition: transform .22s ease; }
+    .toast.show { transform: translate(-50%, 0); }
+    .toast strong { display: block; font-size: 12px; }
+    .toast span { display: block; margin-top: 3px; color: #b4c1c7; font-size: 10px; }
+
+    @media (max-width: 1040px) {
+      .site-header { grid-template-columns: 1fr auto; }
+      .main-nav { display: none; }
+      .hero { grid-template-columns: 1fr 1fr; }
+      .product-card, .product-card.featured { grid-column: span 6; }
+      .how { grid-template-columns: 1fr; }
+      .steps { border-left: 0; border-top: 1px solid rgba(255,255,255,.12); }
+    }
+    @media (max-width: 760px) {
+      .site-header { min-height: 82px; padding: 0 18px; }
+      .brand svg { width: 40px; height: 40px; }
+      .wordmark { font-size: 25px; }
+      .ghost { display: none; }
+      .cart-trigger { padding: 8px 11px; }
+      .hero { min-height: auto; grid-template-columns: 1fr; padding: 122px 20px 54px; }
+      h1 { font-size: clamp(60px, 20vw, 96px); }
+      .hero-visual { min-height: 390px; }
+      .hero-art { width: min(100%, 610px); }
+      .hero-visual::before { width: 86vw; }
+      .hero-visual::after { width: 58vw; }
+      .hero-facts { grid-template-columns: 1fr; }
+      .fact { min-height: 62px; }
+      .status-ribbon { grid-template-columns: auto 1fr; }
+      .status-code { grid-column: 2; text-align: left; }
+      .section-head { grid-template-columns: 1fr; }
+      .catalog-tools { align-items: stretch; }
+      .search { width: 100%; }
+      .product-card, .product-card.featured { grid-column: 1 / -1; }
+      .product-visual, .featured .product-visual { min-height: 250px; }
+      .steps { grid-template-columns: 1fr; }
+      .step { min-height: 250px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.12); }
+      footer { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#inicio" aria-label="Harry´S, ir al inicio">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="#ffae55" stroke-width="7" stroke-dasharray="15 7"/><circle cx="32" cy="32" r="15" fill="none" stroke="#79cfd1" stroke-width="2" stroke-dasharray="4 4"/><path d="m32 21 10 6v11l-10 6-10-6V27Z" fill="#ffae55"/></svg>
+      <span class="wordmark">Harry´S<small>Abasto universitario</small></span>
+    </a>
+    <nav class="main-nav" aria-label="Navegación principal">
+      <a href="#catalogo">Catálogo</a><a href="#como-funciona">Cómo pedir</a><a href="#estado">Horarios</a>
+    </nav>
+    <div class="header-actions">
+      <button class="ghost" id="login-open" type="button">Entrar</button>
+      <button class="cart-trigger" id="cart-open" type="button" aria-haspopup="dialog">Mi orden <span class="cart-count" id="cart-count">0</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="inicio">
+      <div class="hero-copy">
+        <div class="eyebrow">Punto de abasto · Campus norte</div>
+        <h1>Activa tu <em>receso.</em></h1>
+        <p class="hero-lead">Snacks, bebidas y productos del día listos para recoger entre clases. Elige ahora, paga en persona y vuelve a tu ruta.</p>
+        <div class="hero-actions">
+          <a class="primary" href="#catalogo">Explorar catálogo</a>
+          <button class="secondary" id="schedule-open" type="button">Ver ventanas de hoy</button>
+        </div>
+        <div class="hero-facts" aria-label="Estado del servicio">
+          <div class="fact"><span>Sistema</span><strong class="open">Abierta hasta 17:30</strong></div>
+          <div class="fact"><span>Próxima entrega</span><strong>14:20—14:50</strong></div>
+          <div class="fact"><span>Cobro</span><strong>Presencial · MXN</strong></div>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-label="Ilustración original de un módulo blindado de abasto con bebida y alimentos">
+        <svg class="hero-art" viewBox="0 0 800 680" role="img" aria-labelledby="hero-art-title hero-art-desc">
+          <title id="hero-art-title">Módulo de abasto Harry´S</title>
+          <desc id="hero-art-desc">Composición técnica original de una cápsula de acero con núcleo circular ámbar, café frío, sándwich y botana.</desc>
+          <defs>
+            <linearGradient id="armor" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#31536c"/><stop offset=".52" stop-color="#132c42"/><stop offset="1" stop-color="#071522"/></linearGradient>
+            <linearGradient id="amberGlass" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffd397"/><stop offset="1" stop-color="#d56d1c"/></linearGradient>
+            <linearGradient id="bread" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4d59a"/><stop offset="1" stop-color="#c88a44"/></linearGradient>
+            <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <g fill="none" stroke="#79cfd1" opacity=".22"><circle cx="405" cy="341" r="274"/><circle cx="405" cy="341" r="228" stroke-dasharray="9 13"/><path d="M70 341h670M405 20v640" stroke-dasharray="5 14"/></g>
+          <path d="M229 112 405 55l177 57 83 162-40 224-220 105-220-105-40-224Z" fill="url(#armor)" stroke="#49728b" stroke-width="4"/>
+          <path d="m229 112 44 92-86 69-42 1M582 112l-45 92 87 69 41 1M185 498l98-54 28 97M625 498l-98-54-28 97" fill="#0c1d2b" stroke="#3a6078" stroke-width="4"/>
+          <path d="M249 135 405 84l156 51-28 57-128-39-128 39Z" fill="#1c3b52" stroke="#4d758b" stroke-width="3"/>
+          <path d="M160 282h89v19h-89zM561 282h89v19h-89z" fill="#ffae55" opacity=".9"/>
+          <path d="M203 471 169 403l29-89 45 15 17 95Z" fill="#18344a" stroke="#41677e" stroke-width="3"/>
+          <path d="M607 471 641 403l-29-89-45 15-17 95Z" fill="#18344a" stroke="#41677e" stroke-width="3"/>
+          <g transform="translate(405 350)">
+            <circle r="118" fill="#091723" stroke="#31566d" stroke-width="8"/>
+            <circle r="91" fill="none" stroke="#ffae55" stroke-width="16" stroke-dasharray="44 20" filter="url(#glow)"/>
+            <circle r="67" fill="#102c42" stroke="#79cfd1" stroke-width="3" stroke-dasharray="7 8"/>
+            <path d="m0-45 40 23v45L0 46l-40-23v-45Z" fill="#ffae55" opacity=".96"/>
+            <path d="M0-28 24-14v28L0 28l-24-14v-28Z" fill="#102638"/>
+          </g>
+          <g transform="translate(242 267) rotate(-8)">
+            <path d="M-37-74h74l-8 150h-58Z" fill="url(#amberGlass)" stroke="#f1c57f" stroke-width="4"/>
+            <path d="M-47-86h94v20h-94z" fill="#d9e6df" stroke="#90a7a8" stroke-width="3"/>
+            <path d="M5-88 24-145" stroke="#79cfd1" stroke-width="7"/>
+            <path d="M-24-5h48M-20 18h40" stroke="#7c421e" stroke-width="3" opacity=".55"/>
+          </g>
+          <g transform="translate(563 252) rotate(9)">
+            <path d="m-77 7 38-57h78L78 7 39 63h-78Z" fill="url(#bread)" stroke="#f5dba4" stroke-width="4"/>
+            <path d="m-67 5 30 16 74-57" stroke="#62a26d" stroke-width="11"/>
+            <path d="m-60 20 24 14 69-55" stroke="#e57742" stroke-width="9"/>
+          </g>
+          <g transform="translate(533 472) rotate(-7)">
+            <path d="m-57-68 114 8-12 129-92-6Z" fill="#e8c34f" stroke="#ffe293" stroke-width="4"/>
+            <path d="M-39-33 35-28M-32 34l62 4" stroke="#956c22" stroke-width="4" opacity=".6"/>
+            <circle cx="0" cy="3" r="25" fill="#11263b"/><path d="m0-15 13 8v15L0 16-13 8V-7Z" fill="#ffae55"/>
+          </g>
+          <g font-family="monospace" font-size="11" fill="#79cfd1"><text x="87" y="190">UNIT 01 // ABASTO</text><text x="579" y="580">CORE ONLINE</text></g>
+        </svg>
+      </div>
+    </section>
+
+    <section class="status-ribbon" id="estado" aria-labelledby="status-title">
+      <span class="status-light" aria-hidden="true"></span>
+      <div><h2 id="status-title">Tienda abierta · Operación normal</h2><p>Recoge únicamente en el punto fijo. La próxima ventana cierra pedidos a las 13:50.</p></div>
+      <div class="status-code">Miércoles 18 feb<br>Datos demostrativos</div>
+    </section>
+
+    <section class="catalog" id="catalogo" aria-labelledby="catalog-title">
+      <div class="section-head">
+        <div><div class="eyebrow" style="color:var(--amber-deep)">Catálogo público · Stock libre</div><h2 id="catalog-title">Carga para tu jornada</h2></div>
+        <p>Precios en pesos mexicanos. Puedes combinar stock regular y remate en líneas separadas, hasta 5 unidades del mismo producto por orden.</p>
+      </div>
+      <div class="catalog-tools">
+        <div class="filters" aria-label="Filtrar productos">
+          <button class="filter" type="button" data-filter="todos" aria-pressed="true">Todo</button>
+          <button class="filter" type="button" data-filter="bebidas" aria-pressed="false">Bebidas</button>
+          <button class="filter" type="button" data-filter="snacks" aria-pressed="false">Snacks</button>
+          <button class="filter" type="button" data-filter="del-dia" aria-pressed="false">Del día</button>
+          <button class="filter" type="button" data-filter="remate" aria-pressed="false">Remate</button>
+        </div>
+        <input class="search" id="product-search" type="search" placeholder="Buscar en nombre y categoría" aria-label="Buscar productos por nombre o categoría">
+      </div>
+
+      <div class="product-grid" id="product-grid">
+        <article class="product-card featured" data-category="bebidas" data-search="café frio bebidas">
+          <div class="product-visual"><span class="armor-mark">Más elegido</span><svg viewBox="0 0 360 250" aria-hidden="true"><g fill="none" stroke="#79cfd1" opacity=".3"><circle cx="180" cy="125" r="95"/><circle cx="180" cy="125" r="72" stroke-dasharray="6 9"/></g><path d="M122 38h116l-14 180H136Z" fill="#c97028" stroke="#f7c078" stroke-width="6"/><path d="M110 28h140v28H110z" fill="#dfe7df" stroke="#88a4a7" stroke-width="4"/><path d="m192 27 27-48" stroke="#79cfd1" stroke-width="9"/><path d="M142 107h76M147 142h66" stroke="#713d20" stroke-width="5" opacity=".6"/><circle cx="180" cy="82" r="22" fill="#11263b"/><path d="m180 67 13 8v15l-13 8-13-8V75Z" fill="#ffae55"/></svg></div>
+          <div class="product-body"><div class="product-meta">Bebidas · 14 libres</div><div class="product-title-row"><h3>Café frío</h3><span class="price">$24</span></div><p>Bebida fría lista para recoger; ideal para la siguiente ventana del día.</p><div class="product-foot"><span class="availability">Disponible</span><button class="add-button" type="button" data-id="cafe" data-name="Café frío" data-price="24">Agregar</button></div></div>
+        </article>
+
+        <article class="product-card featured" data-category="del-dia" data-search="sándwich sandwich pollo del día alimentos">
+          <div class="product-visual"><span class="armor-mark">Producto del día</span><svg viewBox="0 0 360 250" aria-hidden="true"><g fill="none" stroke="#79cfd1" opacity=".25"><path d="M40 196h280M70 52l110-29 110 29"/><circle cx="180" cy="125" r="90" stroke-dasharray="6 9"/></g><path d="m58 138 80-100h98l70 100-72 77h-105Z" fill="#dba35b" stroke="#f6db9e" stroke-width="6"/><path d="m74 133 60 31 98-105 59 79-61 59H135Z" fill="#65a369"/><path d="m91 153 46 23 93-97 40 54-45 45-88 15Z" fill="#dc7444"/><path d="m112 177 30 16 79-78 22 29-29 28-72 31Z" fill="#f1d269"/><path d="M180 32v177" stroke="#11263b" stroke-width="5" opacity=".18"/></svg></div>
+          <div class="product-body"><div class="product-meta">Del día · 3 libres</div><div class="product-title-row"><h3>Sándwich de pollo</h3><span class="price">$45</span></div><p>Preparación del día con existencia limitada. Disponible solo para ventanas de hoy.</p><div class="product-foot"><span class="availability">Últimas 3</span><button class="add-button" type="button" data-id="sandwich" data-name="Sándwich de pollo" data-price="45">Agregar</button></div></div>
+        </article>
+
+        <article class="product-card" data-category="bebidas" data-search="agua mineral bebidas">
+          <div class="product-visual"><svg viewBox="0 0 300 220" aria-hidden="true"><circle cx="150" cy="110" r="84" fill="none" stroke="#79cfd1" stroke-dasharray="6 9" opacity=".35"/><path d="M124 36h52l-4 30 19 31-10 96h-62l-10-96 19-31Z" fill="#9bcfd4" stroke="#d7f4ef" stroke-width="5"/><path d="M126 28h48v17h-48z" fill="#ffae55"/><path d="M122 121h58" stroke="#11263b" stroke-width="22"/><path d="m150 108 12 7v14l-12 7-12-7v-14Z" fill="#ffae55"/></svg></div>
+          <div class="product-body"><div class="product-meta">Bebidas · 18 libres</div><div class="product-title-row"><h3>Agua mineral</h3><span class="price">$17</span></div><p>Botella individual fría, lista para entrega en punto fijo.</p><div class="product-foot"><span class="availability">Disponible</span><button class="add-button" type="button" data-id="agua" data-name="Agua mineral" data-price="17">Agregar</button></div></div>
+        </article>
+
+        <article class="product-card" data-category="snacks" data-search="galletas avena snacks">
+          <div class="product-visual"><svg viewBox="0 0 300 220" aria-hidden="true"><circle cx="150" cy="110" r="85" fill="none" stroke="#79cfd1" stroke-dasharray="5 8" opacity=".3"/><circle cx="150" cy="112" r="68" fill="#c78b45" stroke="#f0cd8e" stroke-width="6"/><g fill="#704725"><circle cx="127" cy="88" r="7"/><circle cx="175" cy="82" r="8"/><circle cx="185" cy="126" r="7"/><circle cx="139" cy="139" r="8"/><circle cx="114" cy="119" r="5"/></g><path d="M150 47v130M85 112h130" stroke="#11263b" opacity=".12" stroke-width="4"/></svg></div>
+          <div class="product-body"><div class="product-meta">Snacks · 13 libres</div><div class="product-title-row"><h3>Galletas de avena</h3><span class="price">$20</span></div><p>Porción individual para una pausa corta entre clases.</p><div class="product-foot"><span class="availability">Disponible</span><button class="add-button" type="button" data-id="galletas" data-name="Galletas de avena" data-price="20">Agregar</button></div></div>
+        </article>
+
+        <article class="product-card" data-category="snacks remate" data-search="papas limón limon snacks remate promoción">
+          <div class="product-visual"><span class="armor-mark remate-mark">Remate · 4 unidades</span><svg viewBox="0 0 300 220" aria-hidden="true"><circle cx="150" cy="110" r="86" fill="none" stroke="#ffae55" stroke-dasharray="16 8" opacity=".45"/><path d="M96 35h108l-12 154-86-5Z" fill="#d6ba3c" stroke="#ffe58e" stroke-width="6"/><path d="M108 55h84M111 163h76" stroke="#846721" stroke-width="5" opacity=".55"/><circle cx="150" cy="109" r="38" fill="#11263b"/><path d="m150 84 22 13v25l-22 13-22-13V97Z" fill="#ffae55"/><path d="M142 103c12-12 23-7 25 0-6 15-20 22-33 12 0-5 3-9 8-12Z" fill="#f4f0e5"/></svg></div>
+          <div class="product-body"><div class="product-meta">Snacks · Stock en remate</div><div class="product-title-row"><h3>Papas limón</h3><span class="price">$12</span></div><p>Unidad en buen estado con precio especial. Línea separada del stock regular.</p><div class="product-foot"><span class="availability">Precio especial</span><button class="add-button" type="button" data-id="papas-remate" data-name="Papas limón · remate" data-price="12">Agregar</button></div></div>
+        </article>
+      </div>
+      <div class="no-results" id="no-results" hidden>No encontramos productos con esos criterios. Limpia la búsqueda o elige “Todo”.</div>
+    </section>
+
+    <section class="how" id="como-funciona" aria-labelledby="how-title">
+      <div class="how-intro"><div class="eyebrow">Protocolo de recogida</div><h2 id="how-title">Pide. Cruza. Recoge.</h2><p>Las órdenes anticipadas organizan el flujo entre clases. El cobro siempre ocurre físicamente en el punto fijo.</p></div>
+      <div class="steps">
+        <article class="step" data-step="1"><span class="step-index">01 // Selección</span><h3>Arma tu orden</h3><p>Agrega productos disponibles. La app limita a 5 unidades del mismo producto por orden.</p></article>
+        <article class="step" data-step="2"><span class="step-index">02 // Ventana</span><h3>Elige el momento</h3><p>Compra para la próxima ventana, aparta para más tarde o pide para otro día hábil disponible.</p></article>
+        <article class="step" data-step="3"><span class="step-index">03 // Entrega</span><h3>Paga en persona</h3><p>Presenta tu código corto y paga en efectivo, terminal física o transferencia confirmada.</p></article>
+      </div>
+    </section>
+  </main>
+
+  <footer><span><strong>Harry´S</strong> · Tienda independiente para estudiantes universitarios mayores de edad.</span><span>Maqueta demostrativa · Sin pagos ni datos persistentes</span></footer>
+
+  <div class="scrim" id="cart-scrim" aria-hidden="true">
+    <aside class="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+      <div class="drawer-head"><div><span class="cart-label">Orden local · demo</span><h2 id="cart-title">Mi orden</h2></div><button class="close" id="cart-close" type="button" aria-label="Cerrar orden">×</button></div>
+      <div class="cart-lines" id="cart-lines"></div>
+      <div class="cart-summary"><div class="cart-total"><span>Total estimado</span><strong id="cart-total">$0</strong></div><button class="primary" id="checkout-open" type="button" disabled>Elegir entrega</button><p class="cart-note">El total se paga físicamente al recoger. No se realiza ningún cobro en esta maqueta.</p></div>
+    </aside>
+  </div>
+
+  <dialog id="checkout-dialog" aria-labelledby="checkout-title">
+    <div class="dialog-head"><h2 id="checkout-title">Configurar entrega</h2><button class="close" type="button" data-dialog-close="checkout-dialog" aria-label="Cerrar">×</button></div>
+    <form class="dialog-body" id="checkout-form">
+      <p>Selecciona una modalidad y una ventana disponible. Las opciones son datos demostrativos.</p>
+      <div class="field"><label for="mode">Modalidad</label><select id="mode"><option value="Compra">Compra · próxima ventana</option><option value="Apartado">Apartado · más tarde hoy</option><option value="Pedido">Pedido · jueves 19 feb</option></select></div>
+      <div class="field"><label for="window">Ventana de entrega</label><select id="window"><option>14:20—14:50 · 1 lugar disponible</option><option>16:30—17:00 · 4 lugares disponibles</option></select></div>
+      <div class="field"><label for="checkout-user">Cuenta verificada</label><input id="checkout-user" value="@luna.r" aria-describedby="account-note"><span id="account-note" style="font-size:10px;color:var(--muted)">La cuenta es demostrativa; no se guarda información.</span></div>
+      <div class="dialog-actions"><button class="secondary" type="button" data-dialog-close="checkout-dialog">Volver</button><button class="primary" type="submit">Confirmar orden demo</button></div>
+    </form>
+    <div class="dialog-body" id="checkout-success" hidden><div class="confirmation"><span>ORDEN DEMOSTRATIVA CONFIRMADA</span><strong>HD-X7A</strong><span id="confirmation-copy">Presenta este código en el punto fijo.</span></div><div class="dialog-actions"><button class="primary" id="finish-demo" type="button">Cerrar demostración</button></div></div>
+  </dialog>
+
+  <dialog id="schedule-dialog" aria-labelledby="schedule-title">
+    <div class="dialog-head"><h2 id="schedule-title">Ventanas de hoy</h2><button class="close" type="button" data-dialog-close="schedule-dialog" aria-label="Cerrar">×</button></div>
+    <div class="dialog-body"><p>Miércoles 18 de febrero · Campus norte · punto fijo</p><div class="confirmation" style="text-align:left"><span>12:30—13:00 · corte finalizado</span><strong style="font-size:25px">14:20—14:50</strong><span>1 lugar disponible · corte 13:50</span><strong style="font-size:25px">16:30—17:00</strong><span>4 lugares disponibles · corte 16:00</span></div><div class="dialog-actions"><button class="primary" type="button" data-dialog-close="schedule-dialog">Entendido</button></div></div>
+  </dialog>
+
+  <dialog id="login-dialog" aria-labelledby="login-title">
+    <div class="dialog-head"><h2 id="login-title">Acceso de cliente</h2><button class="close" type="button" data-dialog-close="login-dialog" aria-label="Cerrar">×</button></div>
+    <form class="dialog-body" id="login-form"><p>El acceso real usa usuario o correo y contraseña. Esta maqueta no envía ni guarda datos.</p><div class="field"><label for="login-user">Usuario o correo</label><input id="login-user" required placeholder="usuario@universidad.mx"></div><div class="field"><label for="login-password">Contraseña</label><input id="login-password" type="password" required minlength="8" placeholder="Mínimo 8 caracteres"></div><p class="dialog-status" id="login-status" role="status"></p><div class="dialog-actions"><button class="secondary" type="button" data-dialog-close="login-dialog">Cancelar</button><button class="primary" type="submit">Probar acceso</button></div></form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"><strong></strong><span></span></div>
+
+  <script>
+    const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
+    const cart = new Map();
+    let activeFilter = 'todos';
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+    function toast(title, detail) {
+      const el = $('#toast');
+      $('strong', el).textContent = title;
+      $('span', el).textContent = detail;
+      el.classList.add('show');
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function openCart() {
+      $('#cart-scrim').classList.add('open');
+      $('#cart-scrim').setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+      $('#cart-close').focus();
+    }
+    function closeCart() {
+      $('#cart-scrim').classList.remove('open');
+      $('#cart-scrim').setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      $('#cart-open').focus();
+    }
+    $('#cart-open').addEventListener('click', openCart);
+    $('#cart-close').addEventListener('click', closeCart);
+    $('#cart-scrim').addEventListener('click', event => { if (event.target === $('#cart-scrim')) closeCart(); });
+
+    function renderCart() {
+      const items = [...cart.values()];
+      const count = items.reduce((sum, item) => sum + item.qty, 0);
+      const total = items.reduce((sum, item) => sum + item.qty * item.price, 0);
+      $('#cart-count').textContent = count;
+      $('#cart-total').textContent = money.format(total);
+      $('#checkout-open').disabled = count === 0;
+      $('#cart-lines').innerHTML = items.length ? items.map(item => `
+        <div class="cart-line">
+          <div><h3>${item.name}</h3><small>${money.format(item.price)} por unidad</small><div class="qty"><button class="qty-button" type="button" data-change="-1" data-id="${item.id}" aria-label="Quitar una unidad de ${item.name}">−</button><span>${item.qty}</span><button class="qty-button" type="button" data-change="1" data-id="${item.id}" aria-label="Agregar una unidad de ${item.name}">+</button></div></div>
+          <strong>${money.format(item.qty * item.price)}</strong>
+        </div>`).join('') : '<div class="empty-cart"><strong>Tu módulo está vacío.</strong><p>Agrega productos del catálogo para configurar una entrega.</p></div>';
+      $$('[data-change]', $('#cart-lines')).forEach(button => button.addEventListener('click', () => changeQty(button.dataset.id, Number(button.dataset.change))));
+    }
+
+    function changeQty(id, delta) {
+      const item = cart.get(id);
+      if (!item) return;
+      const next = item.qty + delta;
+      if (next <= 0) cart.delete(id);
+      else if (next <= 5) item.qty = next;
+      else toast('Límite por producto', 'La app permite hasta 5 unidades del mismo producto por orden.');
+      renderCart();
+    }
+
+    $$('.add-button').forEach(button => button.addEventListener('click', () => {
+      const id = button.dataset.id;
+      const current = cart.get(id);
+      if (current && current.qty >= 5) { toast('Límite alcanzado', 'Ya agregaste 5 unidades de este producto.'); return; }
+      if (current) current.qty += 1;
+      else cart.set(id, { id, name: button.dataset.name, price: Number(button.dataset.price), qty: 1 });
+      renderCart();
+      toast('Producto agregado', `${button.dataset.name} se añadió a tu orden local.`);
+    }));
+
+    function filterProducts() {
+      const query = $('#product-search').value.trim().toLowerCase();
+      let visible = 0;
+      $$('.product-card').forEach(card => {
+        const categoryMatch = activeFilter === 'todos' || card.dataset.category.split(' ').includes(activeFilter);
+        const searchMatch = card.dataset.search.includes(query);
+        const show = categoryMatch && searchMatch;
+        card.classList.toggle('is-hidden', !show);
+        if (show) visible += 1;
+      });
+      $('#no-results').hidden = visible !== 0;
+    }
+    $$('.filter').forEach(button => button.addEventListener('click', () => {
+      activeFilter = button.dataset.filter;
+      $$('.filter').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      filterProducts();
+    }));
+    $('#product-search').addEventListener('input', filterProducts);
+
+    $('#checkout-open').addEventListener('click', () => { closeCart(); $('#checkout-dialog').showModal(); });
+    $('#checkout-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const total = [...cart.values()].reduce((sum, item) => sum + item.qty * item.price, 0);
+      $('#confirmation-copy').textContent = `${$('#mode').value} · ${$('#window').value.split(' · ')[0]} · ${money.format(total)} a pagar en persona.`;
+      $('#checkout-form').hidden = true;
+      $('#checkout-success').hidden = false;
+    });
+    $('#finish-demo').addEventListener('click', () => {
+      $('#checkout-dialog').close();
+      cart.clear();
+      renderCart();
+      $('#checkout-form').hidden = false;
+      $('#checkout-success').hidden = true;
+      toast('Demostración finalizada', 'La orden local se limpió; no se guardó información.');
+    });
+
+    $('#schedule-open').addEventListener('click', () => $('#schedule-dialog').showModal());
+    $('#login-open').addEventListener('click', () => $('#login-dialog').showModal());
+    $('#login-form').addEventListener('submit', event => {
+      event.preventDefault();
+      $('#login-status').textContent = 'Acceso demostrado correctamente. No se enviaron ni guardaron credenciales.';
+    });
+    $$('[data-dialog-close]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.dialogClose).close()));
+    $$('dialog').forEach(dialog => dialog.addEventListener('click', event => {
+      const bounds = dialog.getBoundingClientRect();
+      const inside = event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
+      if (!inside) dialog.close();
+    }));
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && $('#cart-scrim').classList.contains('open')) closeCart(); });
+    renderCart();
+  </script>
+</body>
+</html>

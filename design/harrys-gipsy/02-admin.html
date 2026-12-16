@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Harry´S — Consola administrativa</title>
+  <style>
+    :root {
+      --steel: #11263b;
+      --midnight: #0b1826;
+      --bone: #f4f0e5;
+      --paper: #fffdf7;
+      --amber: #ffae55;
+      --amber-deep: #c96718;
+      --cyan: #79cfd1;
+      --ink: #172330;
+      --muted: #64707a;
+      --line: #c9c4b8;
+      --danger: #ad3e36;
+      --ok: #347468;
+      --shadow: 0 18px 45px rgba(11, 24, 38, .14);
+      --headline: Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Narrow", sans-serif;
+      --body: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--midnight); }
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--ink);
+      background: var(--bone);
+      font-family: var(--body);
+      line-height: 1.45;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid var(--cyan);
+      outline-offset: 3px;
+    }
+    [hidden] { display: none !important; }
+
+    .app-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      background:
+        linear-gradient(rgba(17, 38, 59, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 38, 59, .035) 1px, transparent 1px),
+        var(--bone);
+      background-size: 28px 28px;
+    }
+
+    .rail {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      color: var(--bone);
+      background:
+        linear-gradient(155deg, rgba(121, 207, 209, .08), transparent 36%),
+        var(--midnight);
+      border-right: 1px solid rgba(255,255,255,.12);
+      overflow: hidden;
+      z-index: 5;
+    }
+    .rail::after {
+      content: "";
+      position: absolute;
+      inset: auto -46px 72px auto;
+      width: 180px;
+      height: 180px;
+      border: 1px solid rgba(121, 207, 209, .13);
+      border-radius: 50%;
+      box-shadow: 0 0 0 22px rgba(121, 207, 209, .025), 0 0 0 45px rgba(121, 207, 209, .018);
+      pointer-events: none;
+    }
+    .brand {
+      min-height: 128px;
+      padding: 22px 22px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1px solid rgba(255,255,255,.12);
+    }
+    .reactor { width: 58px; height: 58px; flex: 0 0 58px; filter: drop-shadow(0 0 9px rgba(255,174,85,.24)); }
+    .brand-word {
+      display: block;
+      font-family: var(--headline);
+      font-size: 29px;
+      line-height: .92;
+      letter-spacing: .055em;
+      text-transform: uppercase;
+    }
+    .brand small, .eyebrow, .tech-label, .micro {
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: .12em;
+    }
+    .brand small { display: block; margin-top: 8px; color: #aab6bf; font-size: 9px; }
+
+    .nav-label { margin: 20px 22px 8px; color: #728493; font-size: 9px; }
+    .nav-list { display: grid; gap: 5px; padding: 0 12px; }
+    .nav-button {
+      width: 100%;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 14px;
+      color: #bdc7cd;
+      background: transparent;
+      border: 1px solid transparent;
+      text-align: left;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    }
+    .nav-button:hover { color: var(--bone); background: rgba(255,255,255,.045); }
+    .nav-button[aria-selected="true"] {
+      color: var(--bone);
+      background: #18344d;
+      border-color: rgba(121, 207, 209, .32);
+      box-shadow: inset 4px 0 0 var(--amber);
+    }
+    .nav-icon { width: 18px; color: var(--amber); font-family: var(--mono); font-size: 12px; }
+    .nav-copy strong { display: block; font-size: 13px; }
+    .nav-copy span { display: block; color: #7f909d; font-family: var(--mono); font-size: 9px; letter-spacing: .08em; }
+    .rail-footer { margin-top: auto; padding: 18px 22px 22px; position: relative; z-index: 1; }
+    .signal {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #b8c5c9;
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .signal-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+    .rail-footer p { margin: 9px 0 0; color: #728493; font-size: 10px; }
+
+    .main { min-width: 0; }
+    .topbar {
+      min-height: 86px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 15px clamp(20px, 3vw, 44px);
+      color: var(--bone);
+      background: var(--steel);
+      border-bottom: 4px solid var(--amber);
+      position: relative;
+    }
+    .topbar::after {
+      content: "";
+      position: absolute;
+      right: 23%; bottom: -4px;
+      width: 112px; height: 4px;
+      background: repeating-linear-gradient(135deg, var(--midnight) 0 9px, var(--amber) 9px 18px);
+    }
+    .title-wrap { min-width: 0; }
+    .eyebrow { color: var(--cyan); font-size: 9px; }
+    h1 { margin: 2px 0 0; font-family: var(--headline); font-size: clamp(27px, 3vw, 42px); line-height: 1; letter-spacing: .045em; text-transform: uppercase; font-weight: 700; }
+    .top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+    .store-state {
+      display: grid;
+      grid-template-columns: auto auto;
+      align-items: center;
+      gap: 2px 9px;
+      min-width: 142px;
+      padding: 8px 13px;
+      border: 1px solid rgba(121,207,209,.35);
+      background: rgba(5, 14, 23, .34);
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    }
+    .state-light { grid-row: 1 / 3; width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+    .store-state strong { font-family: var(--mono); font-size: 11px; letter-spacing: .09em; text-transform: uppercase; }
+    .store-state span:last-child { color: #97a9b4; font-size: 9px; }
+    .pause-button {
+      min-height: 44px;
+      padding: 0 16px;
+      border: 1px solid rgba(255,174,85,.65);
+      color: var(--amber);
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .pause-button:hover { color: var(--midnight); background: var(--amber); }
+
+    .workspace { padding: clamp(18px, 3vw, 40px); }
+    .panel[aria-hidden="false"] { display: block; }
+    .panel-head { display: flex; justify-content: space-between; align-items: end; gap: 18px; margin-bottom: 22px; }
+    .panel-head h2 { margin: 0; font-family: var(--headline); font-size: clamp(30px, 4vw, 48px); letter-spacing: .025em; line-height: .95; text-transform: uppercase; color: var(--steel); }
+    .panel-head p { max-width: 650px; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+    .demo-stamp { flex: 0 0 auto; color: #6c716f; font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: .08em; text-align: right; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .metric {
+      min-height: 112px;
+      padding: 17px 18px;
+      background: var(--steel);
+      color: var(--bone);
+      border-top: 3px solid var(--cyan);
+      box-shadow: var(--shadow);
+      clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .metric::after { content: attr(data-index); position: absolute; right: 10px; bottom: -16px; color: rgba(255,255,255,.045); font-family: var(--headline); font-size: 74px; }
+    .metric.amber { border-color: var(--amber); }
+    .metric .tech-label { color: #9eb0ba; font-size: 9px; }
+    .metric strong { display: block; margin-top: 8px; font-family: var(--headline); font-size: 31px; letter-spacing: .035em; line-height: 1; }
+    .metric small { display: block; margin-top: 9px; color: #b7c0c4; font-size: 10px; }
+
+    .work-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, .72fr); gap: 18px; align-items: start; }
+    .surface {
+      background: rgba(255,253,247,.94);
+      border: 1px solid var(--line);
+      box-shadow: 0 14px 34px rgba(17,38,59,.09);
+    }
+    .surface-title {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 17px 20px;
+      background: var(--steel);
+      color: var(--bone);
+      border-bottom: 3px solid var(--amber);
+    }
+    .surface-title h3 { margin: 0; font-family: var(--headline); font-size: 23px; letter-spacing: .04em; text-transform: uppercase; }
+    .count-badge { padding: 4px 8px; border: 1px solid rgba(255,174,85,.5); color: var(--amber); font-family: var(--mono); font-size: 9px; }
+    .toolbar { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); background: #ece8dd; }
+    .search-box { position: relative; flex: 1 1 280px; }
+    .search-box input {
+      width: 100%; min-height: 42px; padding: 8px 12px 8px 38px;
+      border: 1px solid #a9a69d; background: var(--paper); color: var(--ink);
+    }
+    .search-box::before { content: "⌕"; position: absolute; left: 13px; top: 7px; color: var(--steel); font-family: var(--mono); font-size: 20px; }
+    .segmented { display: flex; flex-wrap: wrap; gap: 5px; }
+    .filter-button, .period-button {
+      min-height: 38px; padding: 7px 11px; border: 1px solid #aba79d; background: transparent; color: var(--steel); font-size: 11px; font-weight: 750;
+    }
+    .filter-button[aria-pressed="true"], .period-button[aria-pressed="true"] { color: var(--bone); background: var(--steel); border-color: var(--steel); }
+
+    .order-list { display: grid; }
+    .order-row {
+      display: grid;
+      grid-template-columns: 92px minmax(145px, 1.2fr) minmax(130px, 1fr) 92px 100px 42px;
+      align-items: center;
+      gap: 12px;
+      min-height: 70px;
+      padding: 11px 16px;
+      border-bottom: 1px solid #ddd8cd;
+      background: transparent;
+      color: inherit;
+      text-align: left;
+      width: 100%;
+    }
+    .order-row:hover { background: #fff8ea; }
+    .order-row:last-child { border-bottom: 0; }
+    .order-row .code { font-family: var(--mono); font-size: 12px; font-weight: 800; color: var(--steel); }
+    .order-row strong { display: block; font-size: 13px; }
+    .order-row small { display: block; color: var(--muted); font-size: 10px; }
+    .money { font-family: var(--mono); font-weight: 800; font-size: 12px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 9px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+    .status::before { content: ""; width: 7px; height: 7px; background: currentColor; transform: rotate(45deg); }
+    .status.confirmada { color: #8a541d; }
+    .status.entregada { color: var(--ok); }
+    .row-arrow { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid #b5b0a4; color: var(--steel); }
+    .empty { padding: 38px 20px; text-align: center; color: var(--muted); }
+
+    .instrument {
+      color: var(--bone);
+      background: var(--midnight);
+      border: 1px solid #24435c;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .instrument-head { padding: 17px 18px 14px; border-bottom: 1px solid rgba(255,255,255,.12); }
+    .instrument-head h3 { margin: 0; font-family: var(--headline); font-size: 23px; letter-spacing: .04em; text-transform: uppercase; }
+    .instrument-head p { margin: 4px 0 0; color: #8295a2; font-family: var(--mono); font-size: 9px; }
+    .window-list { padding: 5px 18px 14px; }
+    .window-item { padding: 15px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .window-item:last-child { border-bottom: 0; }
+    .window-top { display: flex; justify-content: space-between; gap: 12px; font-family: var(--mono); font-size: 10px; text-transform: uppercase; }
+    .window-top span:last-child { color: var(--amber); }
+    .capacity { height: 7px; margin-top: 10px; background: #1f3446; overflow: hidden; }
+    .capacity span { display: block; height: 100%; background: var(--cyan); }
+    .window-item.warn .capacity span { background: var(--amber); }
+    .window-note { margin-top: 7px; color: #8295a2; font-size: 10px; }
+    .armor-figure { min-height: 205px; border-top: 1px solid rgba(255,255,255,.1); background: radial-gradient(circle at 50% 45%, rgba(255,174,85,.11), transparent 28%); }
+    .armor-figure svg { width: 100%; height: 205px; display: block; }
+
+    .primary, .secondary, .danger-button, .icon-button {
+      min-height: 42px; border: 1px solid transparent; font-weight: 800; font-size: 11px;
+    }
+    .primary { padding: 9px 16px; color: var(--midnight); background: var(--amber); border-color: var(--amber); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+    .primary:hover { background: #ffc074; }
+    .secondary { padding: 9px 16px; color: var(--steel); background: transparent; border-color: #8f918d; }
+    .secondary:hover { background: #ebe6db; }
+    .danger-button { padding: 9px 14px; color: var(--danger); background: transparent; border-color: #c8827d; }
+    .icon-button { width: 42px; padding: 0; background: transparent; border-color: #a7a49b; color: var(--steel); }
+
+    .inventory-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; }
+    .inventory-row {
+      display: grid; grid-template-columns: minmax(150px, 1.5fr) 90px 80px 90px 110px; gap: 12px; align-items: center;
+      padding: 14px 18px; border-bottom: 1px solid #ded9cf;
+    }
+    .inventory-row:last-child { border-bottom: 0; }
+    .stock-value { font-family: var(--headline); font-size: 25px; color: var(--steel); }
+    .stock-low { color: var(--danger); }
+    .mini-bar { width: 100%; height: 6px; background: #dedad1; }
+    .mini-bar span { display: block; height: 100%; background: var(--ok); }
+    .mini-bar.low span { background: var(--danger); }
+    .alert-stack { display: grid; gap: 10px; }
+    .alert-card { padding: 15px; border-left: 4px solid var(--amber); background: var(--paper); box-shadow: 0 9px 25px rgba(17,38,59,.08); }
+    .alert-card strong { display: block; font-size: 12px; }
+    .alert-card span { color: var(--muted); font-size: 10px; }
+
+    .sale-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .65fr); gap: 18px; }
+    .product-grid { display: grid; grid-template-columns: repeat(3, minmax(145px, 1fr)); gap: 10px; padding: 16px; }
+    .product-button { min-height: 132px; padding: 14px; border: 1px solid #c5c0b4; background: var(--paper); text-align: left; color: var(--ink); position: relative; }
+    .product-button:hover { border-color: var(--steel); transform: translateY(-2px); box-shadow: 0 8px 18px rgba(17,38,59,.1); }
+    .product-button strong { display: block; margin-top: 18px; font-size: 13px; }
+    .product-button .price { display: block; margin-top: 5px; font-family: var(--headline); font-size: 24px; color: var(--steel); }
+    .product-button .stock { position: absolute; top: 10px; right: 10px; color: var(--muted); font-family: var(--mono); font-size: 8px; text-transform: uppercase; }
+    .sale-cart { position: sticky; top: 18px; }
+    .cart-lines { min-height: 150px; padding: 10px 16px; }
+    .cart-line { display: grid; grid-template-columns: 1fr auto auto; gap: 9px; align-items: center; padding: 10px 0; border-bottom: 1px solid #ded9cf; }
+    .cart-line strong { font-size: 12px; }
+    .qty-controls { display: flex; align-items: center; gap: 7px; }
+    .qty-controls button { width: 28px; height: 28px; border: 1px solid #aba79d; background: transparent; }
+    .cart-total { display: flex; justify-content: space-between; align-items: baseline; padding: 15px 16px; background: var(--steel); color: var(--bone); }
+    .cart-total strong { font-family: var(--headline); font-size: 30px; }
+    .checkout { display: grid; gap: 10px; padding: 16px; }
+    .field { display: grid; gap: 6px; }
+    .field label { font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .field select, .field input { min-height: 42px; padding: 8px 10px; border: 1px solid #a9a69d; background: var(--paper); }
+
+    .finance-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 18px; }
+    .ledger { padding: 6px 20px 18px; }
+    .ledger-row { display: flex; justify-content: space-between; gap: 20px; padding: 14px 0; border-bottom: 1px solid #ddd8cd; }
+    .ledger-row span { color: var(--muted); font-size: 12px; }
+    .ledger-row strong { font-family: var(--mono); }
+    .ledger-row.total { border-top: 3px solid var(--steel); border-bottom: 0; margin-top: 10px; }
+    .ledger-row.total span, .ledger-row.total strong { color: var(--steel); font-size: 16px; font-weight: 900; }
+    .method-list { display: grid; gap: 12px; padding: 18px; }
+    .method { display: grid; grid-template-columns: 1fr auto; gap: 7px; }
+    .method span { font-size: 11px; }
+    .method strong { font-family: var(--mono); font-size: 11px; }
+    .method-bar { grid-column: 1 / -1; height: 7px; background: #ded9cf; }
+    .method-bar i { display: block; height: 100%; background: var(--cyan); }
+
+    .log-list { padding: 4px 18px 16px; }
+    .log-row { display: grid; grid-template-columns: 128px 130px 1fr; gap: 16px; padding: 15px 0; border-bottom: 1px solid #ddd8cd; }
+    .log-row time, .log-row code { font-family: var(--mono); font-size: 10px; }
+    .log-row p { margin: 0; font-size: 12px; }
+
+    .drawer {
+      position: fixed; inset: 0; z-index: 20; display: none; grid-template-columns: 1fr minmax(340px, 480px);
+      overflow: hidden;
+      background: rgba(4, 12, 19, .62); opacity: 0; pointer-events: none; transition: opacity .18s ease;
+    }
+    .drawer.open { display: grid; opacity: 1; pointer-events: auto; }
+    .drawer-panel { grid-column: 2; height: 100%; overflow: auto; background: var(--bone); transform: translateX(100%); transition: transform .22s ease; box-shadow: -20px 0 50px rgba(0,0,0,.28); }
+    .drawer.open .drawer-panel { transform: translateX(0); }
+    .drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 21px 22px; color: var(--bone); background: var(--steel); border-bottom: 4px solid var(--amber); }
+    .drawer-head h2 { margin: 0; font-family: var(--headline); letter-spacing: .05em; text-transform: uppercase; }
+    .drawer-close { width: 42px; height: 42px; border: 1px solid rgba(255,255,255,.34); background: transparent; color: var(--bone); font-size: 20px; }
+    .drawer-body { padding: 22px; }
+    .order-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; }
+    .summary-cell { padding: 12px; border: 1px solid #ccc7bc; background: var(--paper); }
+    .summary-cell span { display: block; color: var(--muted); font-family: var(--mono); font-size: 8px; text-transform: uppercase; }
+    .summary-cell strong { display: block; margin-top: 5px; font-size: 12px; }
+    .line-items { margin: 0 0 22px; padding: 0; list-style: none; }
+    .line-item { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 13px 0; border-bottom: 1px solid #d8d3c9; }
+    .line-item small { color: var(--muted); }
+    .edit-qty { display: inline-flex; gap: 7px; align-items: center; margin-top: 6px; }
+    .edit-qty button { width: 28px; height: 28px; border: 1px solid #aaa69c; background: transparent; }
+    .drawer-total { display: flex; justify-content: space-between; padding: 15px 0; border-top: 3px solid var(--steel); font-family: var(--headline); font-size: 25px; color: var(--steel); }
+    .drawer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .drawer-actions .primary { grid-column: 1 / -1; }
+
+    dialog { width: min(92vw, 520px); padding: 0; border: 0; color: var(--ink); background: var(--bone); box-shadow: 0 30px 90px rgba(0,0,0,.42); }
+    dialog::backdrop { background: rgba(4,12,19,.72); }
+    .dialog-head { padding: 18px 20px; color: var(--bone); background: var(--steel); border-bottom: 4px solid var(--amber); }
+    .dialog-head h2 { margin: 0; font-family: var(--headline); font-size: 27px; letter-spacing: .04em; text-transform: uppercase; }
+    .dialog-body { display: grid; gap: 15px; padding: 20px; }
+    .payment-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .payment-option { position: relative; }
+    .payment-option input { position: absolute; opacity: 0; }
+    .payment-option label { min-height: 58px; display: grid; align-content: center; padding: 10px 12px; border: 1px solid #aaa69d; background: var(--paper); font-size: 12px; font-weight: 800; }
+    .payment-option input:checked + label { border: 2px solid var(--steel); box-shadow: inset 5px 0 0 var(--amber); }
+    .payment-option input:focus-visible + label { outline: 3px solid var(--cyan); outline-offset: 3px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 9px; padding-top: 5px; }
+
+    .toast {
+      position: fixed; right: 24px; bottom: 24px; z-index: 50; max-width: 360px;
+      padding: 14px 17px; color: var(--bone); background: var(--steel); border-left: 5px solid var(--cyan); box-shadow: var(--shadow);
+      transform: translateY(130%); opacity: 0; transition: .2s ease;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast strong { display: block; font-size: 12px; }
+    .toast span { color: #b7c2c8; font-size: 10px; }
+
+    @media (max-width: 1100px) {
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .work-grid, .sale-grid, .finance-grid { grid-template-columns: 1fr; }
+      .instrument { display: grid; grid-template-columns: 1fr 1fr; }
+      .instrument-head { grid-column: 1 / -1; }
+      .armor-figure { border-top: 0; border-left: 1px solid rgba(255,255,255,.1); }
+      .product-grid { grid-template-columns: repeat(3, 1fr); }
+      .sale-cart { position: static; }
+    }
+
+    @media (max-width: 820px) {
+      .app-shell { display: block; }
+      .rail { position: static; height: auto; }
+      .rail::after { display: none; }
+      .brand { min-height: 90px; }
+      .reactor { width: 48px; height: 48px; flex-basis: 48px; }
+      .nav-label, .rail-footer { display: none; }
+      .nav-list { display: flex; overflow-x: auto; padding: 8px 12px 12px; }
+      .nav-button { min-width: 150px; }
+      .topbar { align-items: flex-start; flex-direction: column; gap: 12px; }
+      .top-actions { width: 100%; justify-content: space-between; }
+      .inventory-layout { grid-template-columns: 1fr; }
+      .product-grid { grid-template-columns: repeat(2, 1fr); }
+      .order-row { grid-template-columns: 82px 1fr 90px 42px; }
+      .order-row .order-kind, .order-row .money { display: none; }
+    }
+
+    @media (max-width: 560px) {
+      .workspace { padding: 16px 12px 28px; }
+      .topbar { padding: 15px 16px; }
+      .top-actions { align-items: stretch; }
+      .pause-button { padding: 0 10px; }
+      .store-state { min-width: 0; flex: 1; }
+      .panel-head { align-items: start; flex-direction: column; }
+      .demo-stamp { text-align: left; }
+      .metrics { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .metric { min-height: 105px; padding: 14px; }
+      .metric strong { font-size: 25px; }
+      .toolbar { align-items: stretch; flex-direction: column; }
+      .segmented { display: grid; grid-template-columns: repeat(3, 1fr); }
+      .filter-button { padding-inline: 6px; }
+      .order-row { grid-template-columns: 68px minmax(0, 1fr) 70px 32px; gap: 6px; padding-inline: 10px; }
+      .order-row .window { display: none; }
+      .instrument { display: block; }
+      .armor-figure { border-left: 0; border-top: 1px solid rgba(255,255,255,.1); }
+      .inventory-row { grid-template-columns: 1fr 74px 80px; }
+      .inventory-row .reserved, .inventory-row .avg-cost { display: none; }
+      .product-grid { grid-template-columns: 1fr 1fr; padding: 10px; }
+      .product-button { min-height: 120px; }
+      .log-row { grid-template-columns: 1fr; gap: 5px; }
+      .drawer { grid-template-columns: 1fr; }
+      .drawer-panel { grid-column: 1; width: 100%; }
+      .payment-options { grid-template-columns: 1fr; }
+      .toast { right: 12px; left: 12px; bottom: 12px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="rail" aria-label="Navegación administrativa">
+      <div class="brand">
+        <svg class="reactor" viewBox="0 0 100 100" role="img" aria-label="Emblema de reactor segmentado de Harry´S">
+          <circle cx="50" cy="50" r="43" fill="none" stroke="#284961" stroke-width="3"/>
+          <circle cx="50" cy="50" r="35" fill="none" stroke="#ffae55" stroke-width="8" stroke-dasharray="14 8" transform="rotate(-7 50 50)"/>
+          <circle cx="50" cy="50" r="24" fill="#11263b" stroke="#79cfd1" stroke-width="2" stroke-dasharray="5 4"/>
+          <path d="M50 30 67 40v20L50 70 33 60V40Z" fill="#0b1826" stroke="#ffae55" stroke-width="3"/>
+          <circle cx="50" cy="50" r="8" fill="#ffae55"/>
+          <path d="M50 5v11M50 84v11M5 50h11M84 50h11" stroke="#79cfd1" stroke-width="2"/>
+        </svg>
+        <div><span class="brand-word">Harry´S</span><small>Reactor de operación</small></div>
+      </div>
+
+      <div class="nav-label tech-label">Consola / módulos</div>
+      <nav class="nav-list" role="tablist" aria-label="Módulos">
+        <button class="nav-button" role="tab" aria-selected="true" aria-controls="operacion" id="tab-operacion" data-target="operacion">
+          <span class="nav-icon">01</span><span class="nav-copy"><strong>Operación</strong><span>Órdenes de hoy</span></span>
+        </button>
+        <button class="nav-button" role="tab" aria-selected="false" aria-controls="inventario" id="tab-inventario" data-target="inventario">
+          <span class="nav-icon">02</span><span class="nav-copy"><strong>Inventario</strong><span>Stock y alertas</span></span>
+        </button>
+        <button class="nav-button" role="tab" aria-selected="false" aria-controls="venta" id="tab-venta" data-target="venta">
+          <span class="nav-icon">03</span><span class="nav-copy"><strong>Venta directa</strong><span>Cobro presencial</span></span>
+        </button>
+        <button class="nav-button" role="tab" aria-selected="false" aria-controls="finanzas" id="tab-finanzas" data-target="finanzas">
+          <span class="nav-icon">04</span><span class="nav-copy"><strong>Finanzas</strong><span>Recaudación real</span></span>
+        </button>
+        <button class="nav-button" role="tab" aria-selected="false" aria-controls="bitacora" id="tab-bitacora" data-target="bitacora">
+          <span class="nav-icon">05</span><span class="nav-copy"><strong>Bitácora</strong><span>Rastro operativo</span></span>
+        </button>
+      </nav>
+
+      <div class="rail-footer">
+        <div class="signal"><span class="signal-dot"></span> Sistema de demostración</div>
+        <p>Sin conexión a backend. Los cambios se reinician al recargar.</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="title-wrap">
+          <div class="eyebrow">Hangar administrativo · martes 18 febrero</div>
+          <h1 id="page-title">Control de operación</h1>
+        </div>
+        <div class="top-actions">
+          <div class="store-state" id="store-state" aria-live="polite">
+            <span class="state-light"></span><strong>Abierta</strong><span>hasta 17:30</span>
+          </div>
+          <button class="pause-button" id="pause-store">Pausar tienda</button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <section class="panel" id="operacion" role="tabpanel" aria-labelledby="tab-operacion" aria-hidden="false">
+          <div class="panel-head">
+            <div><h2>Bahía de entregas</h2><p>Localiza por código corto, nombre o usuario; cobra presencialmente y conserva el estado operativo separado del pago.</p></div>
+            <div class="demo-stamp">Datos de demostración · moneda MXN<br>Actualizado 18 feb · 12:42</div>
+          </div>
+
+          <div class="metrics" aria-label="Resumen diario">
+            <article class="metric amber" data-index="01"><span class="tech-label">Total recaudado</span><strong id="metric-collected">$1,485</strong><small>Efectivo, terminal y transferencia</small></article>
+            <article class="metric" data-index="02"><span class="tech-label">Por entregar</span><strong id="metric-pending">07</strong><small>En 3 ventanas activas</small></article>
+            <article class="metric" data-index="03"><span class="tech-label">Fiado / por cobrar</span><strong>$320</strong><small>3 adeudos vigentes</small></article>
+            <article class="metric" data-index="04"><span class="tech-label">Stock bajo</span><strong>04</strong><small>2 productos · 2 insumos</small></article>
+          </div>
+
+          <div class="work-grid">
+            <section class="surface" aria-labelledby="orders-heading">
+              <div class="surface-title"><h3 id="orders-heading">Órdenes por entregar</h3><span class="count-badge" id="order-count">5 visibles</span></div>
+              <div class="toolbar">
+                <div class="search-box"><label class="sr-only" for="order-search" hidden>Buscar orden</label><input id="order-search" type="search" placeholder="Código, nombre o usuario" aria-label="Buscar por código, nombre o usuario"></div>
+                <div class="segmented" aria-label="Filtrar órdenes">
+                  <button class="filter-button order-filter" aria-pressed="true" data-filter="todas">Todas</button>
+                  <button class="filter-button order-filter" aria-pressed="false" data-filter="confirmada">Confirmadas</button>
+                  <button class="filter-button order-filter" aria-pressed="false" data-filter="entregada">Entregadas</button>
+                </div>
+              </div>
+              <div class="order-list" id="order-list"></div>
+            </section>
+
+            <aside class="instrument" aria-label="Instrumentación de ventanas">
+              <div class="instrument-head"><h3>Ventanas del día</h3><p>CAPACIDAD DE ÓRDENES · CANJES NO CONSUMEN CUPO</p></div>
+              <div class="window-list">
+                <div class="window-item"><div class="window-top"><span>12:30—13:00</span><span>6 / 10</span></div><div class="capacity"><span style="width:60%"></span></div><div class="window-note">En curso · corte cerrado</div></div>
+                <div class="window-item warn"><div class="window-top"><span>14:20—14:50</span><span>9 / 10</span></div><div class="capacity"><span style="width:90%"></span></div><div class="window-note">1 lugar disponible · corte 13:50</div></div>
+                <div class="window-item"><div class="window-top"><span>16:30—17:00</span><span>4 / 8</span></div><div class="capacity"><span style="width:50%"></span></div><div class="window-note">4 lugares disponibles · corte 16:00</div></div>
+              </div>
+              <div class="armor-figure" aria-hidden="true">
+                <svg viewBox="0 0 360 205" fill="none">
+                  <g stroke="#31526a" stroke-width="1"><path d="M0 40h96M264 40h96M0 164h112M248 164h112"/><path d="M35 20v165M325 20v165" stroke-dasharray="3 6"/></g>
+                  <g stroke="#79cfd1" stroke-width="2" opacity=".72">
+                    <path d="M180 20 222 42l26 44-16 82-52 22-52-22-16-82 26-44Z"/>
+                    <path d="m138 42-28 12-31 48 26 18 23-34M222 42l28 12 31 48-26 18-23-34"/>
+                    <path d="m128 168-24 20M232 168l24 20M149 57l-13 50 20 29M211 57l13 50-20 29"/>
+                  </g>
+                  <circle cx="180" cy="99" r="34" stroke="#ffae55" stroke-width="7" stroke-dasharray="14 8"/>
+                  <circle cx="180" cy="99" r="22" stroke="#79cfd1" stroke-width="2" stroke-dasharray="4 5"/>
+                  <path d="m180 82 15 9v17l-15 9-15-9V91Z" fill="#ffae55" opacity=".9"/>
+                  <g fill="#ffae55"><path d="M79 102h27v5H79zM254 102h27v5h-27z"/></g>
+                </svg>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="panel" id="inventario" role="tabpanel" aria-labelledby="tab-inventario" aria-hidden="true" hidden>
+          <div class="panel-head"><div><h2>Inventario de bahía</h2><p>Stock físico, reservado y libre en una sola lectura; las entradas actualizan el costo promedio solo en esta demostración local.</p></div><button class="primary" id="open-stock-dialog">Registrar entrada</button></div>
+          <div class="inventory-layout">
+            <section class="surface">
+              <div class="surface-title"><h3>Productos comerciales</h3><span class="count-badge">5 registros demo</span></div>
+              <div class="toolbar"><div class="search-box"><input id="inventory-search" type="search" placeholder="Buscar producto" aria-label="Buscar producto"></div></div>
+              <div id="inventory-list"></div>
+            </section>
+            <aside>
+              <div class="instrument-head" style="background:var(--steel);color:var(--bone)"><h3>Alertas activas</h3><p>UMBRALES CONFIGURABLES</p></div>
+              <div class="alert-stack" style="margin-top:10px">
+                <div class="alert-card"><strong>Sándwich de pollo · 3 libres</strong><span>Umbral mínimo: 5 unidades</span></div>
+                <div class="alert-card"><strong>Servilletas · 18 piezas</strong><span>Consumible menor; no afecta COGS</span></div>
+                <div class="alert-card"><strong>Pan integral · 1 paquete</strong><span>Insumo vinculado · advertencia no bloqueante</span></div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="panel" id="venta" role="tabpanel" aria-labelledby="tab-venta" aria-hidden="true" hidden>
+          <div class="panel-head"><div><h2>Venta directa</h2><p>Cobro físico sin orden previa. Puede vincularse a una cuenta verificada o registrarse como público general.</p></div><div class="demo-stamp">Sin tope de 5 unidades<br>Sujeto a stock libre</div></div>
+          <div class="sale-grid">
+            <section class="surface">
+              <div class="surface-title"><h3>Selecciona productos</h3><span class="count-badge">Stock libre</span></div>
+              <div class="product-grid" id="product-grid"></div>
+            </section>
+            <aside class="surface sale-cart">
+              <div class="surface-title"><h3>Venta actual</h3><span class="count-badge" id="cart-count">0 piezas</span></div>
+              <div class="cart-lines" id="cart-lines"><div class="empty">Selecciona un producto para comenzar.</div></div>
+              <div class="cart-total"><span>Total</span><strong id="cart-total">$0</strong></div>
+              <div class="checkout">
+                <div class="field"><label for="customer-type">Cliente</label><select id="customer-type"><option value="publico">Público general</option><option value="cuenta">Cuenta verificada · @luna.r</option></select></div>
+                <div class="field"><label for="sale-payment">Método de cobro</label><select id="sale-payment"><option>Efectivo</option><option>Tarjeta en terminal</option><option>Transferencia</option><option value="Fiado" disabled>Fiado · requiere cuenta</option></select></div>
+                <button class="primary" id="complete-sale">Cobrar venta presencial</button>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="panel" id="finanzas" role="tabpanel" aria-labelledby="tab-finanzas" aria-hidden="true" hidden>
+          <div class="panel-head"><div><h2>Recaudación real</h2><p>Los fiados reconocen ingreso y COGS en el periodo en que se liquidan. La merma se muestra aparte.</p></div><div class="segmented" aria-label="Periodo del reporte"><button class="period-button" aria-pressed="true" data-period="hoy">Hoy</button><button class="period-button" aria-pressed="false" data-period="semana">Semana</button><button class="period-button" aria-pressed="false" data-period="mes">Mes</button></div></div>
+          <div class="finance-grid">
+            <section class="surface">
+              <div class="surface-title"><h3 id="finance-title">Resumen de hoy</h3><span class="count-badge">MXN</span></div>
+              <div class="ledger" id="ledger"></div>
+            </section>
+            <section class="surface">
+              <div class="surface-title"><h3>Métodos cobrados</h3><span class="count-badge">Solo liquidado</span></div>
+              <div class="method-list" id="method-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="panel" id="bitacora" role="tabpanel" aria-labelledby="tab-bitacora" aria-hidden="true" hidden>
+          <div class="panel-head"><div><h2>Bitácora de hangar</h2><p>Rastro demostrativo de acciones administrativas críticas. No representa actividad real.</p></div></div>
+          <section class="surface">
+            <div class="surface-title"><h3>Eventos recientes</h3><span class="count-badge">Hoy · America/Mexico_City</span></div>
+            <div class="toolbar"><div class="search-box"><input id="log-search" type="search" placeholder="Buscar evento, código o módulo" aria-label="Buscar en bitácora"></div></div>
+            <div class="log-list" id="log-list"></div>
+          </section>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="drawer" id="order-drawer" aria-hidden="true">
+    <div aria-hidden="true" data-close-drawer></div>
+    <aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <div class="drawer-head"><div><div class="eyebrow">Orden seleccionada</div><h2 id="drawer-title">Detalle</h2></div><button class="drawer-close" id="close-drawer" aria-label="Cerrar detalle">×</button></div>
+      <div class="drawer-body" id="drawer-body"></div>
+    </aside>
+  </div>
+
+  <dialog id="payment-dialog" aria-labelledby="payment-title">
+    <div class="dialog-head"><h2 id="payment-title">Cobrar y entregar</h2></div>
+    <form class="dialog-body" id="payment-form">
+      <p id="payment-copy" style="margin:0;color:var(--muted);font-size:12px"></p>
+      <div class="payment-options">
+        <div class="payment-option"><input type="radio" name="payment" id="pay-cash" value="Efectivo" checked><label for="pay-cash">Efectivo</label></div>
+        <div class="payment-option"><input type="radio" name="payment" id="pay-card" value="Tarjeta en terminal"><label for="pay-card">Tarjeta en terminal</label></div>
+        <div class="payment-option"><input type="radio" name="payment" id="pay-transfer" value="Transferencia"><label for="pay-transfer">Transferencia confirmada</label></div>
+        <div class="payment-option"><input type="radio" name="payment" id="pay-credit" value="Fiado"><label for="pay-credit">Fiado · cuenta verificada</label></div>
+      </div>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close-dialog="payment-dialog">Volver</button><button type="submit" class="primary">Confirmar cobro y entrega</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="stock-dialog" aria-labelledby="stock-title">
+    <div class="dialog-head"><h2 id="stock-title">Registrar entrada</h2></div>
+    <form class="dialog-body" id="stock-form">
+      <div class="field"><label for="stock-product">Producto</label><select id="stock-product" required></select></div>
+      <div class="field"><label for="stock-qty">Piezas recibidas</label><input id="stock-qty" type="number" min="1" value="12" required></div>
+      <div class="field"><label for="stock-cost">Costo total del paquete (MXN)</label><input id="stock-cost" type="number" min="0" step="0.01" value="180" required></div>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close-dialog="stock-dialog">Cancelar</button><button type="submit" class="primary">Actualizar inventario</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="cancel-dialog" aria-labelledby="cancel-title">
+    <div class="dialog-head"><h2 id="cancel-title">Cancelar orden</h2></div>
+    <form class="dialog-body" id="cancel-form">
+      <p style="margin:0;color:var(--muted);font-size:12px">La cancelación administrativa no genera strike. Se liberará el stock reservado y se registrará el motivo.</p>
+      <div class="field"><label for="cancel-reason">Motivo de bitácora</label><select id="cancel-reason"><option>Cliente no podrá recoger</option><option>Producto no disponible</option><option>Cierre operativo</option></select></div>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close-dialog="cancel-dialog">Volver</button><button type="submit" class="danger-button">Cancelar sin strike</button></div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"><strong></strong><span></span></div>
+
+  <script>
+    const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
+    const state = {
+      collected: 1485,
+      activeOrder: null,
+      orderFilter: 'todas',
+      editing: false,
+      cart: {},
+      orders: [
+        { id:'HD-7K2', customer:'Luna Ramírez', user:'@luna.r', kind:'Compra', window:'12:30—13:00', total:68, status:'confirmada', verified:true, items:[{name:'Café frío',qty:2,price:24},{name:'Galletas de avena',qty:1,price:20}] },
+        { id:'HD-4M8', customer:'Diego Soto', user:'@diegos', kind:'Apartado', window:'12:30—13:00', total:45, status:'confirmada', verified:true, items:[{name:'Sándwich de pollo',qty:1,price:45}] },
+        { id:'HD-9Q1', customer:'Marina Vélez', user:'@marvelez', kind:'Pedido', window:'14:20—14:50', total:74, status:'confirmada', verified:true, items:[{name:'Sándwich de pollo',qty:1,price:45},{name:'Agua mineral',qty:1,price:17},{name:'Papas limón · remate',qty:1,price:12}] },
+        { id:'HD-2A6', customer:'Iván Cruz', user:'@ivan.cruz', kind:'Compra', window:'14:20—14:50', total:34, status:'confirmada', verified:true, items:[{name:'Agua mineral',qty:2,price:17}] },
+        { id:'HD-8R5', customer:'Sofía Torres', user:'@sofiat', kind:'Compra', window:'12:30—13:00', total:41, status:'entregada', verified:true, payment:'Efectivo', items:[{name:'Café frío',qty:1,price:24},{name:'Agua mineral',qty:1,price:17}] }
+      ],
+      inventory: [
+        {id:'cafe', name:'Café frío', category:'Bebidas', stock:18, reserved:4, remate:0, cost:12, price:24, threshold:6},
+        {id:'agua', name:'Agua mineral', category:'Bebidas', stock:26, reserved:8, remate:0, cost:8, price:17, threshold:8},
+        {id:'sandwich', name:'Sándwich de pollo', category:'Del día', stock:8, reserved:5, remate:0, cost:27, price:45, threshold:5},
+        {id:'galletas', name:'Galletas de avena', category:'Snacks', stock:15, reserved:2, remate:3, cost:11, price:20, threshold:5},
+        {id:'papas', name:'Papas limón', category:'Snacks', stock:10, reserved:2, remate:4, cost:9, price:18, threshold:4}
+      ],
+      logs: [
+        {time:'12:38:14', code:'ORD-HD-8R5', text:'Cobro en efectivo y entrega confirmada por $41 MXN.', module:'Órdenes'},
+        {time:'12:22:03', code:'INV-AJ-021', text:'Ajuste físico de Agua mineral: +2 unidades.', module:'Inventario'},
+        {time:'11:54:27', code:'REM-PAP-04', text:'Asignadas 4 unidades de Papas limón a remate.', module:'Remate'},
+        {time:'11:31:09', code:'VD-184', text:'Venta directa a público general liquidada por terminal: $86 MXN.', module:'Venta directa'},
+        {time:'10:12:46', code:'CFG-VEN-03', text:'Cupo de ventana 14:20 actualizado a 10 órdenes.', module:'Configuración'}
+      ],
+      reports: {
+        hoy:{title:'Resumen de hoy', values:[1485,742,0,0,743,84], methods:[['Efectivo',690,46],['Tarjeta en terminal',515,35],['Transferencia',280,19]]},
+        semana:{title:'Semana · 17 al 21 feb', values:[6840,3395,96,0,3349,212], methods:[['Efectivo',3280,48],['Tarjeta en terminal',2420,35],['Transferencia',1140,17]]},
+        mes:{title:'Febrero · al día 18', values:[18940,9180,224,86,9450,568], methods:[['Efectivo',8720,46],['Tarjeta en terminal',6930,37],['Transferencia',3290,17]]}
+      }
+    };
+
+    const $ = (selector, root=document) => root.querySelector(selector);
+    const $$ = (selector, root=document) => [...root.querySelectorAll(selector)];
+    const escapeHtml = value => String(value).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+
+    function toast(title, detail) {
+      const el = $('#toast');
+      $('strong', el).textContent = title;
+      $('span', el).textContent = detail;
+      el.classList.add('show');
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    function switchPanel(id) {
+      $$('.nav-button').forEach(button => button.setAttribute('aria-selected', String(button.dataset.target === id)));
+      $$('.panel').forEach(panel => {
+        const active = panel.id === id;
+        panel.hidden = !active;
+        panel.setAttribute('aria-hidden', String(!active));
+      });
+      const titles = {operacion:'Control de operación', inventario:'Control de inventario', venta:'Cobro presencial', finanzas:'Lectura financiera', bitacora:'Registro de actividad'};
+      $('#page-title').textContent = titles[id];
+      window.scrollTo({top:0, behavior:'smooth'});
+    }
+
+    $$('.nav-button').forEach(button => button.addEventListener('click', () => switchPanel(button.dataset.target)));
+
+    $('#pause-store').addEventListener('click', () => {
+      const paused = document.body.classList.toggle('store-paused');
+      const box = $('#store-state');
+      $('strong', box).textContent = paused ? 'Pausa activa' : 'Abierta';
+      $('span:last-child', box).textContent = paused ? 'órdenes suspendidas' : 'hasta 17:30';
+      $('.state-light', box).style.background = paused ? 'var(--amber)' : 'var(--cyan)';
+      $('.state-light', box).style.boxShadow = paused ? '0 0 12px var(--amber)' : '0 0 12px var(--cyan)';
+      $('#pause-store').textContent = paused ? 'Reanudar tienda' : 'Pausar tienda';
+      toast(paused ? 'Pausa operativa activada' : 'Operación reanudada', paused ? 'La maqueta muestra el cambio de estado; no se enviaron avisos.' : 'La tienda vuelve a aceptar operación en esta demostración.');
+    });
+
+    function renderOrders() {
+      const query = $('#order-search').value.trim().toLowerCase();
+      const visible = state.orders.filter(order => {
+        const filterMatch = state.orderFilter === 'todas' || order.status === state.orderFilter;
+        const text = `${order.id} ${order.customer} ${order.user}`.toLowerCase();
+        return filterMatch && text.includes(query);
+      });
+      $('#order-count').textContent = `${visible.length} ${visible.length === 1 ? 'visible' : 'visibles'}`;
+      $('#metric-pending').textContent = String(state.orders.filter(o => o.status === 'confirmada').length).padStart(2,'0');
+      $('#order-list').innerHTML = visible.length ? visible.map(order => `
+        <button class="order-row" data-order="${order.id}" aria-label="Abrir orden ${order.id} de ${escapeHtml(order.customer)}">
+          <span class="code">${order.id}</span>
+          <span><strong>${escapeHtml(order.customer)}</strong><small>${escapeHtml(order.user)}</small></span>
+          <span class="order-kind"><strong>${order.kind}</strong><small>${order.items.reduce((sum,item)=>sum+item.qty,0)} artículos</small></span>
+          <span class="window"><strong>${order.window}</strong><small>Ventana</small></span>
+          <span><span class="money">${money.format(order.total)}</span><span class="status ${order.status}">${order.status}</span></span>
+          <span class="row-arrow" aria-hidden="true">›</span>
+        </button>`).join('') : '<div class="empty">No hay órdenes que coincidan. Limpia la búsqueda o cambia el filtro.</div>';
+      $$('[data-order]').forEach(button => button.addEventListener('click', () => openOrder(button.dataset.order)));
+    }
+
+    $('#order-search').addEventListener('input', renderOrders);
+    $$('.order-filter').forEach(button => button.addEventListener('click', () => {
+      state.orderFilter = button.dataset.filter;
+      $$('.order-filter').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+      renderOrders();
+    }));
+
+    function openOrder(id) {
+      state.activeOrder = state.orders.find(order => order.id === id);
+      state.editing = false;
+      renderDrawer();
+      const drawer = $('#order-drawer');
+      drawer.classList.add('open');
+      drawer.setAttribute('aria-hidden','false');
+      document.body.style.overflow = 'hidden';
+      $('#close-drawer').focus();
+    }
+
+    function closeDrawer() {
+      const drawer = $('#order-drawer');
+      drawer.classList.remove('open');
+      drawer.setAttribute('aria-hidden','true');
+      document.body.style.overflow = '';
+      const origin = state.activeOrder && $(`[data-order="${state.activeOrder.id}"]`);
+      if (origin) origin.focus();
+    }
+
+    $('#close-drawer').addEventListener('click', closeDrawer);
+    $('[data-close-drawer]').addEventListener('click', closeDrawer);
+
+    function renderDrawer() {
+      const order = state.activeOrder;
+      if (!order) return;
+      $('#drawer-title').textContent = `${order.id} · ${order.status}`;
+      const editable = order.status === 'confirmada';
+      $('#drawer-body').innerHTML = `
+        <div class="order-summary">
+          <div class="summary-cell"><span>Cliente</span><strong>${escapeHtml(order.customer)} · ${escapeHtml(order.user)}</strong></div>
+          <div class="summary-cell"><span>Modalidad</span><strong>${order.kind}</strong></div>
+          <div class="summary-cell"><span>Ventana</span><strong>${order.window}</strong></div>
+          <div class="summary-cell"><span>Pago</span><strong>${order.payment || 'Pendiente'}</strong></div>
+        </div>
+        <h3 class="tech-label" style="font-size:10px">Artículos con precio congelado</h3>
+        <ul class="line-items">${order.items.map((item,index) => `
+          <li class="line-item"><span><strong>${escapeHtml(item.name)}</strong><br><small>${money.format(item.price)} por unidad</small>
+            ${state.editing ? `<span class="edit-qty"><button type="button" data-qty="-1" data-index="${index}" aria-label="Quitar una unidad de ${escapeHtml(item.name)}">−</button><b>${item.qty}</b><button type="button" data-qty="1" data-index="${index}" aria-label="Agregar una unidad de ${escapeHtml(item.name)}">+</button></span>` : ''}
+          </span><strong>${money.format(item.qty * item.price)}</strong></li>`).join('')}</ul>
+        <div class="drawer-total"><span>Total</span><span>${money.format(order.total)}</span></div>
+        <div class="drawer-actions">
+          ${editable ? `<button class="primary" id="pay-order">Cobrar y marcar entregada</button><button class="secondary" id="edit-order">${state.editing ? 'Guardar cambios' : 'Editar artículos'}</button><button class="danger-button" id="cancel-order">Cancelar orden</button>` : `<button class="secondary" id="close-completed">Cerrar detalle</button>`}
+        </div>`;
+      if (editable) {
+        $('#pay-order').addEventListener('click', () => {
+          $('#payment-copy').textContent = `${order.id} · ${order.customer} · ${money.format(order.total)}. El estado de pago se registrará por separado.`;
+          $('#pay-credit').disabled = !order.verified;
+          $('#payment-dialog').showModal();
+        });
+        $('#edit-order').addEventListener('click', () => {
+          state.editing = !state.editing;
+          if (!state.editing) toast('Orden actualizada', 'Los precios permanecen congelados en esta demostración.');
+          renderDrawer();
+        });
+        $('#cancel-order').addEventListener('click', () => $('#cancel-dialog').showModal());
+        $$('[data-qty]', $('#drawer-body')).forEach(button => button.addEventListener('click', () => {
+          const item = order.items[Number(button.dataset.index)];
+          item.qty = Math.max(1, item.qty + Number(button.dataset.qty));
+          order.total = order.items.reduce((sum,line) => sum + line.qty * line.price, 0);
+          renderDrawer();
+          renderOrders();
+        }));
+      } else $('#close-completed').addEventListener('click', closeDrawer);
+    }
+
+    $('#payment-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const order = state.activeOrder;
+      const method = new FormData(event.currentTarget).get('payment');
+      order.status = 'entregada';
+      order.payment = method;
+      if (method !== 'Fiado') state.collected += order.total;
+      $('#metric-collected').textContent = money.format(state.collected);
+      $('#payment-dialog').close();
+      closeDrawer();
+      renderOrders();
+      toast('Entrega registrada', method === 'Fiado' ? `${order.id} quedó fiada por ${money.format(order.total)}.` : `${order.id} cobrada por ${method.toLowerCase()}.`);
+    });
+
+    $('#cancel-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const order = state.activeOrder;
+      order.status = 'cancelada';
+      $('#cancel-dialog').close();
+      closeDrawer();
+      renderOrders();
+      toast('Orden cancelada sin strike', `${order.id}: stock reservado liberado en la demostración.`);
+    });
+
+    $$('[data-close-dialog]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.closeDialog).close()));
+
+    function renderInventory() {
+      const query = $('#inventory-search').value.trim().toLowerCase();
+      const list = state.inventory.filter(item => item.name.toLowerCase().includes(query));
+      $('#inventory-list').innerHTML = list.length ? list.map(item => {
+        const free = item.stock - item.reserved;
+        const low = free <= item.threshold;
+        return `<div class="inventory-row"><span><strong>${escapeHtml(item.name)}</strong><small>${item.category}${item.remate ? ` · ${item.remate} en remate` : ''}</small></span><span><span class="stock-value ${low ? 'stock-low' : ''}">${free}</span><small>libres</small></span><span class="reserved"><strong>${item.reserved}</strong><small>reservadas</small></span><span class="avg-cost"><strong>${money.format(item.cost)}</strong><small>costo prom.</small></span><span><div class="mini-bar ${low ? 'low' : ''}"><span style="width:${Math.min(100,free/Math.max(item.threshold*2,1)*100)}%"></span></div><small>${low ? 'Stock bajo' : 'Nivel estable'}</small></span></div>`;
+      }).join('') : '<div class="empty">No hay productos que coincidan con la búsqueda.</div>';
+      $('#stock-product').innerHTML = state.inventory.map(item => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join('');
+    }
+    $('#inventory-search').addEventListener('input', renderInventory);
+    $('#open-stock-dialog').addEventListener('click', () => $('#stock-dialog').showModal());
+    $('#stock-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const item = state.inventory.find(product => product.id === $('#stock-product').value);
+      const qty = Number($('#stock-qty').value);
+      const cost = Number($('#stock-cost').value);
+      item.cost = ((item.stock * item.cost) + cost) / (item.stock + qty);
+      item.stock += qty;
+      $('#stock-dialog').close();
+      renderInventory();
+      renderProducts();
+      toast('Entrada registrada', `${qty} piezas de ${item.name}; costo promedio demostrativo ${money.format(item.cost)}.`);
+    });
+
+    function renderProducts() {
+      $('#product-grid').innerHTML = state.inventory.map(item => {
+        const free = item.stock - item.reserved - (state.cart[item.id] || 0);
+        return `<button class="product-button" data-product="${item.id}" ${free <= 0 ? 'disabled' : ''}><span class="stock">${free} libres</span><strong>${escapeHtml(item.name)}</strong><span class="price">${money.format(item.price)}</span><small>${item.category}</small></button>`;
+      }).join('');
+      $$('[data-product]').forEach(button => button.addEventListener('click', () => {
+        const id = button.dataset.product;
+        state.cart[id] = (state.cart[id] || 0) + 1;
+        renderProducts(); renderCart();
+      }));
+    }
+
+    function renderCart() {
+      const lines = Object.entries(state.cart).filter(([,qty]) => qty > 0);
+      const count = lines.reduce((sum,[,qty]) => sum + qty, 0);
+      const total = lines.reduce((sum,[id,qty]) => sum + state.inventory.find(item => item.id === id).price * qty, 0);
+      $('#cart-count').textContent = `${count} ${count === 1 ? 'pieza' : 'piezas'}`;
+      $('#cart-total').textContent = money.format(total);
+      $('#cart-lines').innerHTML = lines.length ? lines.map(([id,qty]) => {
+        const item = state.inventory.find(product => product.id === id);
+        return `<div class="cart-line"><strong>${escapeHtml(item.name)}<small>${money.format(item.price)} c/u</small></strong><div class="qty-controls"><button data-cart="${id}" data-delta="-1" aria-label="Quitar ${item.name}">−</button><span>${qty}</span><button data-cart="${id}" data-delta="1" aria-label="Agregar ${item.name}">+</button></div><span class="money">${money.format(item.price*qty)}</span></div>`;
+      }).join('') : '<div class="empty">Selecciona un producto para comenzar.</div>';
+      $$('[data-cart]').forEach(button => button.addEventListener('click', () => {
+        const item = state.inventory.find(product => product.id === button.dataset.cart);
+        const max = item.stock - item.reserved;
+        state.cart[item.id] = Math.max(0, Math.min(max, (state.cart[item.id] || 0) + Number(button.dataset.delta)));
+        renderProducts(); renderCart();
+      }));
+      return {lines,count,total};
+    }
+
+    $('#customer-type').addEventListener('change', event => {
+      const credit = [...$('#sale-payment').options].find(option => option.value === 'Fiado');
+      credit.disabled = event.target.value !== 'cuenta';
+      if (credit.disabled && $('#sale-payment').value === 'Fiado') $('#sale-payment').value = 'Efectivo';
+    });
+    $('#complete-sale').addEventListener('click', () => {
+      const sale = renderCart();
+      if (!sale.count) return toast('Venta vacía', 'Agrega al menos un producto antes de cobrar.');
+      sale.lines.forEach(([id,qty]) => { state.inventory.find(item => item.id === id).stock -= qty; });
+      const payment = $('#sale-payment').value;
+      if (payment !== 'Fiado') state.collected += sale.total;
+      state.cart = {};
+      $('#metric-collected').textContent = money.format(state.collected);
+      renderProducts(); renderCart(); renderInventory();
+      toast('Venta presencial completada', `${money.format(sale.total)} · ${payment}. Los cambios no persisten al recargar.`);
+    });
+
+    function renderFinance(period='hoy') {
+      const report = state.reports[period];
+      $('#finance-title').textContent = report.title;
+      const labels = ['Total recaudado','Costo de lo vendido (COGS)','Costo de recompensas','Pérdida por incobrables','Ganancia neta real','Pérdida por merma · informativa'];
+      $('#ledger').innerHTML = report.values.map((value,index) => `<div class="ledger-row ${index===4?'total':''}"><span>${labels[index]}</span><strong>${money.format(value)}</strong></div>`).join('');
+      $('#method-list').innerHTML = report.methods.map(([name,value,percent]) => `<div class="method"><span>${name}</span><strong>${money.format(value)}</strong><div class="method-bar"><i style="width:${percent}%"></i></div></div>`).join('') + `<div class="alert-card"><strong>Fiado / por cobrar: $320</strong><span>Informativo; no forma parte de lo recaudado hasta liquidarse.</span></div>`;
+    }
+    $$('.period-button').forEach(button => button.addEventListener('click', () => {
+      $$('.period-button').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+      renderFinance(button.dataset.period);
+    }));
+
+    function renderLogs() {
+      const query = $('#log-search').value.trim().toLowerCase();
+      const logs = state.logs.filter(log => `${log.code} ${log.text} ${log.module}`.toLowerCase().includes(query));
+      $('#log-list').innerHTML = logs.length ? logs.map(log => `<div class="log-row"><time datetime="2025-02-18T${log.time}-06:00">${log.time}</time><code>${log.code}<br>${log.module}</code><p>${escapeHtml(log.text)}</p></div>`).join('') : '<div class="empty">No hay eventos que coincidan con la búsqueda.</div>';
+    }
+    $('#log-search').addEventListener('input', renderLogs);
+
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && $('#order-drawer').classList.contains('open')) closeDrawer();
+    });
+
+    renderOrders();
+    renderInventory();
+    renderProducts();
+    renderCart();
+    renderFinance();
+    renderLogs();
+  </script>
+</body>
+</html>
