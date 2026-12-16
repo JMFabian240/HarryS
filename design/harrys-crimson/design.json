@@ -1,0 +1,20 @@
+{
+  "title": "Harry´S — Propuesta 2: Crimson Typhoon",
+  "brief": "Dos vistas responsivas para la tienda estudiantil universitaria Harry´S: una tienda pública con hero asimétrico compacto y franja operativa de tres columnas, y una consola administrativa de barra superior con vista dividida de ancho completo. El lenguaje visual usa laca carmesí (#9e1b24), titanio obsidiana (#141013), porcelana cálida (#f5f2ed) y oro óptico (#e8a317 / #8f5b00) con geometría de visor y simetría triple, bajo las reglas de negocio RN-01 a RN-27.",
+  "artboards": [
+    {
+      "file": "01-tienda.html",
+      "title": "Tienda pública",
+      "tradeoff": "El hero asimétrico compacto (~480 px) y la franja operativa de tres columnas colocan horario, próxima entrega y catálogo interactivo a un desplazamiento corto sin sacrificar identidad visual ni claridad en móvil desde 360 px.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-admin.html",
+      "title": "Panel de administración",
+      "tradeoff": "La barra de navegación superior con cinco pestañas y vista dividida de ancho completo libera todo el ancho horizontal para tablas, tarjetas de capacidad por ventana y paneles de detalle sin riel lateral fijo.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

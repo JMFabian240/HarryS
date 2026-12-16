@@ -1,0 +1,1928 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Harry´S — Tienda estudiantil universitaria</title>
+  <style>
+    :root {
+      --crimson: #9e1b24;
+      --crimson-deep: #7d121a;
+      --obsidian: #141013;
+      --obsidian-soft: #1f171b;
+      --porcelain: #f5f2ed;
+      --white: #ffffff;
+      --gold-dark: #e8a317;
+      --gold-light: #8f5b00;
+      --ink-light: #141013;
+      --ink-muted-light: #4f494d;
+      --ink-dark: #f5f2ed;
+      --ink-muted-dark: #c8bfc4;
+      --border-light: #d9d1c9;
+      --border-dark: #3a2c33;
+      --surface-tint: #efe9e0;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-display: "Bahnschrift", "Franklin Gothic Medium", "Arial Narrow", sans-serif;
+      --font-body: "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "Consolas", "SFMono-Regular", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--obsidian);
+      color: var(--ink-light);
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.5;
+      caret-color: var(--crimson);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--porcelain);
+      color: var(--ink-light);
+      overflow-x: clip;
+    }
+
+    ::selection {
+      background-color: var(--crimson);
+      color: var(--white);
+    }
+
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--porcelain);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #8a7f85;
+      border-radius: 6px;
+      border: 2px solid var(--porcelain);
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--crimson);
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--gold-dark);
+      outline-offset: 2px;
+    }
+
+    a {
+      color: inherit;
+      text-underline-offset: 3px;
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding-inline: 20px;
+    }
+
+    /* Skip link */
+    .skip-link {
+      position: absolute;
+      left: 12px;
+      top: -60px;
+      z-index: 1000;
+      background: var(--crimson);
+      color: var(--white);
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .skip-link:focus {
+      top: 12px;
+    }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: var(--obsidian);
+      color: var(--ink-dark);
+      border-bottom: 2px solid var(--crimson-deep);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 68px;
+      padding-block: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink-dark);
+      min-height: 44px;
+    }
+
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background-color: var(--crimson);
+      color: var(--white);
+      border-color: var(--crimson);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--crimson-deep);
+      border-color: var(--crimson-deep);
+    }
+
+    .btn-dark-ghost {
+      background-color: var(--obsidian-soft);
+      color: var(--ink-dark);
+      border-color: var(--border-dark);
+    }
+
+    .btn-dark-ghost:hover {
+      background-color: #2b2126;
+      border-color: #5b4550;
+    }
+
+    .btn-light-outline {
+      background-color: var(--white);
+      color: var(--ink-light);
+      border-color: var(--border-light);
+    }
+
+    .btn-light-outline:hover {
+      background-color: var(--surface-tint);
+      border-color: var(--ink-muted-light);
+    }
+
+    .btn-danger-outline {
+      background-color: var(--white);
+      color: var(--crimson-deep);
+      border-color: var(--crimson);
+    }
+
+    .btn-danger-outline:hover {
+      background-color: #fdf2f3;
+    }
+
+    .btn[disabled] {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .cart-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background-color: var(--gold-dark);
+      color: var(--obsidian);
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 700;
+    }
+
+    /* Hero: asymmetric compact (~460-480px desktop) */
+    .hero {
+      background-color: var(--obsidian);
+      color: var(--ink-dark);
+      padding-block: 44px 48px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+      gap: 36px;
+      align-items: center;
+      min-height: 360px;
+    }
+
+    .hero-copy h1 {
+      margin: 0 0 16px;
+      font-family: var(--font-display);
+      font-size: clamp(2.125rem, 4.2vw, 3.375rem);
+      font-weight: 700;
+      line-height: 1.06;
+      letter-spacing: -0.025em;
+      color: var(--ink-dark);
+      text-wrap: balance;
+    }
+
+    .hero-lead {
+      margin: 0 0 24px;
+      max-width: 58ch;
+      font-size: 1.0625rem;
+      color: var(--ink-muted-dark);
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .hero-meta {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--ink-muted-dark);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hero-meta-accent {
+      color: var(--gold-dark);
+      font-weight: 600;
+    }
+
+    .hero-visual {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background-color: var(--obsidian-soft);
+      border: 1px solid var(--border-dark);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    .hero-visual svg {
+      width: 100%;
+      max-width: 340px;
+      height: auto;
+      display: block;
+    }
+
+    /* 3-column Operational Strip */
+    .op-strip {
+      background-color: var(--white);
+      border-top: 1px solid var(--border-light);
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .op-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .op-cell {
+      padding: 20px 24px;
+      border-right: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .op-cell:first-child {
+      padding-left: 0;
+    }
+
+    .op-cell:last-child {
+      border-right: 0;
+      padding-right: 0;
+    }
+
+    .op-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ink-muted-light);
+    }
+
+    .op-value {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink-light);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .op-sub {
+      font-size: 0.8125rem;
+      color: var(--ink-muted-light);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: #1c7c45;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Active order banner */
+    .active-order-wrap {
+      padding-top: 24px;
+    }
+
+    .active-order-wrap[hidden] {
+      display: none;
+    }
+
+    .active-order-bar {
+      background-color: var(--white);
+      border: 2px solid var(--crimson);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .active-order-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .active-order-title {
+      font-family: var(--font-display);
+      font-size: 1.1875rem;
+      font-weight: 700;
+      color: var(--ink-light);
+    }
+
+    .active-order-detail {
+      font-size: 0.875rem;
+      color: var(--ink-muted-light);
+    }
+
+    .code-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background-color: var(--obsidian);
+      color: var(--gold-dark);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.9375rem;
+    }
+
+    /* Catalog section */
+    .catalog-section {
+      padding-block: 44px 56px;
+    }
+
+    .catalog-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .catalog-header h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.625rem, 2.8vw, 2.125rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink-light);
+    }
+
+    .catalog-count {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--ink-muted-light);
+    }
+
+    .catalog-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-light);
+      background-color: var(--white);
+      color: var(--ink-light);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .filter-btn:hover {
+      border-color: var(--crimson);
+      color: var(--crimson-deep);
+    }
+
+    .filter-btn[aria-pressed="true"] {
+      background-color: var(--crimson);
+      border-color: var(--crimson);
+      color: var(--white);
+    }
+
+    .search-field {
+      position: relative;
+      flex: 1 1 240px;
+      max-width: 340px;
+    }
+
+    .search-field input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px 10px 40px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-light);
+      background-color: var(--white);
+      color: var(--ink-light);
+      font-size: 0.9375rem;
+    }
+
+    .search-field input::placeholder {
+      color: var(--ink-muted-light);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--ink-muted-light);
+      pointer-events: none;
+    }
+
+    /* Product grid */
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .product-card {
+      background-color: var(--white);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .product-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .product-icon-wrap {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      background-color: var(--surface-tint);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--crimson-deep);
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background-color: var(--surface-tint);
+      color: var(--ink-muted-light);
+    }
+
+    .tag-remate {
+      background-color: #fff3d6;
+      color: var(--gold-light);
+      border: 1px solid #d9b46c;
+    }
+
+    .product-title {
+      margin: 10px 0 4px;
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink-light);
+    }
+
+    .product-desc {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--ink-muted-light);
+    }
+
+    .product-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--surface-tint);
+    }
+
+    .price-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .product-price {
+      font-family: var(--font-mono);
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--ink-light);
+    }
+
+    .product-stock {
+      font-size: 0.75rem;
+      color: var(--ink-muted-light);
+    }
+
+    .qty-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .qty-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-light);
+      background-color: var(--white);
+      color: var(--ink-light);
+      font-size: 1.125rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qty-btn:hover {
+      border-color: var(--crimson);
+      color: var(--crimson-deep);
+    }
+
+    .qty-val {
+      min-width: 28px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.9375rem;
+      font-weight: 700;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      background-color: var(--white);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 36px 20px;
+      text-align: center;
+    }
+
+    .empty-state p {
+      margin: 0 0 14px;
+      color: var(--ink-muted-light);
+    }
+
+    /* Footer */
+    .site-footer {
+      background-color: var(--obsidian);
+      color: var(--ink-dark);
+      border-top: 2px solid var(--crimson-deep);
+      padding-block: 36px;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    .footer-title {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--ink-dark);
+    }
+
+    .footer-text {
+      margin: 0 0 8px;
+      font-size: 0.875rem;
+      color: var(--ink-muted-dark);
+      max-width: 68ch;
+    }
+
+    .footer-meta {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--gold-dark);
+    }
+
+    /* Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background-color: rgba(20, 16, 19, 0.62);
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .drawer-backdrop[hidden] {
+      display: none;
+    }
+
+    .drawer-panel {
+      width: 100%;
+      max-width: 420px;
+      height: 100%;
+      background-color: var(--white);
+      color: var(--ink-light);
+      display: flex;
+      flex-direction: column;
+      border-left: 2px solid var(--crimson-deep);
+    }
+
+    .drawer-head {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .drawer-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.375rem;
+      font-weight: 700;
+    }
+
+    .drawer-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .cart-item {
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--surface-tint);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cart-item-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: baseline;
+    }
+
+    .cart-item-name {
+      font-weight: 700;
+      font-size: 0.9375rem;
+    }
+
+    .cart-item-sub {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.9375rem;
+    }
+
+    .cart-item-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .drawer-foot {
+      padding: 18px 20px;
+      border-top: 1px solid var(--border-light);
+      background-color: var(--porcelain);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .total-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .total-amount {
+      font-family: var(--font-mono);
+      font-size: 1.375rem;
+      color: var(--crimson-deep);
+    }
+
+    /* Dialogs */
+    dialog {
+      width: min(540px, calc(100vw - 24px));
+      max-height: calc(100vh - 32px);
+      padding: 0;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      background-color: var(--white);
+      color: var(--ink-light);
+      box-shadow: 0 20px 44px rgba(20, 16, 19, 0.28);
+      overflow: hidden;
+    }
+
+    dialog::backdrop {
+      background-color: rgba(20, 16, 19, 0.65);
+    }
+
+    .dialog-head {
+      padding: 18px 20px;
+      background-color: var(--obsidian);
+      color: var(--ink-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .dialog-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.375rem;
+      font-weight: 700;
+    }
+
+    .dialog-body {
+      padding: 20px;
+      overflow-y: auto;
+      max-height: calc(100vh - 180px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .dialog-foot {
+      padding: 16px 20px;
+      border-top: 1px solid var(--border-light);
+      background-color: var(--porcelain);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-field label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--ink-light);
+    }
+
+    .form-field input,
+    .form-field select {
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-light);
+      background-color: var(--white);
+      color: var(--ink-light);
+      font-size: 0.9375rem;
+    }
+
+    .notice-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background-color: var(--surface-tint);
+      border: 1px solid var(--border-light);
+      font-size: 0.875rem;
+      color: var(--ink-light);
+    }
+
+    .notice-gold {
+      background-color: #fff6e0;
+      border-color: #d9b46c;
+      color: var(--gold-light);
+      font-weight: 600;
+    }
+
+    .notice-error {
+      background-color: #fdf2f3;
+      border-color: var(--crimson);
+      color: var(--crimson-deep);
+      font-weight: 600;
+    }
+
+    .summary-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .summary-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.9375rem;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--surface-tint);
+    }
+
+    .schedule-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .schedule-row {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .confirm-code-box {
+      padding: 20px;
+      border-radius: var(--radius-md);
+      background-color: var(--obsidian);
+      color: var(--ink-dark);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .confirm-code-value {
+      font-family: var(--font-mono);
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--gold-dark);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      z-index: 120;
+      background-color: var(--obsidian);
+      color: var(--ink-dark);
+      border: 1px solid var(--gold-dark);
+      border-radius: var(--radius-sm);
+      padding: 12px 18px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+
+    .toast[hidden] {
+      display: none;
+    }
+
+    /* Responsive breakpoints */
+    @media (max-width: 960px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+        min-height: auto;
+      }
+
+      .hero-visual {
+        max-width: 420px;
+      }
+
+      .op-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .op-cell,
+      .op-cell:first-child,
+      .op-cell:last-child {
+        padding: 16px 0;
+        border-right: 0;
+        border-bottom: 1px solid var(--border-light);
+      }
+
+      .op-cell:last-child {
+        border-bottom: 0;
+      }
+
+      .product-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .footer-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding-inline: 14px;
+      }
+
+      .hero {
+        padding-block: 28px 32px;
+      }
+
+      .product-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .header-actions {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .header-actions .btn {
+        flex: 1 1 auto;
+        padding-inline: 10px;
+        font-size: 0.875rem;
+      }
+
+      .search-field {
+        max-width: none;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#catalogo">Ir al catálogo</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#inicio" aria-label="Harry´S, tienda universitaria">
+        <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="32" rx="8" fill="#1f171b" stroke="#9e1b24" stroke-width="2"/>
+          <circle cx="18" cy="18" r="8.5" stroke="#9e1b24" stroke-width="2.5"/>
+          <circle cx="18" cy="18" r="3.5" fill="#e8a317"/>
+          <path d="M18 4.5V9M6.5 24.5L10.5 22M29.5 24.5L25.5 22" stroke="#f5f2ed" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-name">Harry´S</span>
+      </a>
+
+      <nav class="header-actions" aria-label="Acciones principales">
+        <button type="button" class="btn btn-dark-ghost" id="btn-open-schedule">Horarios</button>
+        <button type="button" class="btn btn-dark-ghost" id="btn-open-login">Entrar</button>
+        <button type="button" class="btn btn-primary" id="btn-open-cart" aria-haspopup="dialog" aria-controls="cart-drawer">
+          <span>Mi orden</span>
+          <span class="cart-count" id="header-cart-count">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inicio">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1 id="hero-title">Tu orden universitaria, lista en el horario exacto</h1>
+          <p class="hero-lead">
+            Aparta bebidas, snacks y alimentos del día para recoger entre clases sin filas.
+            Confirmas en línea con tu cuenta estudiantil y pagas de forma presencial en MXN al recibir.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#catalogo">Explorar catálogo</a>
+            <button type="button" class="btn btn-dark-ghost" id="btn-hero-schedule">Ver ventanas de hoy</button>
+          </div>
+          <p class="hero-meta">
+            <span class="hero-meta-accent">Miércoles 18 feb</span>
+            <span aria-hidden="true">·</span>
+            <span>Entregas L–V en campus</span>
+            <span aria-hidden="true">·</span>
+            <span>Máximo 5 piezas por artículo</span>
+          </p>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <svg viewBox="0 0 340 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="8" y="8" width="324" height="264" rx="14" fill="#141013" stroke="#3a2c33" stroke-width="1.5"/>
+            <!-- Three balanced radial struts -->
+            <path d="M170 28V76" stroke="#9e1b24" stroke-width="6" stroke-linecap="round"/>
+            <path d="M74 196L116 172" stroke="#9e1b24" stroke-width="6" stroke-linecap="round"/>
+            <path d="M266 196L224 172" stroke="#9e1b24" stroke-width="6" stroke-linecap="round"/>
+            <!-- Outer armored arcs -->
+            <path d="M98 62A102 102 0 0 1 242 62" stroke="#7d121a" stroke-width="10" stroke-linecap="round"/>
+            <path d="M268 112A102 102 0 0 1 206 235" stroke="#9e1b24" stroke-width="10" stroke-linecap="round"/>
+            <path d="M134 235A102 102 0 0 1 72 112" stroke="#9e1b24" stroke-width="10" stroke-linecap="round"/>
+            <!-- Concentric optical visor -->
+            <circle cx="170" cy="140" r="68" fill="#1f171b" stroke="#c8bfc4" stroke-width="1.5"/>
+            <circle cx="170" cy="140" r="50" fill="#141013" stroke="#9e1b24" stroke-width="4"/>
+            <circle cx="170" cy="140" r="30" fill="#2a1a1f" stroke="#e8a317" stroke-width="2.5"/>
+            <circle cx="170" cy="140" r="13" fill="#e8a317"/>
+            <!-- Precision ticks -->
+            <line x1="170" y1="80" x2="170" y2="96" stroke="#f5f2ed" stroke-width="2"/>
+            <line x1="118" y1="170" x2="132" y2="162" stroke="#f5f2ed" stroke-width="2"/>
+            <line x1="222" y1="170" x2="208" y2="162" stroke="#f5f2ed" stroke-width="2"/>
+            <!-- Triple balance nodes -->
+            <circle cx="170" cy="28" r="5" fill="#e8a317"/>
+            <circle cx="74" cy="196" r="5" fill="#e8a317"/>
+            <circle cx="266" cy="196" r="5" fill="#e8a317"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="op-strip" aria-label="Estado operativo de la tienda">
+      <div class="container op-grid">
+        <div class="op-cell">
+          <span class="op-label">Estado actual</span>
+          <span class="op-value">
+            <span class="status-dot" aria-hidden="true"></span>
+            Abierta hasta 17:30
+          </span>
+          <span class="op-sub">Miércoles 18 feb · Servicio lunes a viernes</span>
+        </div>
+
+        <div class="op-cell">
+          <span class="op-label">Próxima entrega</span>
+          <span class="op-value mono">14:20—14:50</span>
+          <span class="op-sub">Cierre de recepción para esta ventana: 13:50</span>
+        </div>
+
+        <div class="op-cell">
+          <span class="op-label">Pago y disponibilidad</span>
+          <span class="op-value">Cobro presencial MXN</span>
+          <span class="op-sub mono">Actualizado el 18 feb · 12:42</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container active-order-wrap" id="active-order-wrap" hidden>
+      <div class="active-order-bar" role="status" aria-live="polite">
+        <div class="active-order-info">
+          <div class="active-order-title">
+            Orden confirmada <span class="code-pill" id="banner-order-code">HD-X7A</span>
+          </div>
+          <div class="active-order-detail" id="banner-order-detail"></div>
+        </div>
+        <div>
+          <button type="button" class="btn btn-danger-outline" id="btn-cancel-active-order">
+            Cancelar orden (gracia 5 min)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <section class="catalog-section" id="catalogo" aria-labelledby="catalog-title">
+      <div class="container">
+        <div class="catalog-header">
+          <h2 id="catalog-title">Catálogo de hoy</h2>
+          <p class="catalog-count" id="catalog-count">5 artículos disponibles</p>
+        </div>
+
+        <div class="catalog-controls">
+          <div class="filter-group" role="group" aria-label="Filtrar por categoría">
+            <button type="button" class="filter-btn" data-filter="Todo" aria-pressed="true">Todo</button>
+            <button type="button" class="filter-btn" data-filter="Bebidas" aria-pressed="false">Bebidas</button>
+            <button type="button" class="filter-btn" data-filter="Snacks" aria-pressed="false">Snacks</button>
+            <button type="button" class="filter-btn" data-filter="Del día" aria-pressed="false">Del día</button>
+            <button type="button" class="filter-btn" data-filter="Remate" aria-pressed="false">Remate</button>
+          </div>
+
+          <div class="search-field">
+            <label class="sr-only" for="catalog-search">Buscar producto</label>
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/>
+              <path d="M20 20L16.2 16.2" stroke-linecap="round"/>
+            </svg>
+            <input type="search" id="catalog-search" placeholder="Buscar bebida, snack o remate..." autocomplete="off">
+          </div>
+        </div>
+
+        <div class="product-grid" id="product-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <h2 class="footer-title">Harry´S · Tienda universitaria</h2>
+        <p class="footer-text">
+          Entregas presenciales de lunes a viernes en horario escolar. Sin pagos en línea ni envíos a domicilio:
+          preparas tu orden aquí y liquidas en MXN al recoger con tu código corto.
+        </p>
+        <p class="footer-meta mono">Actualizado el 18 feb · 12:42 (America/Mexico_City)</p>
+      </div>
+      <div>
+        <h2 class="footer-title">Aviso de privacidad (LFPDPPP · Derechos ARCO)</h2>
+        <p class="footer-text">
+          Harry´S recaba únicamente tu usuario estudiantil, historial de órdenes y saldo de fiado autorizado para
+          gestionar entregas presenciales conforme a la Ley Federal de Protección de Datos Personales en Posesión
+          de los Particulares (LFPDPPP). No compartimos datos con terceros ni enviamos correo masivo. Puedes ejercer
+          tus derechos de Acceso, Rectificación, Cancelación y Oposición (ARCO) directamente en mostrador con la
+          administración de la tienda.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Cart Drawer -->
+  <div class="drawer-backdrop" id="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" hidden>
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <h2 id="cart-drawer-title">Tu orden</h2>
+        <button type="button" class="btn btn-light-outline" id="btn-close-cart" aria-label="Cerrar orden">Cerrar</button>
+      </div>
+      <div class="drawer-body" id="cart-items-container"></div>
+      <div class="drawer-foot">
+        <div class="total-row">
+          <span>Total estimado</span>
+          <span class="total-amount" id="cart-total-amount">$0</span>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-go-checkout" disabled>Continuar a confirmación</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkout Dialog -->
+  <dialog id="checkout-dialog" aria-labelledby="checkout-dialog-title">
+    <div class="dialog-head">
+      <h2 id="checkout-dialog-title">Confirmar orden</h2>
+      <button type="button" class="btn btn-dark-ghost" id="btn-close-checkout" aria-label="Cerrar confirmación">Cerrar</button>
+    </div>
+
+    <div class="dialog-body" id="checkout-form-view">
+      <div>
+        <h3 style="margin: 0 0 10px; font-family: var(--font-display); font-size: 1.0625rem;">Resumen de artículos</h3>
+        <ul class="summary-list" id="checkout-summary-list"></ul>
+        <div class="total-row" style="margin-top: 10px;">
+          <span>Total a pagar en mostrador</span>
+          <span class="total-amount" id="checkout-total">$0</span>
+        </div>
+      </div>
+
+      <div id="checkout-session-gate" class="notice-box notice-gold" hidden>
+        <p style="margin: 0 0 10px;">Necesitas iniciar sesión con tu cuenta estudiantil para confirmar tu orden.</p>
+        <button type="button" class="btn btn-primary" id="btn-checkout-signin">Iniciar sesión</button>
+      </div>
+
+      <form id="checkout-form" novalidate>
+        <div class="form-field" style="margin-bottom: 14px;">
+          <label for="mode">Modalidad</label>
+          <select id="mode" name="mode">
+            <option value="Compra">Compra (próxima ventana disponible hoy)</option>
+            <option value="Apartado">Apartado (ventanas disponibles hoy)</option>
+            <option value="Pedido">Pedido (día hábil siguiente · Jueves 19 feb)</option>
+          </select>
+        </div>
+
+        <div class="form-field" style="margin-bottom: 14px;">
+          <label for="window">Ventana de entrega</label>
+          <select id="window" name="window"></select>
+        </div>
+
+        <div class="notice-box" style="margin-bottom: 10px;">
+          <strong>Regla de cancelación (RN-15):</strong> cuentas con 5 minutos de gracia después de confirmar
+          para cancelar sin penalización. Pago presencial en MXN al recoger.
+        </div>
+      </form>
+    </div>
+
+    <div class="dialog-body" id="checkout-confirm-view" hidden>
+      <div class="confirm-code-box">
+        <span style="font-size: 0.875rem; color: var(--ink-muted-dark);">Muestra este código corto al recoger</span>
+        <span class="confirm-code-value" id="confirmed-code">HD-X7A</span>
+        <span style="font-size: 0.875rem; color: var(--ink-dark);" id="confirmed-meta"></span>
+      </div>
+      <div class="notice-box">
+        <strong>Gracia de cancelación (RN-15):</strong> puedes cancelar esta orden sin penalización durante
+        los próximos 5 minutos desde la barra superior del catálogo.
+      </div>
+    </div>
+
+    <div class="dialog-foot" id="checkout-foot-form">
+      <button type="button" class="btn btn-light-outline" id="btn-cancel-checkout">Volver</button>
+      <button type="button" class="btn btn-primary" id="btn-submit-checkout">Confirmar orden</button>
+    </div>
+
+    <div class="dialog-foot" id="checkout-foot-done" hidden>
+      <button type="button" class="btn btn-primary" id="btn-done-checkout">Listo</button>
+    </div>
+  </dialog>
+
+  <!-- Schedule Dialog -->
+  <dialog id="schedule-dialog" aria-labelledby="schedule-dialog-title">
+    <div class="dialog-head">
+      <h2 id="schedule-dialog-title">Ventanas de entrega</h2>
+      <button type="button" class="btn btn-dark-ghost" id="btn-close-schedule" aria-label="Cerrar horarios">Cerrar</button>
+    </div>
+    <div class="dialog-body">
+      <p style="margin: 0; font-size: 0.9375rem; color: var(--ink-muted-light);">
+        Horario escolar de lunes a viernes hasta las 17:30 (hora de Ciudad de México).
+      </p>
+      <div>
+        <h3 style="margin: 0 0 8px; font-family: var(--font-display); font-size: 1.0625rem;">Hoy · Miércoles 18 feb</h3>
+        <ul class="schedule-list">
+          <li class="schedule-row">
+            <span class="mono" style="font-weight: 700;">12:30—13:00</span>
+            <span style="font-size: 0.875rem; color: var(--ink-muted-light);">En curso · corte cerrado</span>
+          </li>
+          <li class="schedule-row">
+            <span class="mono" style="font-weight: 700;">14:20—14:50</span>
+            <span style="font-size: 0.875rem; color: var(--gold-light); font-weight: 600;">Próxima · corte 13:50</span>
+          </li>
+          <li class="schedule-row">
+            <span class="mono" style="font-weight: 700;">16:30—17:00</span>
+            <span style="font-size: 0.875rem; color: var(--ink-light); font-weight: 600;">Disponible · corte 16:00</span>
+          </li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin: 0 0 8px; font-family: var(--font-display); font-size: 1.0625rem;">Pedidos · Jueves 19 feb</h3>
+        <ul class="schedule-list">
+          <li class="schedule-row">
+            <span class="mono" style="font-weight: 700;">12:30—13:00 · 14:20—14:50 · 16:30—17:00</span>
+            <span style="font-size: 0.875rem; color: var(--ink-muted-light);">Disponible en modalidad Pedido</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-primary" id="btn-ok-schedule">Entendido</button>
+    </div>
+  </dialog>
+
+  <!-- Login Dialog -->
+  <dialog id="login-dialog" aria-labelledby="login-dialog-title">
+    <div class="dialog-head">
+      <h2 id="login-dialog-title">Iniciar sesión</h2>
+      <button type="button" class="btn btn-dark-ghost" id="btn-close-login" aria-label="Cerrar inicio de sesión">Cerrar</button>
+    </div>
+    <form id="login-form" novalidate>
+      <div class="dialog-body">
+        <div class="form-field">
+          <label for="login-user">Usuario estudiantil</label>
+          <input type="text" id="login-user" name="user" placeholder="@luna.r" autocomplete="username" value="">
+        </div>
+        <div class="form-field">
+          <label for="login-pass">Contraseña</label>
+          <input type="password" id="login-pass" name="pass" placeholder="Ingresa tu contraseña" autocomplete="current-password" value="">
+        </div>
+        <div class="notice-box">
+          Acceso demo: escribe <strong class="mono">@luna.r</strong> y cualquier contraseña para probar la confirmación.
+        </div>
+        <div id="login-error" class="notice-box notice-error" hidden></div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-light-outline" id="btn-cancel-login">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Entrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    (function () {
+      const mxn = new Intl.NumberFormat('es-MX', {
+        style: 'currency',
+        currency: 'MXN',
+        maximumFractionDigits: 0
+      });
+
+      const PRODUCTS = [
+        {
+          id: 'cafe-frio',
+          name: 'Café frío',
+          category: 'Bebidas',
+          price: 24,
+          stock: 14,
+          desc: 'Extracción en frío de 355 ml, listo para recoger en mostrador.',
+          icon: 'drink'
+        },
+        {
+          id: 'sandwich-pollo',
+          name: 'Sándwich de pollo',
+          category: 'Del día',
+          price: 45,
+          stock: 8,
+          desc: 'Pan integral con pechuga asada, lechuga y aderezo ligero.',
+          icon: 'meal'
+        },
+        {
+          id: 'agua-mineral',
+          name: 'Agua mineral',
+          category: 'Bebidas',
+          price: 17,
+          stock: 18,
+          desc: 'Botella fría de 600 ml con gas fino.',
+          icon: 'drink'
+        },
+        {
+          id: 'galletas-avena',
+          name: 'Galletas de avena',
+          category: 'Snacks',
+          price: 20,
+          stock: 11,
+          desc: 'Paquete con 3 piezas horneadas con avena y canela.',
+          icon: 'snack'
+        },
+        {
+          id: 'papas-limon',
+          name: 'Papas limón · remate',
+          category: 'Remate',
+          price: 12,
+          stock: 6,
+          desc: 'Precio reducido de salida del día. Stock limitado.',
+          icon: 'clearance'
+        }
+      ];
+
+      const MODE_WINDOWS = {
+        Compra: [
+          'Hoy · 14:20—14:50 (próxima entrega)'
+        ],
+        Apartado: [
+          'Hoy · 14:20—14:50',
+          'Hoy · 16:30—17:00'
+        ],
+        Pedido: [
+          'Jueves 19 feb · 12:30—13:00',
+          'Jueves 19 feb · 14:20—14:50',
+          'Jueves 19 feb · 16:30—17:00'
+        ]
+      };
+
+      const state = {
+        filter: 'Todo',
+        search: '',
+        cart: new Map(),
+        user: null,
+        activeOrder: null,
+        returnToCheckoutAfterLogin: false,
+        lastFocusedBeforeDrawer: null
+      };
+
+      const el = {
+        grid: document.getElementById('product-grid'),
+        count: document.getElementById('catalog-count'),
+        search: document.getElementById('catalog-search'),
+        filterBtns: Array.from(document.querySelectorAll('.filter-btn')),
+        headerCartCount: document.getElementById('header-cart-count'),
+        btnOpenCart: document.getElementById('btn-open-cart'),
+        btnCloseCart: document.getElementById('btn-close-cart'),
+        cartDrawer: document.getElementById('cart-drawer'),
+        cartItems: document.getElementById('cart-items-container'),
+        cartTotal: document.getElementById('cart-total-amount'),
+        btnGoCheckout: document.getElementById('btn-go-checkout'),
+        checkoutDialog: document.getElementById('checkout-dialog'),
+        checkoutFormView: document.getElementById('checkout-form-view'),
+        checkoutConfirmView: document.getElementById('checkout-confirm-view'),
+        checkoutFootForm: document.getElementById('checkout-foot-form'),
+        checkoutFootDone: document.getElementById('checkout-foot-done'),
+        checkoutSummaryList: document.getElementById('checkout-summary-list'),
+        checkoutTotal: document.getElementById('checkout-total'),
+        checkoutSessionGate: document.getElementById('checkout-session-gate'),
+        modeSelect: document.getElementById('mode'),
+        windowSelect: document.getElementById('window'),
+        btnSubmitCheckout: document.getElementById('btn-submit-checkout'),
+        btnCheckoutSignin: document.getElementById('btn-checkout-signin'),
+        confirmedCode: document.getElementById('confirmed-code'),
+        confirmedMeta: document.getElementById('confirmed-meta'),
+        scheduleDialog: document.getElementById('schedule-dialog'),
+        loginDialog: document.getElementById('login-dialog'),
+        loginForm: document.getElementById('login-form'),
+        loginUser: document.getElementById('login-user'),
+        loginPass: document.getElementById('login-pass'),
+        loginError: document.getElementById('login-error'),
+        btnOpenLogin: document.getElementById('btn-open-login'),
+        activeOrderWrap: document.getElementById('active-order-wrap'),
+        bannerOrderCode: document.getElementById('banner-order-code'),
+        bannerOrderDetail: document.getElementById('banner-order-detail'),
+        btnCancelActiveOrder: document.getElementById('btn-cancel-active-order'),
+        toast: document.getElementById('toast')
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.hidden = true;
+        }, 3200);
+      }
+
+      function iconSvg(kind) {
+        if (kind === 'drink') {
+          return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h10l-1.2 13H8.2L7 7z"/><path d="M5 7h14"/><path d="M12 3v4"/></svg>';
+        }
+        if (kind === 'meal') {
+          return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12a8 8 0 0 1 16 0H4z"/><path d="M3 15h18"/><path d="M5 18h14"/></svg>';
+        }
+        if (kind === 'clearance') {
+          return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v6c0 4.5-3.4 7.5-8 8-4.6-.5-8-3.5-8-8V7l8-4z"/><path d="M9 12h6"/></svg>';
+        }
+        return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="10" r="1" fill="currentColor"/><circle cx="14.5" cy="11" r="1" fill="currentColor"/><circle cx="11.5" cy="14.5" r="1" fill="currentColor"/></svg>';
+      }
+
+      function getFilteredProducts() {
+        const q = state.search.trim().toLowerCase();
+        return PRODUCTS.filter((p) => {
+          const matchCat = state.filter === 'Todo' || p.category === state.filter;
+          const matchQ = !q || p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+          return matchCat && matchQ;
+        });
+      }
+
+      function renderCatalog() {
+        const items = getFilteredProducts();
+        el.count.textContent = items.length === 1 ? '1 artículo disponible' : `${items.length} artículos disponibles`;
+
+        if (items.length === 0) {
+          el.grid.innerHTML = `
+            <div class="empty-state">
+              <p>No encontramos productos con ese filtro o búsqueda.</p>
+              <button type="button" class="btn btn-light-outline" id="btn-clear-filters">Mostrar todo el catálogo</button>
+            </div>
+          `;
+          document.getElementById('btn-clear-filters').addEventListener('click', () => {
+            state.filter = 'Todo';
+            state.search = '';
+            el.search.value = '';
+            el.filterBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === 'Todo')));
+            renderCatalog();
+          });
+          return;
+        }
+
+        el.grid.innerHTML = items.map((p) => {
+          const qty = state.cart.get(p.id) || 0;
+          const isRemate = p.category === 'Remate';
+          const controlHtml = qty === 0
+            ? `<button type="button" class="btn btn-primary" data-add="${p.id}">+ Agregar</button>`
+            : `<div class="qty-stepper" aria-label="Cantidad de ${p.name}">
+                 <button type="button" class="qty-btn" data-dec="${p.id}" aria-label="Quitar uno de ${p.name}">−</button>
+                 <span class="qty-val">${qty}</span>
+                 <button type="button" class="qty-btn" data-inc="${p.id}" aria-label="Agregar uno más de ${p.name}">+</button>
+               </div>`;
+
+          return `
+            <article class="product-card">
+              <div>
+                <div class="product-top">
+                  <div class="product-icon-wrap">${iconSvg(p.icon)}</div>
+                  <span class="tag ${isRemate ? 'tag-remate' : ''}">${p.category}</span>
+                </div>
+                <h3 class="product-title">${p.name}</h3>
+                <p class="product-desc">${p.desc}</p>
+              </div>
+              <div class="product-footer">
+                <div class="price-block">
+                  <span class="product-price">${mxn.format(p.price)}</span>
+                  <span class="product-stock">${p.stock} disponibles</span>
+                </div>
+                ${controlHtml}
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function updateQty(id, delta) {
+        const prod = PRODUCTS.find((p) => p.id === id);
+        if (!prod) return;
+        const current = state.cart.get(id) || 0;
+        const maxAllowed = Math.min(5, prod.stock);
+        const next = current + delta;
+
+        if (next > maxAllowed) {
+          showToast(`Límite de ${maxAllowed} unidades por artículo (${prod.name}).`);
+          return;
+        }
+        if (next <= 0) {
+          state.cart.delete(id);
+        } else {
+          state.cart.set(id, next);
+        }
+        renderCatalog();
+        renderCart();
+      }
+
+      function getCartTotals() {
+        let count = 0;
+        let total = 0;
+        state.cart.forEach((qty, id) => {
+          const p = PRODUCTS.find((item) => item.id === id);
+          if (p) {
+            count += qty;
+            total += p.price * qty;
+          }
+        });
+        return { count, total };
+      }
+
+      function renderCart() {
+        const { count, total } = getCartTotals();
+        el.headerCartCount.textContent = String(count);
+        el.cartTotal.textContent = mxn.format(total);
+        el.btnGoCheckout.disabled = count === 0;
+
+        if (count === 0) {
+          el.cartItems.innerHTML = '<p style="margin: 0; color: var(--ink-muted-light);">Tu orden está vacía. Agrega artículos del catálogo para reservar tu ventana de entrega.</p>';
+          return;
+        }
+
+        const rows = [];
+        state.cart.forEach((qty, id) => {
+          const p = PRODUCTS.find((item) => item.id === id);
+          if (!p) return;
+          rows.push(`
+            <div class="cart-item">
+              <div class="cart-item-top">
+                <span class="cart-item-name">${p.name}</span>
+                <span class="cart-item-sub">${mxn.format(p.price * qty)}</span>
+              </div>
+              <div class="cart-item-controls">
+                <span style="font-size: 0.8125rem; color: var(--ink-muted-light);">${mxn.format(p.price)} c/u</span>
+                <div class="qty-stepper">
+                  <button type="button" class="qty-btn" data-cart-dec="${p.id}" aria-label="Disminuir ${p.name}">−</button>
+                  <span class="qty-val">${qty}</span>
+                  <button type="button" class="qty-btn" data-cart-inc="${p.id}" aria-label="Aumentar ${p.name}">+</button>
+                </div>
+              </div>
+            </div>
+          `);
+        });
+        el.cartItems.innerHTML = rows.join('');
+      }
+
+      function populateWindows() {
+        const mode = el.modeSelect.value;
+        const options = MODE_WINDOWS[mode] || MODE_WINDOWS.Compra;
+        el.windowSelect.innerHTML = options.map((w) => `<option value="${w}">${w}</option>`).join('');
+      }
+
+      function updateSessionUI() {
+        if (state.user) {
+          el.btnOpenLogin.textContent = state.user;
+          el.checkoutSessionGate.hidden = true;
+          el.btnSubmitCheckout.disabled = false;
+        } else {
+          el.btnOpenLogin.textContent = 'Entrar';
+          el.checkoutSessionGate.hidden = false;
+          el.btnSubmitCheckout.disabled = true;
+        }
+      }
+
+      function openCartDrawer() {
+        state.lastFocusedBeforeDrawer = document.activeElement;
+        el.cartDrawer.hidden = false;
+        renderCart();
+        el.btnCloseCart.focus();
+      }
+
+      function closeCartDrawer() {
+        el.cartDrawer.hidden = true;
+        if (state.lastFocusedBeforeDrawer && typeof state.lastFocusedBeforeDrawer.focus === 'function') {
+          state.lastFocusedBeforeDrawer.focus();
+        }
+      }
+
+      // Focus trap for cart drawer
+      el.cartDrawer.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeCartDrawer();
+          return;
+        }
+        if (e.key !== 'Tab') return;
+        const focusables = Array.from(
+          el.cartDrawer.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      });
+
+      el.cartDrawer.addEventListener('click', (e) => {
+        if (e.target === el.cartDrawer) closeCartDrawer();
+      });
+
+      function openCheckoutDialog() {
+        closeCartDrawer();
+        const { total } = getCartTotals();
+        const itemsHtml = [];
+        state.cart.forEach((qty, id) => {
+          const p = PRODUCTS.find((item) => item.id === id);
+          if (p) {
+            itemsHtml.push(`<li><span>${p.name} × ${qty}</span><span class="mono">${mxn.format(p.price * qty)}</span></li>`);
+          }
+        });
+        el.checkoutSummaryList.innerHTML = itemsHtml.join('');
+        el.checkoutTotal.textContent = mxn.format(total);
+        populateWindows();
+        updateSessionUI();
+        el.checkoutFormView.hidden = false;
+        el.checkoutConfirmView.hidden = true;
+        el.checkoutFootForm.hidden = false;
+        el.checkoutFootDone.hidden = true;
+        el.checkoutDialog.showModal();
+      }
+
+      function renderActiveOrderBanner() {
+        if (!state.activeOrder) {
+          el.activeOrderWrap.hidden = true;
+          return;
+        }
+        el.bannerOrderCode.textContent = state.activeOrder.code;
+        el.bannerOrderDetail.textContent = `${state.activeOrder.mode} · ${state.activeOrder.window} · Total ${mxn.format(state.activeOrder.total)} · Gracia de cancelación activa (5 min · RN-15)`;
+        el.activeOrderWrap.hidden = false;
+      }
+
+      // Event bindings
+      el.filterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.filter = btn.dataset.filter;
+          el.filterBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          renderCatalog();
+        });
+      });
+
+      el.search.addEventListener('input', () => {
+        state.search = el.search.value;
+        renderCatalog();
+      });
+
+      el.grid.addEventListener('click', (e) => {
+        const addBtn = e.target.closest('[data-add]');
+        if (addBtn) {
+          updateQty(addBtn.dataset.add, 1);
+          return;
+        }
+        const incBtn = e.target.closest('[data-inc]');
+        if (incBtn) {
+          updateQty(incBtn.dataset.inc, 1);
+          return;
+        }
+        const decBtn = e.target.closest('[data-dec]');
+        if (decBtn) {
+          updateQty(decBtn.dataset.dec, -1);
+        }
+      });
+
+      el.cartItems.addEventListener('click', (e) => {
+        const incBtn = e.target.closest('[data-cart-inc]');
+        if (incBtn) {
+          updateQty(incBtn.dataset.cartInc, 1);
+          return;
+        }
+        const decBtn = e.target.closest('[data-cart-dec]');
+        if (decBtn) {
+          updateQty(decBtn.dataset.cartDec, -1);
+        }
+      });
+
+      el.btnOpenCart.addEventListener('click', openCartDrawer);
+      el.btnCloseCart.addEventListener('click', closeCartDrawer);
+      el.btnGoCheckout.addEventListener('click', openCheckoutDialog);
+
+      el.modeSelect.addEventListener('change', populateWindows);
+
+      document.getElementById('btn-close-checkout').addEventListener('click', () => el.checkoutDialog.close());
+      document.getElementById('btn-cancel-checkout').addEventListener('click', () => el.checkoutDialog.close());
+      document.getElementById('btn-done-checkout').addEventListener('click', () => el.checkoutDialog.close());
+
+      el.btnCheckoutSignin.addEventListener('click', () => {
+        state.returnToCheckoutAfterLogin = true;
+        el.checkoutDialog.close();
+        el.loginError.hidden = true;
+        el.loginDialog.showModal();
+        el.loginUser.focus();
+      });
+
+      el.btnSubmitCheckout.addEventListener('click', () => {
+        if (!state.user) {
+          updateSessionUI();
+          return;
+        }
+        const { total } = getCartTotals();
+        const mode = el.modeSelect.value;
+        const win = el.windowSelect.value;
+        state.activeOrder = {
+          code: 'HD-X7A',
+          mode,
+          window: win,
+          total,
+          createdAt: Date.now()
+        };
+        state.cart.clear();
+        renderCatalog();
+        renderCart();
+        renderActiveOrderBanner();
+
+        el.confirmedCode.textContent = 'HD-X7A';
+        el.confirmedMeta.textContent = `${state.user} · ${mode} · ${win} · ${mxn.format(total)}`;
+        el.checkoutFormView.hidden = true;
+        el.checkoutConfirmView.hidden = false;
+        el.checkoutFootForm.hidden = true;
+        el.checkoutFootDone.hidden = false;
+      });
+
+      el.btnCancelActiveOrder.addEventListener('click', () => {
+        if (!state.activeOrder) return;
+        const elapsedMs = Date.now() - state.activeOrder.createdAt;
+        if (elapsedMs > 5 * 60 * 1000) {
+          showToast('Venció la gracia de 5 minutos (RN-15). Solicita apoyo en mostrador.');
+          return;
+        }
+        const code = state.activeOrder.code;
+        state.activeOrder = null;
+        renderActiveOrderBanner();
+        showToast(`Orden ${code} cancelada dentro de la gracia de 5 minutos sin penalización.`);
+      });
+
+      // Schedule dialog
+      const openSchedule = () => el.scheduleDialog.showModal();
+      document.getElementById('btn-open-schedule').addEventListener('click', openSchedule);
+      document.getElementById('btn-hero-schedule').addEventListener('click', openSchedule);
+      document.getElementById('btn-close-schedule').addEventListener('click', () => el.scheduleDialog.close());
+      document.getElementById('btn-ok-schedule').addEventListener('click', () => el.scheduleDialog.close());
+
+      // Login dialog (never pre-filled)
+      el.btnOpenLogin.addEventListener('click', () => {
+        if (state.user) {
+          const prev = state.user;
+          state.user = null;
+          updateSessionUI();
+          showToast(`Sesión cerrada (${prev}).`);
+          return;
+        }
+        state.returnToCheckoutAfterLogin = false;
+        el.loginUser.value = '';
+        el.loginPass.value = '';
+        el.loginError.hidden = true;
+        el.loginDialog.showModal();
+        el.loginUser.focus();
+      });
+
+      document.getElementById('btn-close-login').addEventListener('click', () => el.loginDialog.close());
+      document.getElementById('btn-cancel-login').addEventListener('click', () => el.loginDialog.close());
+
+      el.loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const rawUser = el.loginUser.value.trim();
+        const pass = el.loginPass.value.trim();
+        if (!rawUser || !pass) {
+          el.loginError.textContent = 'Ingresa tu usuario estudiantil y contraseña para continuar.';
+          el.loginError.hidden = false;
+          return;
+        }
+        const handle = rawUser.startsWith('@') ? rawUser : `@${rawUser}`;
+        state.user = handle;
+        el.loginDialog.close();
+        updateSessionUI();
+        showToast(`Sesión iniciada como ${state.user}.`);
+        if (state.returnToCheckoutAfterLogin) {
+          state.returnToCheckoutAfterLogin = false;
+          openCheckoutDialog();
+        }
+      });
+
+      // Init
+      populateWindows();
+      updateSessionUI();
+      renderCatalog();
+      renderCart();
+    })();
+  </script>
+</body>
+</html>
