@@ -508,12 +508,12 @@ Para ejecutar los 3 contenedores (`nginx`, `api`, `postgres`) sin Node.js reside
 
 # **Estructura del Repositorio**
 
-El proyecto reside en **un solo repositorio unificado** (`harrys/`) para simplificar el trabajo individual en 6 semanas:
+El proyecto reside en **un solo repositorio unificado** (`HarryS/`) para simplificar el trabajo individual en 6 semanas:
 
 ## **Árbol unificado del repositorio**
 
 ```text
-harrys/
+HarryS/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml                       Pipeline CI (dotnet format, build, xUnit, NetArchTest, vue-tsc, eslint, vitest, docker build)
@@ -626,6 +626,28 @@ Pipeline ligero en `.github/workflows/ci.yml` ejecutado en cada *push* o *pull r
 * **Backend:** `dotnet format --verify-no-changes`, `dotnet build`, `dotnet test` (unitarias, integración con servicio `postgres:18-alpine`, concurrencia y `NetArchTest`).
 * **Frontend:** `npm ci`, `vue-tsc --noEmit`, `eslint`, `vitest run` y `npm run build`.
 * **Contenedores:** `docker build` de `backend/Dockerfile` y `nginx/Dockerfile` para validar el empaquetado multi-etapa.
+
+## **4. Trazabilidad de Reglas y Criterios sin Cita Directa**
+
+Las reglas y criterios siguientes no se citan por ID en el resto del documento; esta tabla indica dónde se diseña su comportamiento. `CA-01`, `CA-08` y `CA-09` y las demás reglas `RN` se citan en sus secciones.
+
+| ID | Regla o criterio (`alcance-harrys.md`) | Dónde se diseña |
+| :---- | :---- | :---- |
+| `RN-02` | Gestión de cuentas, autorrecuperación y cambio de contraseña | Entidad `Usuario` (`debe_cambiar_password`); endpoints `auth/recuperar-password/` y `auth/cambiar-password/` (5.1). |
+| `RN-04` | Regla semanal, etiquetas de estado, madrugadas, puentes y excepción de viernes | Módulo `Schedule` (`horario_dia`, `dia_inhabil`); `/api/v1/admin/horarios/`; zona horaria oficial (Modelo de Datos, 2). |
+| `RN-05` | Horario laboral independiente por día hábil | `horario_dia` independiente de lunes a viernes; `/api/v1/admin/horarios/`. |
+| `RN-07` | Límite de 5 unidades por producto en app | `POST orders/` (5.2): $\le 5$ uds por producto sumando Regular + Remate. |
+| `RN-08` | Límite de 2 órdenes activas simultáneas | `POST orders/` (5.2): $\le 2$ órdenes activas; los canjes no cuentan. |
+| `RN-12` | Alertas visuales de stock bajo | `producto.umbral_stock_bajo`; alertas en `/api/v1/admin/inventario/`. |
+| `RN-14` | Merma y autoconsumo | `movimiento_inventario` (`BAJA_MERMA`, `BAJA_AUTOCONSUMO`); `POST admin/inventario/ajustes/` y `bajas/`; reporte de merma. |
+| `RN-16` | Expiración automática y rescate condicionado a stock libre | `ScheduleCronWorker` (expiración 1–2 h post-cierre); rescate de expiradas del mismo día en `/api/v1/admin/orders/`. |
+| `RN-24` | Sustitución de productos en canjes | `POST admin/recompensas/canjes/{id}/sustituir/` (5.3). |
+| `CA-02` | Registro validado, corrección y depuración | `auth/registro/` (validación DNS/MX), `auth/verificar-otp/` y depuración de cuentas sin verificar a las 24–48 h. |
+| `CA-03` | Precios y costos congelados, sustitución y edición previa al cobro | Congelamiento contable (*snapshot*), ADR-10 y edición previa al cobro en `/api/v1/admin/orders/`. |
+| `CA-04` | Corte de ventana, expiración con margen y rescate seguro | Hora de corte y gracia de 5 min (zona horaria oficial), validación de corte en `POST orders/`, expiración y rescate (`RN-16`). |
+| `CA-05` | Anulación y reversa del mismo día con sobrantes y puntos negativos | Diagrama de secuencia 4 y regla de reversas (`RN-15`). |
+| `CA-06` | Fiado, COGS y baja ARCO | Límite de fiado (`RN-20`), atribución de COGS al liquidar (`RN-26`) e `IRestriccionBajaArco`. |
+| `CA-07` | Canjes sobre stock regular y sustitución | Entidad `Recompensa y Canje`, `POST canjes/` (5.2) y sustitución de canjes (`RN-24`). |
 
 # **Despliegue e Infraestructura**
 
@@ -768,7 +790,7 @@ Lo que sigue describe la evolución anterior (v2.0 a v3.0).
 
 ## **Contexto**
 
-Esta versión **3.0** evoluciona la arquitectura conceptual v2.0 para alinearla completamente con la estructura de 13 secciones de la arquitectura de referencia (`arquitectura.md`), incorporando el **Stack Tecnológico v1.1** (**ASP.NET Core 10 LTS, EF Core 10, Dapper, PostgreSQL 18, Vue 3 PWA, Docker Compose y Brevo SMTP**) y manteniendo intacta la política anti-sobreingeniería.
+La versión **3.0** evolucionó la arquitectura conceptual v2.0 para alinearla completamente con la estructura de 13 secciones de la arquitectura de referencia (`arquitectura.md`, plantilla externa no incluida en el repositorio), incorporando el **Stack Tecnológico v1.1** (**ASP.NET Core 10 LTS, EF Core 10, Dapper, PostgreSQL 18, Vue 3 PWA, Docker Compose y Brevo SMTP**) y manteniendo intacta la política anti-sobreingeniería.
 
 ## **Qué se conservó**
 
