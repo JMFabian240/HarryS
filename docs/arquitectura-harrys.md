@@ -2,7 +2,7 @@
 
 Harry'S — Tienda Estudiantil Universitaria (Web App + PWA)
 
-> **Estado:** versión 3.2 (2026-12-16), alineada con el Documento de Alcance v2.8 (`alcance-harrys.md`), el Stack Tecnológico v1.3 (`stack-tecnologico-harrys.md`) y la metodología ICONIX Pragmático. Los cambios de las versiones 3.0 a 3.2 se detallan en el [Registro de cambios de esta versión](#registro-de-cambios-de-esta-versión-2026-12-16).
+> **Estado:** versión 3.3 (2026-12-16), alineada con el Documento de Alcance v2.9 (`alcance-harrys.md`), el Stack Tecnológico v1.4 (`stack-tecnologico-harrys.md`) y la metodología ICONIX Pragmático. Los cambios de las versiones 3.0 a 3.3 se detallan en el [Registro de cambios de esta versión](#registro-de-cambios-de-esta-versión-2026-12-16).
 
 Se adopta un **monolito modular organizado en tres capas lógicas, con comunicación cliente-servidor mediante una API REST pura desplegada en un servidor único contenedorizado (Docker Compose + Nginx; PC local en etapa inicial y VPS Linux en producción). La capa de presentación es una única aplicación Web App + PWA en Vue 3 y TypeScript servida bajo el mismo origen en Nginx (`/`), utilizando *lazy-loading* para las rutas administrativas (`/admin/*`), estilizada con Tailwind CSS 4 e iconografía `lucide-vue-next`, y con caché offline de consulta gestionada por Workbox. El backend opera en ASP.NET Core 10 LTS (C# 14) con procesamiento en segundo plano nativo (`BackgroundService` + `PeriodicTimer`), envío de correos transaccionales vía Brevo SMTP (patrón Outbox) y persistencia en PostgreSQL 18 mediante EF Core 10 y Dapper (solo para reportes COGS).**
 
@@ -16,7 +16,7 @@ Esta organización está dimensionada para **1 desarrollador en 6 semanas** (3 e
 | **Negocio y Tareas de Fondo** | ASP.NET Core 10 LTS (C# 14) + FluentValidation + Argon2id + MailKit (cadena de proveedores SMTP, Brevo primario) + DnsClient + ImageSharp + `BackgroundService` | Exponer la API REST pura (`/api/v1/`), autenticar sesiones con cookies `HttpOnly` + CSRF, validar permisos RBAC y propiedad anti-IDOR, aplicar `RateLimiter` nativo, ejecutar lógica pura con `decimal` nativo de 128 bits (COGS promedio ponderado, remates $2 \times 1$, aritmética de sobrantes/puntos negativos, clasificación determinista de ventanas L–V y máquinas de estado), procesar la cola `email_outbox` hacia **Brevo SMTP** cada 15–30 s y ejecutar tareas horarias en `America/Mexico_City` (apertura/cierre, expiración 1–2 h post-cierre y depuración de cuentas no verificadas tras 24–48 h). |
 | **Datos** | PostgreSQL 18.7 + EF Core 10 (`Npgsql`) + Dapper (solo `reports`) | Fuente única de verdad mediante migraciones EF Core. Garantizar transacciones ACID, jerarquía determinista de bloqueos (`SELECT ... FOR UPDATE` con `lock_timeout` / `SKIP LOCKED`), integridad contable (`NUMERIC(10,2)`, precios/COGS congelados por línea, *soft delete* sin borrado físico), almacenamiento de sesiones persistidas, cola `email_outbox` y bitácora inmutable de auditoría (`registro_auditoria` de solo inserción para `harrys_app`). |
 
-**Nota sobre dependencias y versiones:** El catálogo exacto de librerías, versiones bloqueadas, contenedores y exclusiones tecnológicas se documenta en `stack-tecnologico-harrys.md` (v1.3), mientras que las versiones ejecutables residen en `backend/Directory.Packages.props`, `frontend/package.json` y `frontend/package-lock.json`.
+**Nota sobre dependencias y versiones:** El catálogo exacto de librerías, versiones bloqueadas, contenedores y exclusiones tecnológicas se documenta en `stack-tecnologico-harrys.md` (v1.4), mientras que las versiones ejecutables residen en `backend/Directory.Packages.props`, `frontend/package.json` y `frontend/package-lock.json`.
 
 # **Vistas Gráficas de la Arquitectura**
 
@@ -402,8 +402,8 @@ Dado que Harry'S opera en un campus universitario donde el Wi-Fi o los datos mó
 | :---- | :---- |
 | **`/api/v1/auth/`** | CSRF, registro con validación DNS/MX y OTP, reenvío/corrección/cancelación de registro pendiente, login/logout, recuperación y cambio de contraseña, perfil propio y solicitud ARCO. |
 | **`/api/v1/catalogo/`** | Consulta pública de categorías, productos comerciales con stock libre en tiempo real, sección de **Remate**, estado actual de la tienda, horarios L–V, punto fijo y datos bancarios (cliente autenticado). |
-| **`/api/v1/orders/`** | Creación de compras/apartados/pedidos, consulta de órdenes activas e historial del cliente y cancelación sin *strike* dentro del límite o gracia de 5 min. |
-| **`/api/v1/canjes/`** | Consulta de catálogo de recompensas, saldo de puntos/sobrantes/historial y creación/cancelación del canje activo propio. |
+| **`/api/v1/orders/`** | Creación de compras/apartados/pedidos, consulta de órdenes activas e historial de compras del cliente (incluye ventas directas vinculadas a su cuenta) y cancelación sin *strike* dentro del límite o gracia de 5 min. |
+| **`/api/v1/canjes/`** | Consulta de catálogo de recompensas, resumen de puntos (saldo, sobrantes y faltante para el siguiente punto), historial de movimientos y creación/cancelación del canje activo propio. |
 | **`/api/v1/avisos/`** | Consulta de avisos *in-app* globales y personales (marcar como leídos). |
 | **`/api/v1/admin/inventario/`** | CRUD de categorías, productos (incl. "del día" y tope de pedidos bajo demanda), insumos, entradas paquete/*mix*, gestión de **Remate**, bajas por merma/autoconsumo, ajustes físicos y alertas de stock bajo. |
 | **`/api/v1/admin/horarios/`** | Configuración independiente de horarios y ventanas L–V, hora de corte, cupos, calendario de días inhábiles, excepción de viernes y activación/desactivación de pausa de emergencia. |
@@ -440,6 +440,8 @@ Dado que Harry'S opera en un campus universitario donde el Wi-Fi o los datos mó
 | Método y ruta | Actor y entrada | Respuesta y reglas |
 | :---- | :---- | :---- |
 | `POST orders/` | `CLIENTE` verificado; `ventana_id`, `fecha_entrega`, `items[{producto_id, cantidad, es_remate}]`. | `201` con `orden_id, codigo_corto, modalidad, total_centavos, gracia_hasta`. Valida $\le 2$ órdenes activas, $\le 5$ uds por producto (sumando Regular + Remate), corte previo, cupo, productos "del día", *strikes* y stock libre (`FOR UPDATE` con `lock_timeout`). Congela precios/COGS/puntos; no envía comprobante por correo (`RN-23`). |
+| `GET orders/historial/` | `CLIENTE` propietario; `page`, `page_size`. | `200` paginado (`{ items, total, page, page_size }`) con las órdenes desde la app y las ventas directas vinculadas a su cuenta, de la más reciente a la más antigua: `orden_id`, `fecha`, `modalidad`, `lineas[{producto, cantidad, es_remate}]`, `total_centavos`, `estado`, `estado_pago` y `puntos_acreditados` (`RN-21`, `RN-25`). Filtra por `UsuarioId` de la sesión (anti-IDOR). |
+| `GET canjes/resumen-puntos/` | `CLIENTE` propietario. | `200` con `puntos_actuales` (puede ser negativo), `pesos_sobrantes_centavos`, `tasa_centavos_por_punto` vigente y `faltante_siguiente_punto_centavos` = tasa vigente − sobrantes. El faltante es una estimación: cada orden acredita con la tasa congelada al confirmarse (`RN-21`). |
 | `POST orders/{id}/cancelar/` | `CLIENTE` propietario. | `200` libera stock sin *strike* si está antes del límite previo (30 min) o dentro de los **5 min de gracia** (antes de iniciar la ventana o entregarse). Fuera de plazo: `409 CANCELACION_FUERA_DE_PLAZO`. |
 | `POST canjes/` | `CLIENTE` verificado (incluso con *strikes* bloqueados); `recompensa_id, cantidad, ventana_id, fecha_entrega`. | `201` con `canje_id, codigo_corto`. Máx. 1 canje activo simultáneo (índice único parcial), $\le 5$ uds, descuenta puntos y stock **regular** inmediatamente, sin consumir cupo de ventana. |
 | `POST canjes/{id}/cancelar/` | `CLIENTE` propietario. | `200` devuelve puntos y stock regular, sin *strike* (`RN-15`). |
@@ -576,7 +578,7 @@ HarryS/
 ├── database/
 │   ├── 01_esquema.sql                   Respaldo documental DDL
 │   └── 02_seed_referencia.sql           Respaldo documental de semillas
-├── docs/                                Alcance v2.8, Stack v1.3, Arquitectura v3.2, reportes/
+├── docs/                                Alcance v2.9, Stack v1.4, Arquitectura v3.3, reportes/
 ├── design/                              Briefs visuales y prototipos HTML (harrys-gipsy y propuestas)
 ├── .agents/                             Reglas (rules/) y skills del proyecto para agentes
 ├── AGENTS.md                            Reglas globales y orquestación del proyecto
@@ -772,6 +774,11 @@ Solo se aplican los principios que reducen deuda técnica real en un desarrollo 
 
 # **Registro de cambios de esta versión (2026-12-16)**
 
+## **Cambios 3.3 (sincronización con Alcance v2.9)**
+
+* Historial de compras del cliente (`GET orders/historial/`), que incluye ventas directas vinculadas a su cuenta.
+* Resumen de puntos con faltante para el siguiente punto (`GET canjes/resumen-puntos/`).
+
 ## **Cambios 3.2 (sincronización con Alcance v2.8)**
 
 * ADR-11: priorización del Outbox, cadena de proveedores SMTP en cascada y retiro de comprobantes por correo.
@@ -812,5 +819,5 @@ La versión **3.0** evolucionó la arquitectura conceptual v2.0 para alinearla c
 
 ## **Documentos relacionados**
 
-* `alcance-harrys.md`: Documento de Alcance v2.8 (congelado).
-* `stack-tecnologico-harrys.md`: Stack Tecnológico, Dependencias y Servicios v1.3 (congelado).
+* `alcance-harrys.md`: Documento de Alcance v2.9 (congelado).
+* `stack-tecnologico-harrys.md`: Stack Tecnológico, Dependencias y Servicios v1.4 (congelado).

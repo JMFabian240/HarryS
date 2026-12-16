@@ -3,7 +3,7 @@
 | Campo | Detalle | 
 | ----- | ----- | 
 | **Proyecto** | Harry'S — Tienda Estudiantil Universitaria (Web App + PWA) | 
-| **Versión del Documento** | 1.3 (Alineado con Alcance v2.8, Arquitectura v3.2, Contenedores Docker y cadena de proveedores SMTP) | 
+| **Versión del Documento** | 1.4 (Alineado con Alcance v2.9, Arquitectura v3.3, Contenedores Docker y cadena de proveedores SMTP) | 
 | **Fecha de Congelación** | 16 de diciembre de 2026 | 
 | **Propuesta Seleccionada** | ASP.NET Core (C#) + EF Core + PostgreSQL + Vue 3 PWA | 
 | **Servicio de Correo Prod.** | Cadena ordenada de proveedores SMTP sin costo: **Brevo SMTP** como primario (`smtp-relay.brevo.com`, hasta 300 correos/día) seguido de Mailjet, Mailtrap, Mailgun y Resend en su capa gratuita (ADR-11 de la arquitectura) | 

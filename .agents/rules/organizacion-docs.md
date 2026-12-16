@@ -8,7 +8,7 @@ description: "Aplica siempre que se cree, mueva o reorganice cualquier archivo M
 Todo archivo Markdown (`.md`) o diagrama nuevo o reorganizado dentro de `docs/` en **Harry´S** debe ubicarse según su naturaleza temática y mantener enlaces válidos en el repositorio:
 
 1. **Raíz de `docs/` (solo documentos rectores únicos):**
-   * Únicamente los documentos transversales únicos permanecen en la raíz de `docs/`: `alcance-harrys.md` (congelado v2.8), `arquitectura-harrys.md`, `stack-tecnologico-harrys.md` y los futuros documentos rectores únicos como `modelo-datos.md`, `maquinas-de-estado.md`, `plan-pruebas.md` y `README.md`.
+   * Únicamente los documentos transversales únicos permanecen en la raíz de `docs/`: `alcance-harrys.md` (congelado v2.9), `arquitectura-harrys.md`, `stack-tecnologico-harrys.md` y los futuros documentos rectores únicos como `modelo-datos.md`, `maquinas-de-estado.md`, `plan-pruebas.md` y `README.md`.
    * Un documento nuevo solo debe colocarse en la raíz si es un documento rector único del sistema y no pertenece a ninguna familia temática ni es reporte/informe.
    * Los prototipos visuales y su `design.json` viven fuera de `docs/` en `design/harrys-gipsy/` (salvo que el usuario decida migrarlos).
 
