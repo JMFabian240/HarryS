@@ -10,7 +10,7 @@ Cada *skill* o regla implementa y respeta las fuentes de verdad oficiales del pr
 
 | Área | Fuentes de Verdad | Skill / Regla Encargada |
 | :--- | :--- | :--- |
-| **Alcance y Reglas de Negocio** | `docs/alcance-harrys.md` (v2.7 congelada: `RN-01`–`RN-27`, `CA-01`–`CA-09`, entregas 1–3 y exclusiones de sección 4) | Todas las *skills* deben respetarlo sin contradicciones |
+| **Alcance y Reglas de Negocio** | `docs/alcance-harrys.md` (v2.8 congelada: `RN-01`–`RN-27`, `CA-01`–`CA-09`, entregas 1–3 y exclusiones de sección 4) | Todas las *skills* deben respetarlo sin contradicciones |
 | **Diseño Visual y UI/UX** | `design/harrys-gipsy/design.json`, `01-tienda.html`, `02-admin.html`, `docs/alcance-harrys.md` | `impeccable` |
 | **Ingeniería de Requisitos (`RF` / `RNF`)** | `docs/alcance-harrys.md` → `docs/requisitos/` | `ooad-generador-requisitos` |
 | **Diagramas de Clases UML** | `docs/alcance-harrys.md`, `docs/arquitectura-harrys.md` y futuro `docs/maquinas-de-estado.md` → `docs/diagramas-uml/` | `plantuml-diagrama-clases` |

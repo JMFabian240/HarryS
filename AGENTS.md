@@ -13,7 +13,7 @@ Este archivo define las reglas siempre activas para el repositorio **Harry´S** 
 
 ## 1. Fuentes de Verdad (Máxima Prioridad)
 
-1. `docs/alcance-harrys.md` (v2.7 congelada) — Reglas de negocio (`RN-01` a `RN-27`), criterios de aceptación (`CA-01` a `CA-09`), plan de 3 entregas (**Entrega 1: Operar**, **Entrega 2: Ordenar**, **Entrega 3: Fidelizar**) y exclusiones estrictas de alcance (Sección 4).
+1. `docs/alcance-harrys.md` (v2.8 congelada) — Reglas de negocio (`RN-01` a `RN-27`), criterios de aceptación (`CA-01` a `CA-09`), plan de 3 entregas (**Entrega 1: Operar**, **Entrega 2: Ordenar**, **Entrega 3: Fidelizar**) y exclusiones estrictas de alcance (Sección 4).
 2. `design/harrys-gipsy/design.json`, `01-tienda.html` y `02-admin.html` — *Brief* visual y prototipos iniciales de la vista pública y el panel de administración (acero naval `#11263b`, medianoche `#0b1826`, hueso `#f4f0e5`, núcleo ámbar `#ffae55`, cian `#79cfd1`).
 3. Artefactos derivados en `docs/` (conforme se generen): `docs/requisitos/` (`requisitos-funcionales.md`, `requisitos-no-funcionales.md`), `docs/diagramas-uml/`, `docs/maquinas-de-estado.md`, `docs/arquitectura-harrys.md`, `docs/modelo-datos.md` y `docs/stack-tecnologico-harrys.md`.
 
