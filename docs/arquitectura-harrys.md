@@ -1,0 +1,778 @@
+# **Arquitectura de Software y Estructura del Proyecto**
+
+Harry'S — Tienda Estudiantil Universitaria (Web App + PWA)
+
+> **Estado:** versión 3.1 (2026-12-16), alineada con el Documento de Alcance v2.7 (`alcance-harrys.md`), el Stack Tecnológico v1.2 (`stack-tecnologico-harrys.md`) y la metodología ICONIX Pragmático. Los cambios respecto a la v2.0 se detallan en el [Registro de cambios de esta versión](#registro-de-cambios-de-esta-versión-2026-12-16).
+
+Se adopta un **monolito modular organizado en tres capas lógicas, con comunicación cliente-servidor mediante una API REST pura desplegada en un servidor único contenedorizado (Docker Compose + Nginx; PC local en etapa inicial y VPS Linux en producción). La capa de presentación es una única aplicación Web App + PWA en Vue 3 y TypeScript servida bajo el mismo origen en Nginx (`/`), utilizando *lazy-loading* para las rutas administrativas (`/admin/*`), estilizada con Tailwind CSS 4 e iconografía `lucide-vue-next`, y con caché offline de consulta gestionada por Workbox. El backend opera en ASP.NET Core 10 LTS (C# 14) con procesamiento en segundo plano nativo (`BackgroundService` + `PeriodicTimer`), envío de correos transaccionales vía Brevo SMTP (patrón Outbox) y persistencia en PostgreSQL 18 mediante EF Core 10 y Dapper (solo para reportes COGS).**
+
+Esta organización está dimensionada para **1 desarrollador en 6 semanas** (3 entregas incrementales: *Operar, Ordenar y Fidelizar*), evitando infraestructura redundante (sin Redis, sin Celery/Hangfire y sin microservicios). Todos los módulos se ejecutan dentro de un único proceso `.NET 10` compartiendo una sola base de datos bajo la zona horaria oficial **America/Mexico_City** (persistiendo marcas temporales en **UTC**).
+
+## **Las tres capas**
+
+| Capa | Tecnología | Responsabilidad |
+| :---- | :---- | :---- |
+| **Presentación (PWA)** | Vue 3.5 + TypeScript `strict` + Pinia + Vue Router + Tailwind CSS 4 + `vite-plugin-pwa` (Workbox) + `lucide-vue-next` | **Portal de Clientes y Visitantes (`/`):** catálogo público por categorías, etiquetas de **Remate**, estado en vivo de la tienda (*Abierta*, *Fuera de horario (Solo pedidos)*, *Cerrada / Modo consulta*), registro con OTP, carrito (combinando líneas Regular y Remate hasta $\le 5$ unidades), órdenes anticipadas, canjes, avisos *in-app*, datos bancarios/punto fijo, perfil, solicitudes ARCO y **modo offline de consulta** (catálogo y códigos cortos con marca de tiempo *"Actualizado el [fecha y hora]"*). **Panel Administrativo (`/admin/*`, carga diferida):** CRUD de catálogo/categorías/insumos/recompensas, entradas por paquete y *mix*, remates, mermas/autoconsumo, ajustes físicos, ventas directas presenciales, cobros/ediciones/sustituciones/reversas del mismo día, gestión de cuentas/ARCO/*strikes*/fiados, configuración L–V, bitácora y reportes financieros. |
+| **Negocio y Tareas de Fondo** | ASP.NET Core 10 LTS (C# 14) + FluentValidation + Argon2id + MailKit (Brevo SMTP) + DnsClient + ImageSharp + `BackgroundService` | Exponer la API REST pura (`/api/v1/`), autenticar sesiones con cookies `HttpOnly` + CSRF, validar permisos RBAC y propiedad anti-IDOR, aplicar `RateLimiter` nativo, ejecutar lógica pura con `decimal` nativo de 128 bits (COGS promedio ponderado, remates $2 \times 1$, aritmética de sobrantes/puntos negativos, clasificación determinista de ventanas L–V y máquinas de estado), procesar la cola `email_outbox` hacia **Brevo SMTP** cada 15–30 s y ejecutar tareas horarias en `America/Mexico_City` (apertura/cierre, expiración 1–2 h post-cierre y depuración de cuentas no verificadas tras 24–48 h). |
+| **Datos** | PostgreSQL 18.7 + EF Core 10 (`Npgsql`) + Dapper (solo `reports`) | Fuente única de verdad mediante migraciones EF Core. Garantizar transacciones ACID, jerarquía determinista de bloqueos (`SELECT ... FOR UPDATE` con `lock_timeout` / `SKIP LOCKED`), integridad contable (`NUMERIC(10,2)`, precios/COGS congelados por línea, *soft delete* sin borrado físico), almacenamiento de sesiones persistidas, cola `email_outbox` y bitácora inmutable de auditoría (`registro_auditoria` de solo inserción para `harrys_app`). |
+
+**Nota sobre dependencias y versiones:** El catálogo exacto de librerías, versiones bloqueadas, contenedores y exclusiones tecnológicas se documenta en `stack-tecnologico-harrys.md` (v1.2), mientras que las versiones ejecutables residen en `backend/Directory.Packages.props`, `frontend/package.json` y `frontend/package-lock.json`.
+
+# **Vistas Gráficas de la Arquitectura**
+
+## **1. Diagrama de Contenedores (Vista C4 — Mermaid)**
+
+```mermaid
+flowchart TB
+    subgraph Clientes["Clientes (Navegador Web / Móvil PWA)"]
+        Visitante["Visitante / Cliente Verificado\nPWA / (Catálogo, Carrito, Códigos Cortos,\nAvisos In-App, Caché Offline Workbox)"]
+        Admin["Administrador Único\nPWA /admin/* (Lazy-Loaded: Inventario,\nVentas Directas, Cobros, Fiados, Reportes)"]
+    end
+
+    subgraph SRV["Servidor Único Contenedorizado (Docker Compose — Puertos 80/443)"]
+        Nginx["Contenedor Nginx 1.28\nProxy Inverso + TLS 1.2/1.3 + Rate Limit\nSirve Build Vue PWA / y /media/productos/"]
+        Api["Contenedor ASP.NET Core 10 LTS\nAPI REST /api/v1/ + BackgroundService\n(Outbox Worker + Scheduler America/Mexico_City)"]
+        PG[("Contenedor PostgreSQL 18\nBD Relacional + ACID + FOR UPDATE\n+ Sesiones + email_outbox")]
+        Media[("Volumen Persistente\n/app/media/productos/")]
+    end
+
+    Brevo["Brevo SMTP Relay\n(smtp-relay.brevo.com:587 STARTTLS)\nCorreos OTP, Avisos Críticos y Respaldos"]
+    DNS["Servidores DNS Públicos\n(Validación Registros MX en Registro)"]
+
+    Visitante -->|HTTPS /| Nginx
+    Admin -->|HTTPS /admin/*| Nginx
+
+    Nginx -->|Estáticos PWA y Fotos| Media
+    Nginx -->|/api/v1/| Api
+
+    Api --> PG
+    Api -->|Escribe fotos saneadas| Media
+    Api -->|Consulta MX| DNS
+    Api -->|Outbox Worker SMTP| Brevo
+```
+
+## **2. Diagrama de Componentes General (3 Capas — UML 2.5 / PlantUML)**
+
+```plantuml
+@startuml
+skinparam componentStyle uml2
+top to bottom direction
+
+package "Capa de Presentación (SPA + PWA Única en Vue 3 + TypeScript)" as L1 {
+    package "Módulo Público y Cliente (/)" as FE_PUB {
+        component "Router + Guards + Pinia" as RTR
+        component "Vistas Cliente\n(Catálogo, Remate, Carrito, Órdenes,\nCanjes, Perfil, ARCO, Avisos In-App)" as V_CLI
+        component "Workbox Service Worker\n(Caché Offline Catálogo + Códigos Cortos)" as SW
+        RTR --> V_CLI
+        V_CLI --> SW
+    }
+    package "Módulo Administrativo (/admin/* Lazy-Loaded)" as FE_ADM {
+        component "Vistas Admin\n(Inventario/Insumos, Venta Directa, Entregas/Cobros,\nFiados, Strikes, Recompensas, Horarios, Reportes)" as V_ADM
+    }
+    component "Núcleo Compartido (shared/)\nCliente HTTP fetch (Cookies + CSRF) + UI Tailwind" as FE_API
+
+    RTR ..> V_ADM : lazy import()
+    V_CLI --> FE_API
+    V_ADM --> FE_API
+}
+
+component "Nginx Reverse Proxy\n(TLS 1.2/1.3, /, /api/v1/, /media/)" as NGX
+
+package "Capa de Negocio (Monolito Modular ASP.NET Core 10 LTS)" as L2 {
+    component "API Endpoints (/api/v1/)\n+ Cookies Auth + CSRF + RBAC/Anti-IDOR + RateLimiter" as API
+
+    package "Módulos de Dominio (src/Modules/)" as DOM {
+        component "Reports\n(Reportes Dapper: Diario, COGS,\nMerma, Recompensas, Incobrables)" as REP
+        component "Loyalty\n(Puntos, Sobrantes, Saldo Negativo,\nRecompensas y Canjes)" as LOY
+        component "Fiado\n(Límite MXN, Liquidación,\nReversa Mismo Día, Condonación)" as FIA
+        component "Orders\n(Venta Directa, Compra/Apartado/Pedido,\nPrecios Congelados, Edición, Rescate)" as ORD
+        component "Strikes\n(Contadores Independientes,\nRehabilitación y Reinicio Semestral)" as STR
+        component "Schedule\n(Horarios L-V, Ventanas, Corte,\nInhábiles y Pausa de Emergencia)" as SCH
+        component "Inventory\n(Catálogo, Stock por Movimientos,\nCOGS Promedio, Insumos, Remate, Merma)" as INV
+    }
+
+    package "Módulos Base (sin dependencias hacia dominio)" as CORE {
+        component "Auth\n(Registro DNS/MX + OTP, Login,\nContraseñas, Sesiones, ARCO)" as AUTH
+        component "Notifications\n(Avisos In-App + email_outbox)" as NOTIF
+        component "Auditoria\n(RegistroAuditoria Inmutable)" as AUD
+        component "Configuracion\n(Parámetros Globales, Datos Bancarios,\nPunto Fijo, Tasa Puntos)" as CFG
+        interface "IEmailSender / IDnsMxValidator / TimeProvider" as EXT
+    }
+
+    API --> AUTH
+    API --> CFG
+    API --> INV
+    API --> SCH
+    API --> ORD
+    API --> STR
+    API --> FIA
+    API --> LOY
+    API --> REP
+    API --> NOTIF
+
+    ORD --> SCH : valida ventana, corte, cupo y destino de reprogramación
+    ORD --> STR : valida bloqueos y suma rehabilitación
+    ORD --> INV : reserva / descuenta / libera stock
+    ORD --> FIA : registra o revierte fiado
+    ORD --> LOY : acredita / revierte puntos y sobrantes
+    ORD --> NOTIF : encola correo en email_outbox
+    ORD --> AUD : audita edición / reversa / rescate
+
+    LOY --> INV : reserva stock regular (nunca remate)
+    LOY --> SCH : valida ventana (sin consumir cupo)
+    LOY --> NOTIF : comprobante / saldo negativo
+    FIA --> NOTIF : alta / liquidación / condonación
+    SCH --> NOTIF : pausas / inhábiles / reprogramación
+    AUTH --> EXT : DNS/MX + reloj
+}
+
+component "Infrastructure: BackgroundService\n(OutboxWorker 15-30s +\nScheduleCron America/Mexico_City)" as BG
+
+BG --> NOTIF : consume email_outbox (SKIP LOCKED)
+BG --> EXT : envía vía MailKit (Brevo SMTP)
+BG --> ORD : expiración 1-2h post-cierre
+BG --> AUTH : depuración 24-48h y contenido de correos
+
+package "Capa de Datos e Infraestructura" as L3 {
+    database "PostgreSQL 18\nEF Core 10 + Dapper (Reports)\nACID + FOR UPDATE (lock_timeout)/SKIP LOCKED" as PG
+    folder "Volumen Persistente\n/app/media/productos/" as MED
+    component "Brevo SMTP Relay\n(o Mailpit en Dev)" as SMTP
+
+    FE_API --> NGX : HTTPS JSON
+    NGX --> API : Proxy HTTP interno
+    NGX ..> MED : Sirve imágenes estáticas
+
+    DOM --> PG
+    CORE --> PG
+    INV --> MED : escribe fotos saneadas (ImageSharp)
+    EXT --> SMTP : STARTTLS :587
+}
+@enduml
+```
+
+## **3. Diagrama de Secuencia: Confirmación Concurrente de Orden + Outbox (UML 2.5 / PlantUML)**
+
+```plantuml
+@startuml
+actor "Cliente Verificado" as C
+participant "PWA Vue 3\n(CarritoView.vue)" as FE
+participant "OrdersController\n(/api/v1/orders)" as API
+participant "OrdersService\n(Control ICONIX)" as SVC
+database "PostgreSQL 18" as PG
+participant "OutboxWorker\n(BackgroundService)" as BG
+participant "Brevo SMTP" as BRV
+
+C -> FE : Confirma orden (líneas Regular y/o Remate)
+FE -> API : POST /api/v1/orders {ventana_id, items}\n(Cookie Sesión + X-CSRF-TOKEN + Idempotency-Key)
+API -> SVC : ConfirmOrderAsync(userId, dto)
+
+SVC -> PG : BEGIN TRANSACTION (ReadCommitted)
+SVC -> PG : SET LOCAL lock_timeout='2s'; SELECT ... FOR UPDATE\nOrden: usuario -> ventana_entrega -> productos (ORDER BY id ASC)
+
+alt Validaciones OK (Verificado, <= 2 activas, <= 5 uds/prod, ventana abierta antes de corte, cupo OK, sin strike en modalidad, stock libre >= solicitado, o cupo bajo demanda disponible)
+    SVC -> SVC : Clasifica determinísticamente (Compra | Apartado | Pedido)\nAplica LinePricingStrategy (Regular / Remate / 2x1)\nCongela precio, promo, COGS promedio y tasa de puntos
+    SVC -> PG : INSERT orden + orden_lineas + pago (Pendiente)
+    alt Línea con stock físico
+        SVC -> PG : INSERT movimiento_inventario (RESERVA) y actualiza stock_reservado
+    else Pedido bajo demanda (producto del día)
+        SVC -> PG : UPDATE cupo_demanda_dia (producto, fecha)\nSin reservar stock físico de hoy
+    end
+    SVC -> PG : INSERT email_outbox (PENDIENTE: Comprobante + Código Corto)
+    SVC -> PG : COMMIT
+    SVC --> API : 201 Created (orden_id, codigo_corto, modalidad, total, gracia_hasta)
+    API --> FE : 201 Created
+else Conflicto de stock, cupo, corte o strike
+    SVC -> PG : ROLLBACK
+    SVC --> API : 409 Conflict (STOCK_INSUFICIENTE | CUPO_LLENO | MODALIDAD_BLOQUEADA | FUERA_DE_CORTE)
+    API --> FE : 409 Conflict
+end
+
+... 15-30 segundos después (Asíncrono y no bloqueante) ...
+BG -> PG : SELECT ... FROM email_outbox WHERE estado='PENDIENTE'\nFOR UPDATE SKIP LOCKED LIMIT 20
+BG -> BRV : Envía correo transaccional (MailKit STARTTLS)
+alt Envío exitoso
+    BG -> PG : UPDATE email_outbox SET estado='ENVIADO', enviado_en=NOW()
+else Falla proveedor Brevo
+    BG -> PG : UPDATE email_outbox SET intentos=intentos+1, proximo_intento_en=... (la orden nunca se afectó)
+end
+@enduml
+```
+
+## **4. Diagrama de Secuencia: Anulación y Reversas del Mismo Día (UML 2.5 / PlantUML)**
+
+```plantuml
+@startuml
+actor "Administrador" as A
+participant "PWA Admin" as FE
+participant "ReversasService\n(Orders)" as ORD
+participant "LoyaltyService" as LOY
+database "PostgreSQL 18" as PG
+participant "OutboxWorker -> Brevo" as BRV
+
+A -> FE : Anula o revierte + motivo
+FE -> ORD : POST (ruta según el caso, ver 5.3)
+ORD -> PG : BEGIN TRANSACTION
+ORD -> PG : LOCK usuario -> orden/canje -> productos (ORDER BY id ASC)
+
+alt Fecha operativa != hoy (America/Mexico_City)
+    ORD -> PG : ROLLBACK
+    ORD --> FE : 409 Conflict (FUERA_DE_VENTANA_MISMO_DIA)
+else (a) Anular venta directa
+    ORD -> PG : orden=ANULADA, pago=REVERTIDO\nDevuelve stock
+else (b) Revertir entrega/cobro de orden
+    ORD -> PG : orden=CONFIRMADA, pago=PENDIENTE (quita adeudo si era fiado)\nReserva stock de nuevo; marca revertida (sin strike al expirar)
+else (c) Revertir liquidación de fiado
+    ORD -> PG : pago=FIADO (la orden sigue ENTREGADA)\nRestaura adeudo; sin movimiento de stock
+else (d) Revertir canje entregado
+    ORD -> LOY : RevertirCanjeAsync(tx, canjeId)
+    LOY -> PG : canje=REVERTIDO, devuelve puntos y stock regular
+end
+
+opt Casos (a), (b) y (c): había puntos o rehabilitación acreditados
+    ORD -> PG : Revierte progreso de strikes
+    ORD -> LOY : RevertirPuntosAsync(tx, userId, montoElegible, tasaCongelada)
+    LOY -> PG : INSERT movimiento_puntos (REVERSA_ANULACION)
+    opt Saldo resultante < 0
+        LOY -> PG : INSERT email_outbox (ESTATUS_PUNTOS_NEGATIVOS)
+    end
+end
+
+ORD -> PG : INSERT registro_auditoria (solo identificadores + motivo)
+ORD -> PG : COMMIT
+ORD --> FE : 200 OK
+
+... En segundo plano ...
+BRV -> PG : Consume email_outbox
+@enduml
+```
+
+# **Modelo de Datos y Persistencia**
+
+La persistencia se ejecuta en **PostgreSQL 18.7** utilizando **EF Core 10 y sus migraciones (`dotnet ef migrations`) como única fuente de verdad del esquema**. Todas las entidades y configuraciones *Fluent API* (`IEntityTypeConfiguration<T>`) definen tablas, tipos `NUMERIC(10,2)`, índices únicos, índices parciales y restricciones `CHECK`.
+
+La carga inicial (primer `ADMIN`, parámetros globales, horario base L–V, categorías iniciales y datos de demostración locales) se ejecuta mediante comandos CLI integrados en el ejecutable (`dotnet run -- seed-base` y `dotnet run -- seed-demo`). La carpeta `database/` se conserva únicamente como respaldo documental DDL generado desde las migraciones:
+
+```text
+database/
+├── 01_esquema.sql          Referencia documental DDL exportada con dotnet ef migrations script
+└── 02_seed_referencia.sql  Respaldo documental de datos iniciales base
+```
+
+### **Responsabilidades de los archivos SQL de referencia (`database/`)**
+
+| Archivo SQL | Contenido y Propósito |
+| :---- | :---- |
+| `01_esquema.sql` | Script DDL (*Data Definition Language*) de referencia documental del esquema completo (no reemplaza a las migraciones de EF Core). |
+| `02_seed_referencia.sql` | Respaldo documental de la configuración base y categorías iniciales equivalente a `seed-base`. |
+
+## **1. Entidades Nucleares**
+
+La arquitectura define **12 agregados nucleares de dominio** (~30 tablas relacionales) derivados directamente de `RN-01` a `RN-27`:
+
+| Entidad / Agregado | Módulo | Descripción |
+| :---- | :---- | :---- |
+| **Usuario, Sesion y SolicitudARCO** | `Auth` | Cuentas universitarias con `username`, `email` y `telefono` únicos, *hash* **Argon2id**, rol cerrado (`CLIENTE`, `ADMIN`), estado de verificación (`correo_verificado`, `verificacion_expira_en`), códigos OTP temporales con *cooldown* (`codigo_verificacion`), sesiones persistidas en PostgreSQL (`sesion_usuario`), `debe_cambiar_password`, `limite_fiado_override` (nulo = límite general), aceptación de aviso de privacidad (LFPDPPP) y tabla `solicitud_arco` (bloqueada si existen órdenes activas, canjes activos, fiados pendientes o puntos negativos). |
+| **ConfiguracionSistema** | `Configuracion` | Registro único editable por `ADMIN` que centraliza: datos bancarios para transferencia presencial, ubicación del punto fijo, corte previo a ventana (defecto 10 min), límite de cancelación (defecto 30 min), margen de expiración post-cierre (1–2 h), plazo de depuración de cuentas sin verificar (24–48 h), excepción de viernes, límite de *strikes* (defecto 3), activación y límite general en MXN de fiado, plazo de depuración del contenido de correos (30 días), y tasa de puntos (defecto $\$10\text{ MXN} = 1\text{ punto}$). |
+| **RegistroAuditoria** | `Auditoria` | Bitácora inmutable de solo inserción (`harrys_app` carece de permisos `UPDATE`/`DELETE`) que persiste toda acción administrativa crítica (ediciones, sustituciones, cancelaciones sin *strike*, rescates, reversas del mismo día, bajas por merma/autoconsumo, ajustes físicos, condonación de fiados, cambios de *strikes*/reinicio semestral, bajas ARCO y cambios de configuración) con actor, entidad, motivo y *snapshot* JSON. Solo guarda identificadores internos: nunca nombre, usuario, correo ni teléfono. |
+| **AvisoInApp y EmailOutbox** | `Notifications` | `aviso_in_app` guarda banners/avisos visibles dentro de la PWA (pausas, inhábiles, reprogramaciones, cancelaciones). `email_outbox` implementa la cola transaccional persistente (`PENDIENTE`, `ENVIADO`, `FALLIDO`, `intentos`, `proximo_intento_en`, `ultimo_error`) procesada por `BackgroundService` hacia Brevo SMTP. Destinatario y contenido se depuran tras el plazo configurado y al aprobar una baja ARCO. |
+| **Producto, Categoria, Insumo y RemateConfig** | `Inventory` | `categoria`, `producto` (comercial, bandera `es_del_dia`, `permite_pedidos_demanda`, `tope_pedidos_diario`, `genera_puntos`, `costo_promedio_ponderado`, `precio_regular`, `stock_fisico`, `stock_reservado`, `stock_remate`, `stock_remate_reservado`, `umbral_stock_bajo`, `activo` para *soft delete*), `insumo` (vinculado o consumible menor sin COGS), `producto_insumo` (relación por unidad exacta o rendimiento estimado) y `remate_config` (máx. 1 configuración activa por producto: precio especial y opcionalmente 1 promoción por volumen, ej. $2 \times 1$ o $N$ por $\$X$) y `cupo_demanda_dia` (unidades comprometidas por producto y fecha para pedidos bajo demanda). |
+| **MovimientoInventario y EntradaSurtido** | `Inventory` | Libro mayor inmutable de movimientos (`ENTRADA_PAQUETE`, `ENTRADA_MIX`, `PREPARACION_DIA`, `RESERVA`, `LIBERACION`, `VENTA`, `CANJE`, `BAJA_MERMA`, `BAJA_AUTOCONSUMO`, `AJUSTE_FISICO`, `DEVOLUCION`) con cantidad, costo unitario aplicado, sub-stock afectado (`REGULAR` \| `REMATE` \| `INSUMO`) y motivo. `entrada_surtido` agrupa compras por paquete o *mix* registrando reparto proporcional de costos. |
+| **HorarioDia, VentanaEntrega y DiaInhabil** | `Schedule` | `horario_dia` (Lunes a Viernes independientes: apertura, cierre, activo; Sábado/Domingo inexistentes o estrictamente bloqueados), `ventana_entrega` (hora inicio/fin, corte en minutos, cupo máximo opcional, activa), `dia_inhabil` (calendario de suspensión/puentes) y `pausa_emergencia` (registro de pausas activas del día que suspenden expiración automática). |
+| **Orden y OrdenLinea** | `Orders` | Ciclo operativo de compras, apartados, pedidos y ventas directas (con cuenta verificada o público general sin cuenta). Incluye `codigo_corto` único, `modalidad` (`VENTA_DIRECTA`, `COMPRA`, `APARTADO`, `PEDIDO`), `estado_orden` (`CONFIRMADA`, `ENTREGADA`, `CANCELADA_CLIENTE`, `CANCELADA_ADMIN`, `EXPIRADA`, `ANULADA`), fecha/ventana programada, `gracia_hasta` (+5 min acotado al inicio de ventana o entrega), `reprogramada`, `fecha_original`, `ventana_original`, `revertida` y totales. `orden_linea` congela por ítem: producto original y entregado (si hubo sustitución), `es_remate`, `promocion_aplicada`, `precio_unitario_congelado`, `cogs_unitario_congelado`, `genera_puntos_congelado`, `tasa_puntos_congelada` y `bajo_demanda`. |
+| **Pago y MovimientoFiado** | `Orders` (pago) / `Fiado` (movimiento_fiado) | Estado financiero independiente de la orden (`PENDIENTE`, `PAGADO`, `FIADO`, `CONDONADO_INCOBRABLE`, `REVERTIDO`), método físico (`EFECTIVO`, `TARJETA_TERMINAL`, `TRANSFERENCIA`), `pagado_en` (define el periodo contable exacto para Total recaudado y COGS en fiados según `RN-26`) y `condonado_en`/`motivo_condonacion` para incobrables. `movimiento_fiado` (cargo, liquidación, reversa, condonación) calcula el adeudo sin que `Fiado` lea tablas de `Orders`. |
+| **ContadorStrikes y MovimientoStrikes** | `Strikes` | Contadores independientes por cliente (`strikes_compras`, `strikes_apartados_pedidos`, `bloqueo_compras`, `bloqueo_apartados_pedidos`, `progreso_rehab_compras`, `progreso_rehab_apartados`) más historial auditable de cada suma, reversión por rescate, rehabilitación paralela o reinicio semestral. |
+| **SaldoPuntos y MovimientoPuntos** | `Loyalty` | Saldo actual (`puntos_actuales`, pudiendo ser negativo **solo** por anulación/reversa, y `pesos_sobrantes_acumulados` en `NUMERIC(10,2)`) respaldado por libro mayor `movimiento_puntos` (`ABONO_COMPRA`, `CANJE`, `DEVOLUCION_CANJE`, `AJUSTE_SUSTITUCION`, `REVERSA_ANULACION`). |
+| **Recompensa y Canje** | `Loyalty` | `recompensa` (producto comercial vinculado y `costo_puntos`) y `canje` (máx. 1 activo por cliente mediante índice único parcial, `codigo_corto`, ventana asignada sin consumir cupo, `estado_canje`: `CONFIRMADO`, `ENTREGADO`, `CANCELADO_CLIENTE`, `CANCELADO_ADMIN`, `EXPIRADO`, `REVERTIDO`, puntos descontados/ajustados y `cogs_unitario_congelado` del producto finalmente entregado sobre stock regular), además de `reprogramado` y `fecha_original`. |
+
+## **2. Reglas de Consistencia, Concurrencia, Integridad y Negocio**
+
+* **Zona Horaria Oficial (`America/Mexico_City`) y Reloj Determinista:** PostgreSQL almacena todos los `TIMESTAMPTZ` en **UTC** y ASP.NET Core 10 evalúa todas las reglas temporales mediante `TimeProvider` + `TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City")` (`tzdata` instalado en Alpine): apertura/cierre independiente L–V, hora de corte previa a cada ventana, periodo de gracia de 5 min acotado al inicio de ventana/entrega, límite de anulación/reversa del **mismo día calendario**, expiración 1–2 h post-cierre y semana contable lunes a viernes.
+* **Jerarquía Global de Bloqueos (`SELECT ... FOR UPDATE`):** Para garantizar $0\%$ de sobreventa (`CA-01`) y eliminar *deadlocks*, toda transacción crítica adquiere bloqueos en el orden estricto global: **`usuario` $\rightarrow$ `ventana_entrega` $\rightarrow$ `orden` / `canje` $\rightarrow$ `producto` (ordenado determinísticamente por `id ASC`) $\rightarrow$ `cupo_demanda_dia`**.
+  * Las peticiones HTTP usan `SELECT ... FOR UPDATE` con `SET LOCAL lock_timeout = '2s'`: las solicitudes simultáneas esperan su turno y revalidan stock y cupo (el perdedor recibe `STOCK_INSUFICIENTE` o `CUPO_LLENO`). Si vence la espera, `409 OCUPADO_REINTENTAR`.
+  * Los *workers* de `BackgroundService` (`email_outbox`, expiración 1–2 h post-cierre y depuración 24–48 h) usan `SELECT ... FOR UPDATE SKIP LOCKED` para nunca bloquear peticiones de estudiantes o del administrador.
+* **Congelamiento Contable (*Snapshot*) y Correspondencia de COGS:** Ningún cambio posterior de precio, costo promedio ponderado o tasa de puntos altera órdenes o canjes ya confirmados (`RN-19`). En ventas fiadas, tanto **Total recaudado** como **COGS** se atribuyen al periodo (día/semana/mes) de `pago.pagado_en` (`RN-26`); si se condona, su costo congelado se atribuye a **Pérdida por incobrables** en la fecha de `condonado_en`.
+* **Integridad Histórica (*Soft Delete*):** Ningún producto, categoría, orden, movimiento de inventario, movimiento de puntos ni registro de auditoría con historial se elimina físicamente. Todas las FKs críticas usan `DeleteBehavior.Restrict`. La única depuración física automática permitida por diseño es la eliminación de **cuentas pendientes sin verificar** que superan 24–48 h (`RN-01`), liberando `username`, `email` y `telefono`.
+* **Pedidos bajo demanda (`RN-11`):** Al confirmarse solo consumen `cupo_demanda_dia`. Al registrar la preparación de esa fecha, las unidades se reservan para esos pedidos (movimiento `RESERVA`) antes de quedar libres para venta directa. Cancelar o expirar libera el cupo (y la reserva si existía); reprogramar lo mueve a la nueva fecha.
+* **Reprogramación (`RN-06`, `CA-08`):** La orquesta `ReprogramacionService` en `Orders` al registrar un día inhábil o una pausa (`Schedule` solo calcula fecha y ventana destino): siguiente día hábil con servicio, misma franja o la ventana más cercana, permitiendo exceder el cupo. Si el desplazamiento supera 5 días hábiles desde la fecha original, cancela como `CANCELADA_ADMIN` sin *strike*, libera stock y en canjes devuelve puntos (vía `Loyalty`). Lo reprogramado puede cancelarse sin penalización. En pausa, el administrador elige reprogramar o cancelar y la expiración queda suspendida. Siempre genera aviso *in-app* y correo.
+* **Reversas (`RN-15`):** Una orden revertida vuelve a `CONFIRMADA`/`PENDIENTE` y, si no se entrega ese día, se cierra como `CANCELADA_ADMIN` sin *strike*. Un canje revertido queda `REVERTIDO` y devuelve puntos y stock.
+* **Límite de fiado (`RN-20`):** límite vigente = `usuario.limite_fiado_override` si existe; si no, el general.
+* **Separación de Roles SQL:** La conexión de migraciones usa `harrys_owner`; el contenedor `api` en ejecución usa `harrys_app`, sin permisos DDL (`CREATE`/`ALTER`/`DROP`) y sin permisos `UPDATE`/`DELETE` sobre `registro_auditoria` ni `movimiento_inventario`.
+
+## **3. Almacenamiento de Imágenes de Productos (Docker / Nginx)**
+
+Los activos fijos de la PWA (logo de Harry'S, iconos del manifest, *placeholder* `sin-foto.webp`) se empaquetan en `frontend/public/`. Las fotografías dinámicas de productos subidas por el administrador se almacenan en un volumen persistente Docker:
+
+* **Volumen Persistente (`/app/media/productos/`):** Al subir una imagen (`JPG`, `PNG` o `WebP`, máximo 3 MB), `SixLabors.ImageSharp` valida formato real, limita resolución máxima (mitigando bombas de descompresión), elimina metadatos EXIF, re-codifica a **WebP optimizado** con nombre aleatorio UUID y elimina el archivo previo al reemplazar.
+* **Entrega Directa por Nginx:** Nginx monta el mismo volumen en **solo lectura (`:ro`)** y sirve `/media/productos/` directamente con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'`. La subida (`/api/v1/admin/inventario/`) define `client_max_body_size 4m;`.
+
+# **Módulos, Control de Acceso (RBAC) y Comunicación (API REST)**
+
+El backend se organiza en **4 módulos base** (sin dependencias hacia el dominio) y **7 módulos de dominio** ordenados acíclicamente en un solo sentido (**ADP**), verificado automáticamente con `NetArchTest.Rules`.
+
+| Capa | Módulo | Tablas Principales | Responsabilidad |
+| :---- | :---- | :---- | :---- |
+| **Base** | `Auth` | `usuario`, `codigo_verificacion`, `sesion_usuario`, `solicitud_arco` | Registro DNS/MX + OTP, depuración 24–48 h, login/sesiones, contraseñas y solicitudes ARCO. |
+| **Base** | `Configuracion` | `configuracion_sistema` | Parámetros operativos editables, datos bancarios, punto fijo y reglas globales. |
+| **Base** | `Auditoria` | `registro_auditoria` | Bitácora inmutable de acciones administrativas críticas (`IAuditoriaService`). |
+| **Base** | `Notifications` | `aviso_in_app`, `email_outbox` | Avisos *in-app* y cola transaccional de correos procesada por `OutboxWorker` hacia Brevo. |
+| **Dominio 1** | `Inventory` | `categoria`, `producto`, `insumo`, `producto_insumo`, `remate_config`, `cupo_demanda_dia`, `entrada_surtido`, `movimiento_inventario` | Catálogo, stock global por movimientos, paquetes/*mix*, COGS promedio ponderado, insumos, productos "del día", remate y bajas por merma/autoconsumo. |
+| **Dominio 2** | `Schedule` | `horario_dia`, `ventana_entrega`, `dia_inhabil`, `pausa_emergencia` | Horarios/ventanas independientes L–V, corte previo, cupos, días inhábiles, excepción de viernes y pausas de emergencia. |
+| **Dominio 3** | `Strikes` | `contador_strikes`, `movimiento_strikes` | Contadores independientes (`Compras` vs. `Apartados/Pedidos`), bloqueos, rehabilitación y reinicio semestral. |
+| **Dominio 4** | `Fiado` | `movimiento_fiado` | Validación de límite en MXN, cuentas por cobrar, liquidación íntegra, reversa mismo día y condonación/incobrables. |
+| **Dominio 5** | `Loyalty` | `saldo_puntos`, `movimiento_puntos`, `recompensa`, `canje` | Tasa de puntos, libro mayor de puntos y sobrantes, saldo negativo solo por anulación, recompensas y canjes sobre stock regular. |
+| **Dominio 6** | `Orders` | `orden`, `orden_linea`, `pago` | Orquestador central: ventas directas, compras/apartados/pedidos, precios/COGS congelados, edición previa al cobro, sustituciones, cancelaciones, expiración (órdenes y canjes), reprogramación, liquidación de fiados, rescate y reversas del mismo día. |
+| **Dominio 7** | `Reports` | *(Solo lectura SQL vía Dapper)* | Resumen diario por método, ganancias reales (COGS, recompensas, incobrables), pérdida por merma, rotación y consulta de bitácora. |
+
+**Regla de coordinación sin Event Bus:** Siguiendo **KISS**, los módulos se comunican mediante **llamadas directas a servicios dentro de la misma transacción SQL (`DbContextTransaction`)** respetando estrictamente el orden de capas (`Orders` llama hacia abajo a `Schedule`, `Strikes`, `Inventory`, `Fiado`, `Loyalty`, `Notifications` y `Auditoria`). Los correos nunca se envían dentro de la petición HTTP: se insertan en `email_outbox` dentro de la misma transacción y los envía `OutboxWorker` en segundo plano.
+
+**Orquestación de flujos cruzados:** reprogramación, liquidación de fiado, reversas y expiración viven en `Orders`, que llama a `Schedule`, `Fiado`, `Loyalty` y `Strikes`; ninguno de ellos llama hacia arriba. Para la baja ARCO, `Auth` define la interfaz `IRestriccionBajaArco`, que implementan `Orders`, `Fiado`, `Loyalty` y `Strikes` (bloqueos y alertas). Los *workers* viven en `Infrastructure`, fuera de las capas base.
+
+## **1. Matriz Oficial de Roles y Permisos (RBAC)**
+
+Existen **Visitantes anónimos** y **2 roles cerrados** (`CLIENTE` y `ADMIN`), aplicando menor privilegio y validación estricta en el servidor:
+
+| Módulo | Visitante (Sin sesión) | Cliente Verificado (`CLIENTE`) | Administrador (`ADMIN`) |
+| :---- | :---- | :---- | :---- |
+| **Auth** | Registro (DNS/MX + OTP), corregir/cancelar registro pendiente, login, recuperar contraseña y leer aviso de privacidad. | Perfil propio, cambio voluntario de contraseña/correo, cerrar sesión y enviar solicitud ARCO propia. | Gestión de cuentas, depurar pendientes, atender solicitudes ARCO y restablecimiento manual de contraseñas como respaldo (con cambio obligatorio). |
+| **Configuracion** | Leer punto fijo y estado general de la tienda. | Leer punto fijo y datos bancarios para transferencia presencial. | CRUD completo de todos los parámetros operativos. |
+| **Inventory** | Leer catálogo público, categorías, remates y stock libre. | Leer catálogo público, categorías, remates y stock libre. | CRUD completo de catálogo, categorías, insumos, entradas paquete/*mix*, remates, merma/autoconsumo, ajustes físicos y alertas. |
+| **Schedule** | Ver horarios L–V, ventanas activas y estado de tienda. | Ver horarios L–V, ventanas disponibles y días inhábiles. | CRUD de horarios L–V, ventanas, cortes, cupos, días inhábiles, excepción de viernes y pausa de emergencia. |
+| **Orders** | Sin acceso. | Crear **sus** compras/apartados/pedidos, ver código corto e historial propio y cancelar dentro de límite/gracia. | Ventas directas (con/sin cuenta), cobros, edición previa al cobro, sustituciones, cancelación sin *strike*, rescate del mismo día y anulaciones/reversas del mismo día. |
+| **Strikes** | Sin acceso. | Ver **sus** contadores, bloqueos y progreso de rehabilitación. | Ajuste manual de *strikes*, reactivación de cuentas y reinicio semestral general. |
+| **Fiado** | Sin acceso. | Ver **sus** adeudos fiados y límite disponible. | Marcar orden/venta como fiado, liquidar, revertir liquidación el mismo día, marcar como condonado/incobrable y fijar la excepción de límite por cliente. |
+| **Loyalty** | Sin acceso. | Ver **sus** puntos, sobrantes, historial, catálogo de recompensas y crear/cancelar **su** canje activo. | CRUD de recompensas, entregar, sustituir (igual, mayor o menor costo), cancelar y revertir canjes y consulta global de saldos. |
+| **Notifications** | Ver avisos públicos globales (ej. pausa/inhábil). | Ver avisos globales y **sus** avisos personales *in-app*. | Emitir avisos *in-app* y consultar estado/errores de `email_outbox`. |
+| **Reports / Auditoria** | Sin acceso. | Sin acceso. | Resumen diario, reportes semanales/mensuales (COGS, merma, rotación) y consulta de `registro_auditoria`. |
+
+### **Reglas de implementación RBAC y Anti-IDOR**
+
+* **Backend como única fuente de verdad:** Todas las políticas (`[Authorize(Roles = "ADMIN")]`, política `ClienteVerificado`) se aplican en ASP.NET Core. Una prueba automatizada recorre todos los *endpoints* registrados y falla si alguna ruta privada queda sin política de autorización. Los *guards* de `vue-router` son exclusivamente de UX.
+* **Protección Anti-IDOR (BOLA):** Toda consulta o cancelación de `orden`, `canje`, `fiado`, `aviso` o `perfil` filtra explícitamente por `recurso.UsuarioId == currentUserId`, devolviendo `404 Not Found` ante intentos de enumeración de IDs ajenos.
+
+## **2. Reglas entre módulos**
+
+* **Frontera unidireccional (ADP):** `Reports` $\rightarrow$ `Orders` $\rightarrow$ (`Loyalty`, `Fiado`, `Strikes`, `Schedule`, `Inventory`) $\rightarrow$ (`Auth`, `Configuracion`, `Notifications`, `Auditoria`). Ningún módulo base importa un módulo de dominio, y `Inventory` no conoce a `Orders` ni a `Loyalty` (verificado con `NetArchTest.Rules`). `Infrastructure` y `Program.cs` son la raíz de composición.
+* **Puerta única por módulo:** Solo `InventoryService` puede modificar `stock_fisico`, `stock_reservado` o `stock_remate`, escribiendo siempre su correspondiente `movimiento_inventario`. Solo `LoyaltyService` puede alterar `saldo_puntos`, escribiendo siempre `movimiento_puntos`.
+* **Reglas de coordinación críticas:**
+  * Un `Canje` en `Loyalty` descuenta exclusivamente del stock regular en `Inventory` (`es_remate = false`), valida la ventana en `Schedule` **sin consumir cupo** y no consulta bloqueos de `Strikes` (`RN-22`).
+  * Al solicitar y al aprobar una baja `ARCO`, `Auth` consulta las implementaciones de `IRestriccionBajaArco`: bloquea con órdenes o canjes activos, fiados pendientes o saldo negativo, y alerta al `ADMIN` si hay *strikes* activos (`RN-01`).
+
+## **3. PWA Offline de Consulta, Código Corto y Correo Transaccional (Outbox)**
+
+Dado que Harry'S opera en un campus universitario donde el Wi-Fi o los datos móviles fallan con frecuencia dentro de edificios, la experiencia operativa descansa en tres mecanismos complementarios:
+
+1. **PWA Offline Exclusiva de Consulta (`vite-plugin-pwa` / Workbox):**
+   * Estrategia *NetworkFirst* con respaldo en caché para `GET /api/v1/catalogo/` y `GET /api/v1/orders/activas/` + `GET /api/v1/canjes/activo/`.
+   * La interfaz guarda en almacenamiento local la marca temporal del último sincronizado exitoso y muestra permanentemente la leyenda **"Actualizado el [fecha y hora]"** (`3.7`).
+   * **Estrictamente solo lectura offline:** Los botones de confirmar orden, cancelar o canjear se deshabilitan visualmente sin conexión; nunca se encolan compras offline para evitar choques de inventario (`4.4`).
+2. **Código Corto Único y Respaldo Operativo (`RN-23`):**
+   * Cada orden y canje genera un `codigo_corto` alfanumérico legible de 6 caracteres (Base32 sin `0/O/1/I`, generado con `RandomNumberGenerator`, único dentro de los activos del ciclo). No se usan códigos QR ni de barras.
+   * Si un estudiante borró la caché de su navegador o no tiene señal, puede mostrar el correo de comprobante o el administrador puede localizar la orden/canje buscando por **nombre o `username`** del cliente.
+3. **Correo Transaccional Resiliente vía `email_outbox` + Brevo (`RN-27`):**
+   * Toda operación que dispara correo (OTP de registro, recuperación/cambio de contraseña, confirmación ARCO, pausas/inhábiles, reprogramaciones, *strikes*/rescates, **estatus de puntos negativos**, comprobantes y movimientos de fiado) inserta un registro en `email_outbox` **dentro de la misma transacción ACID**.
+   * `OutboxWorker` (`BackgroundService`) toma lotes de hasta 20 correos con `SKIP LOCKED` y los envía por **Brevo SMTP** (`MailKit`). Ante indisponibilidad temporal de Brevo, aplica reintento exponencial (1 min, 5 min, 15 min, máx. 5 intentos) sin haber bloqueado jamás la venta física ni la entrega.
+
+## **4. Convenciones Transversales de la API REST**
+
+* **Versionado y rutas:** Prefijo `/api/v1/<modulo>/` en minúsculas (rutas públicas/cliente) y `/api/v1/admin/<modulo>/` para el panel administrativo.
+* **Sobre uniforme de errores JSON:** Un *Global Exception Handler* (`IExceptionHandler` de ASP.NET Core) y los filtros de `FluentValidation` garantizan la misma estructura en todo error 4xx/5xx:
+
+```json
+{
+  "code": "STOCK_INSUFICIENTE",
+  "message": "No hay suficiente stock libre para completar la orden.",
+  "details": { "producto_id": 14, "disponible": 1, "solicitado": 2 }
+}
+```
+
+* **Códigos HTTP estándar:** `200 OK`, `201 Created`, `204 No Content`, `400 Bad Request` (validación o dominio DNS/MX inexistente), `401 Unauthorized` (sin sesión), `403 Forbidden` (rol insuficiente o cuenta no verificada), `404 Not Found` (inexistente o anti-IDOR), `409 Conflict` (`OCUPADO_REINTENTAR`, stock agotado, cupo lleno, fuera de corte, bloqueo por *strikes*, rescate bloqueado sin stock libre, reversa fuera del mismo día o baja ARCO bloqueada), `429 Too Many Requests` (con `Retry-After`).
+* **`Idempotency-Key` en operaciones críticas:** `POST /api/v1/orders/`, `POST /api/v1/admin/ventas-directas/` y `POST /api/v1/admin/orders/{id}/cobrar/` aceptan `Idempotency-Key` (UUID v4) para evitar doble descuento de stock o doble cobro si la red móvil del campus reintenta una petición.
+* **Fechas y moneda:** Fechas en **ISO 8601** con desplazamiento horario de `America/Mexico_City` (persistidas en UTC). Montos monetarios serializados en `decimal` (`NUMERIC(10,2)`, MXN), nunca en punto flotante (`float`/`double`).
+* **Paginación estándar:** Listados históricos (órdenes, movimientos de inventario, puntos, bitácora) usan paginación uniforme (`page`, `page_size` defecto 20, máx. 100) devolviendo `{ items, total, page, page_size }`.
+
+## **5. Endpoints principales por módulo**
+
+| Endpoint base | Descripción |
+| :---- | :---- |
+| **`/api/v1/auth/`** | CSRF, registro con validación DNS/MX y OTP, reenvío/corrección/cancelación de registro pendiente, login/logout, recuperación y cambio de contraseña, perfil propio y solicitud ARCO. |
+| **`/api/v1/catalogo/`** | Consulta pública de categorías, productos comerciales con stock libre en tiempo real, sección de **Remate**, estado actual de la tienda, horarios L–V, punto fijo y datos bancarios (cliente autenticado). |
+| **`/api/v1/orders/`** | Creación de compras/apartados/pedidos, consulta de órdenes activas e historial del cliente y cancelación sin *strike* dentro del límite o gracia de 5 min. |
+| **`/api/v1/canjes/`** | Consulta de catálogo de recompensas, saldo de puntos/sobrantes/historial y creación/cancelación del canje activo propio. |
+| **`/api/v1/avisos/`** | Consulta de avisos *in-app* globales y personales (marcar como leídos). |
+| **`/api/v1/admin/inventario/`** | CRUD de categorías, productos (incl. "del día" y tope de pedidos bajo demanda), insumos, entradas paquete/*mix*, gestión de **Remate**, bajas por merma/autoconsumo, ajustes físicos y alertas de stock bajo. |
+| **`/api/v1/admin/horarios/`** | Configuración independiente de horarios y ventanas L–V, hora de corte, cupos, calendario de días inhábiles, excepción de viernes y activación/desactivación de pausa de emergencia. |
+| **`/api/v1/admin/orders/`** | Búsqueda por código corto/nombre/usuario, edición previa al cobro, sustitución, entrega y cobro presencial (contado o fiado), cancelación sin *strike*, rescate de expiradas del mismo día y reversas del mismo día. |
+| **`/api/v1/admin/ventas-directas/`** | Registro de ventas presenciales sin orden previa (cuenta verificada o público general) y anulación del mismo día. |
+| **`/api/v1/admin/fiados/`** | Listado de adeudos por cliente, liquidación íntegra, reversa de liquidación del mismo día y condonación/incobrables. |
+| **`/api/v1/admin/cuentas/`** | Gestión de cuentas, depuración de no verificadas, atención de solicitudes ARCO, restablecimiento manual de contraseñas, control manual y reinicio semestral de *strikes*. |
+| **`/api/v1/admin/recompensas/`** | CRUD de recompensas, entrega y sustitución de canjes (igual, mayor o menor costo devolviendo diferencia). |
+| **`/api/v1/admin/reportes/`** | Resumen diario por método + Fiado/Por cobrar, reportes semanales/mensuales (Total recaudado, COGS, recompensas, incobrables, Ganancia neta, Pérdida por merma), rotación y consulta de `registro_auditoria`. |
+| **`/api/v1/admin/configuracion/`** | Lectura y edición de datos bancarios, punto fijo, cortes, límites, plazos, *strikes*, fiado general y tasa de puntos. |
+| **`/api/v1/admin/avisos/`** | Emisión de avisos *in-app* y consulta del estado y errores de `email_outbox`. |
+| **`/api/v1/health/`** | *Healthcheck* de proceso y conectividad real con PostgreSQL 18. |
+
+### **5.1. Autenticación, Registro OTP y ARCO (`/api/v1/auth/`)**
+
+| Método y ruta | Actor y entrada | Respuesta y reglas |
+| :---- | :---- | :---- |
+| `GET auth/csrf/` | Público al iniciar PWA. | `200` entregando token antiforgery (`X-CSRF-TOKEN`). |
+| `POST auth/registro/` | Visitante; `username, nombre, email, telefono, password` ($\ge 8$ chars) y `acepta_privacidad: true`. | `201` cuenta en estado pendiente (`correo_verificado: false`). Valida unicidad de `username/email/telefono` y existencia de registros DNS/MX del dominio; si no existe devuelve `400 DOMINIO_CORREO_INVALIDO`. Encola OTP de 6 dígitos en `email_outbox`. |
+| `POST auth/verificar-otp/` | Visitante; `email, codigo`. | `200` activa cuenta (`correo_verificado: true`) y abre sesión. Errores: `400 OTP_INVALIDO`, `400 OTP_EXPIRADO`, `400 OTP_AGOTADO`. |
+| `POST auth/registro/reenviar-otp/` | Visitante pendiente; `email`. | `200` reenvía respetando *cooldown* de 60 s (`429`). |
+| `POST auth/registro/corregir-correo/` | Visitante pendiente; `username, password, nuevo_email`. | `200` valida DNS/MX y unicidad del nuevo correo, actualiza el registro pendiente y reenvía OTP respetando *cooldown* (`429`). |
+| `DELETE auth/registro/cancelar/` | Visitante pendiente; `username, email, password`. | `204` elimina el registro pendiente no verificado liberando inmediatamente `username` y `telefono`. |
+| `POST auth/login/` / `POST auth/logout/` | `identificador` (`username` o `email`) + `password`. | `200` con identidad, rol y cookie `HttpOnly` (sin OTP en login). Cuenta sin verificar: `403 CUENTA_NO_VERIFICADA`. Incluye `requiere_cambio_password`; mientras sea verdadero, todo salvo cambiar contraseña y cerrar sesión responde `403 CAMBIO_PASSWORD_REQUERIDO`. |
+| `POST auth/recuperar-password/` | Visitante; `email`. | `200` respuesta genérica anti-enumeración; si existe, encola enlace/código temporal de un solo uso vía Brevo. |
+| `POST auth/restablecer-password/` | Visitante; código o enlace temporal + contraseña nueva. | `200` un solo uso; revoca sesiones y encola alerta. |
+| `POST auth/cambiar-password/` | Autenticado; contraseña actual y nueva. | `200` apaga `debe_cambiar_password` y encola alerta. |
+| `POST auth/cambiar-correo/` y `confirmar-correo/` | Autenticado; nuevo correo y luego OTP. | `200` el correo cambia solo al validar el código. |
+| `POST admin/cuentas/{id}/restablecer-password/` | `ADMIN` tras verificar identidad en persona. | `200` contraseña temporal, `debe_cambiar_password = true` y revoca sesiones. |
+| `POST auth/arco/solicitar/` | `CLIENTE` autenticado. | `201` crea `solicitud_arco` para atención del `ADMIN`. Bloqueada (`409 BAJA_BLOQUEADA`) si tiene órdenes activas, canjes activos, fiados pendientes o saldo negativo de puntos. |
+
+### **5.2. Órdenes del Cliente, Cancelación y Canjes**
+
+| Método y ruta | Actor y entrada | Respuesta y reglas |
+| :---- | :---- | :---- |
+| `POST orders/` | `CLIENTE` verificado; `ventana_id`, `fecha_entrega`, `items[{producto_id, cantidad, es_remate}]`. | `201` con `orden_id, codigo_corto, modalidad, total, gracia_hasta`. Valida $\le 2$ órdenes activas, $\le 5$ uds por producto (sumando Regular + Remate), corte previo, cupo, productos "del día", *strikes* y stock libre (`FOR UPDATE` con `lock_timeout`). Congela precios/COGS/puntos y encola comprobante. |
+| `POST orders/{id}/cancelar/` | `CLIENTE` propietario. | `200` libera stock sin *strike* si está antes del límite previo (30 min) o dentro de los **5 min de gracia** (antes de iniciar la ventana o entregarse). Fuera de plazo: `409 CANCELACION_FUERA_DE_PLAZO`. |
+| `POST canjes/` | `CLIENTE` verificado (incluso con *strikes* bloqueados); `recompensa_id, cantidad, ventana_id, fecha_entrega`. | `201` con `canje_id, codigo_corto`. Máx. 1 canje activo simultáneo (índice único parcial), $\le 5$ uds, descuenta puntos y stock **regular** inmediatamente, sin consumir cupo de ventana. |
+| `POST canjes/{id}/cancelar/` | `CLIENTE` propietario. | `200` devuelve puntos y stock regular, sin *strike* (`RN-15`). |
+
+### **5.3. Operación Presencial del Administrador (Cobros, Ventas Directas y Reversas)**
+
+| Método y ruta | Actor y entrada | Respuesta y reglas |
+| :---- | :---- | :---- |
+| `PATCH admin/orders/{id}/editar/` | `ADMIN`; quitar, reducir, sustituir por igual precio o agregar ítems (sin tope de 5 uds) antes de cobrar. | `200` recalcula promociones de Remate si se rompe un $2 \times 1$, congela COGS/puntos del ítem agregado o sustituido y audita el cambio. |
+| `POST admin/orders/{id}/cancelar/` | `ADMIN`; `motivo`. | `200` sin *strike*; libera stock, genera aviso *in-app* y correo. |
+| `POST admin/orders/{id}/cobrar/` | `ADMIN`; `tipo` (`CONTADO` \| `FIADO`), `metodo_pago` (`EFECTIVO`, `TARJETA_TERMINAL`, `TRANSFERENCIA`). | `200` marca orden `ENTREGADA`, registra pago (`PAGADO` o `FIADO` validando límite MXN en cuenta verificada), acredita puntos/rehabilitación si es contado, y encola correo de respaldo si es fiado. |
+| `POST admin/orders/{id}/rescatar/` | `ADMIN`; orden `EXPIRADA` del mismo día, `tipo` y `metodo_pago`. | `200` revierte *strike*, descuenta stock, marca `ENTREGADA`, registra el pago como en `cobrar` (puntos y rehabilitación) y encola correo de *strike* revertido. Si el stock libre es insuficiente: `409 STOCK_INSUFICIENTE_RESCATE` (bloquea rescate hasta liberar stock). |
+| `POST admin/ventas-directas/` | `ADMIN`; `usuario_id?` (nulo = público general), `items`, `tipo`, `metodo_pago`. | `201` sin tope de 5 uds; público general solo contado sin puntos ni fiado. |
+| `POST admin/orders/{id}/revertir/` y `POST admin/ventas-directas/{id}/anular/` | `ADMIN`; `motivo` obligatorio, **solo mismo día operativo**. | `200` la reversa deja la orden `CONFIRMADA` y el pago `PENDIENTE`; la anulación deja `ANULADA`/`REVERTIDO`. Ambas revierten recaudación/fiado, rehabilitación y sobrantes/puntos. Si saldo de puntos resulta $< 0$, guarda saldo negativo y encola correo de estatus de puntos negativos. |
+| `POST admin/fiados/{pago_id}/liquidar/` / `revertir-liquidacion/` / `condonar/` | `ADMIN`; método de pago o `motivo` (condonación). | Liquidar acredita puntos/rehabilitación y fija `pagado_en` (correspondencia COGS); `revertir-liquidacion` solo el mismo día en que se registró el pago; `condonar` pasa a incobrables sin puntos ni ingreso. |
+| `PATCH admin/cuentas/{id}/limite-fiado/` | `ADMIN`; monto en MXN o nulo. | `200` fija o quita la excepción individual. |
+| `POST admin/recompensas/canjes/{id}/entregar/` / `sustituir/` / `cancelar/` / `revertir/` | `ADMIN`; `motivo` al cancelar o revertir. | `200`; `revertir` solo el mismo día: `REVERTIDO`, devuelve puntos y stock. |
+| `POST admin/orders/dias-inhabiles/` y `POST admin/orders/pausa-emergencia/` | `ADMIN`; fecha o acción (reprogramar / cancelar). | `200` registra en `Schedule` y ejecuta la reprogramación. |
+| `POST admin/inventario/preparaciones/` | `ADMIN`; producto, cantidad y costo opcional. | `201` sugiere costo, devuelve advertencia no bloqueante si faltan insumos y reserva pedidos bajo demanda del día. |
+| `POST admin/inventario/ajustes/` y `bajas/` | `ADMIN`; cantidad y motivo. | `201` incluye alerta si afecta unidades reservadas. |
+
+# **Seguridad Aplicada**
+
+1. **Autenticación y Sesiones Bajo un Mismo Origen (Sin CORS):**
+   * Sesiones basadas en cookies firmadas/cifradas de ASP.NET Core respaldadas en PostgreSQL (`ITicketStore`) con `HttpOnly`, `Secure` (en producción), `SameSite=Lax` y protección nativa contra **CSRF** (`IAntiforgery` / `X-CSRF-TOKEN`).
+   * Se descartan JWT en `localStorage` (prevención de robo por XSS) y CORS abierto, ya que Nginx sirve la PWA y `/api/v1/` bajo el mismo dominio.
+   * Al aprobar una baja ARCO, o cambiar o restablecer una contraseña, las sesiones asociadas en `sesion_usuario` se revocan inmediatamente en PostgreSQL.
+2. **Contraseñas, Registro OTP y Protección de Cuota Brevo:**
+   * Hashing mediante **Argon2id** (`Isopoh.Cryptography.Argon2`), longitud mínima de 8 caracteres obligatoria tanto en registro como en cambio/restablecimiento.
+   * Validación DNS/MX previa al alta + OTP de 6 dígitos con expiración corta (15 min), máximo 5 intentos, *cooldown* de 60 s para reenvío y depuración automática tras 24–48 h.
+   * Enlaces/códigos de recuperación de contraseña de un solo uso con expiración de 30 min.
+3. **Protección Perimetral y OWASP Top 10:**
+   * **Rate Limiting en dos capas:** Nginx aplica límites por IP sobre rutas anónimas sensibles (`/auth/login/`, `/auth/registro/`, `/auth/verificar-otp/`, `/auth/recuperar-password/`); ASP.NET Core `RateLimiter` aplica cuotas finas por IP y correo/usuario para impedir ataques de fuerza bruta y **proteger el límite diario de 300 correos de Brevo**.
+   * **Cabeceras HTTP en Nginx:** `Strict-Transport-Security` (HSTS), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` y `Content-Security-Policy` restrictiva.
+   * **Prevención de inyección y carga insegura:** Consultas 100% parametrizadas en EF Core y Dapper; validación de imágenes con `ImageSharp` (límite 3 MB, re-codificación WebP sin EXIF y límites de dimensiones).
+
+# **Atributos de Calidad, Dimensionamiento y Contingencia**
+
+## **1. Requisitos No Funcionales Objetivo**
+
+| Atributo | Métrica / Criterio Objetivo |
+| :---- | :---- |
+| **Rendimiento de API** | Consulta de catálogo/disponibilidad $< 250\text{ ms}$ (p95); registro de venta directa $< 300\text{ ms}$ (p95, objetivo operativo $< 30\text{ s}$ totales para el admin). |
+| **Concurrencia** | $0\%$ de sobreventas o stock negativo ante confirmaciones simultáneas sobre la última unidad (`CA-01`, garantizado por `SELECT ... FOR UPDATE` con `lock_timeout`). |
+| **Disponibilidad y Resiliencia** | $\ge 99\%$ durante horario escolar L–V; indisponibilidad de Brevo SMTP **nunca** detiene ventas ni entregas (`email_outbox` con reintento). |
+| **Usabilidad Móvil PWA** | Interfaz *mobile-first* funcional desde $\ge 360\text{ px}$ de ancho (Chrome Android y Safari iOS), instalable en pantalla de inicio y con consulta offline de catálogo y códigos cortos. |
+
+## **2. Dimensionamiento Mínimo del Servidor**
+
+Para ejecutar los 3 contenedores (`nginx`, `api`, `postgres`) sin Node.js residente en producción:
+
+* **CPU / RAM:** Mínimo **1–2 vCPU y 2 GB de RAM** (consumo típico en operación: `api` $\approx 150\text{–}180\text{ MB}$, `postgres` $\approx 150\text{–}250\text{ MB}$, `nginx` $\approx 15\text{ MB}$), con `mem_limit` definidos en `docker-compose.prod.yml`.
+* **Almacenamiento:** Mínimo **25 GB SSD** (SO, imágenes Docker, PostgreSQL, `/app/media/productos/`, logs y respaldos).
+* **Red:** HTTPS obligatorio (Certbot / Let's Encrypt) para habilitar la instalación PWA y cookies `Secure`.
+
+## **3. Respaldos (RPO / RTO) y Contingencia Operativa**
+
+* **Respaldos automatizados:** Volcado diario comprimido de PostgreSQL mediante `pg_dump --format=custom` ejecutado por cron del host sobre el contenedor `postgres` + sincronización de `/app/media/` hacia almacenamiento externo cifrado, buscando **RPO $\le 24\text{ h}$** y **RTO $\le 2\text{ h}$**, con prueba periódica de restauración (`pg_restore`).
+* **Protocolo de contingencia ante caída de internet en el campus (`3.7`):** Si se pierde la conectividad móvil en la universidad, los estudiantes pueden mostrar sus **códigos cortos desde la caché offline de la PWA** (o su correo), y el administrador registra las entregas/ventas en libreta u hoja auxiliar para capturarlas posteriormente al restablecer la señal, de preferencia el mismo día: entrega y cobro de las órdenes existentes y **ventas directas** para lo demás.
+
+# **Observabilidad y Auditoría**
+
+* **Logs estructurados (Serilog JSON):** El contenedor `api` emite logs estructurados en JSON hacia `stdout` (timestamp UTC, nivel, `request_id`, `user_id`, módulo, duración y errores), capturados por el driver de logs de Docker con rotación (`max-size: "10m"`, `max-file: "5"`). Incluye trazabilidad de cada ejecución de `OutboxWorker` (envíos a Brevo y errores SMTP) y del *scheduler* horario.
+* **Monitoreo de salud (*Healthchecks*):** `GET /api/v1/health/` ejecuta `AspNetCore.HealthChecks.NpgSql` devolviendo `200` (`healthy`) o `503` (`unhealthy`) si PostgreSQL no responde, integrado directamente al `HEALTHCHECK` del `Dockerfile` y de Docker Compose.
+* **Auditoría funcional (`registro_auditoria`):** Toda mutación administrativa sensible (edición/sustitución/cancelación/rescate/reversa de órdenes, anulación de ventas directas, bajas por merma/autoconsumo, ajustes físicos, condonación de fiados, cambios manuales o reinicio semestral de *strikes*, aprobación de bajas ARCO y cambios de configuración) persiste su rastro inmutable dentro de la misma transacción SQL.
+
+# **Estructura del Repositorio**
+
+El proyecto reside en **un solo repositorio unificado** (`harrys/`) para simplificar el trabajo individual en 6 semanas:
+
+## **Árbol unificado del repositorio**
+
+```text
+harrys/
+├── .github/
+│   └── workflows/
+│       └── ci.yml                       Pipeline CI (dotnet format, build, xUnit, NetArchTest, vue-tsc, eslint, vitest, docker build)
+├── frontend/
+│   ├── public/                          Iconos PWA, manifest assets y sin-foto.webp
+│   ├── src/
+│   │   ├── app/                         App.vue, main.ts, router.ts (lazy-loading /admin/*)
+│   │   ├── shared/
+│   │   │   ├── api/client.ts            Wrapper tipado sobre fetch (cookies + X-CSRF-TOKEN + errores uniformes)
+│   │   │   ├── stores/                  auth.store.ts, cart.store.ts, notices.store.ts (Pinia)
+│   │   │   ├── components/              Navbar, BannerEstadoTienda, OfflineTimestampBadge, ModalConfirmacion
+│   │   │   └── utils/format.ts          Intl.DateTimeFormat (America/Mexico_City) e Intl.NumberFormat (MXN)
+│   │   ├── features/
+│   │   │   ├── auth/                    LoginView, RegistroOtpView, RecuperarView, CambioPasswordView, PerfilArcoView (adeudos y strikes)
+│   │   │   ├── catalogo/                CatalogoView, RemateSection, HorariosInfoView
+│   │   │   ├── avisos/                  AvisosView
+│   │   │   ├── orders/                  CarritoView, MisOrdenesView (con códigos cortos offline)
+│   │   │   ├── loyalty/                 PuntosView, RecompensasView, MiCanjeView
+│   │   │   └── admin/                   (Lazy-loaded) AdminDashboardView, AdminInventarioView, AdminVentaDirectaView,
+│   │   │                                AdminOrdenesView, AdminFiadosView, AdminCuentasArcoView,
+│   │   │                                AdminHorariosView, AdminRecompensasView, AdminReportesView,
+│   │   │                                AdminConfiguracionView, AdminAvisosView
+│   │   └── __tests__/                   Pruebas Vitest + Vue Test Utils
+│   ├── tests/e2e/                       Pruebas Playwright (registro-otp.spec.ts, orden-directa.spec.ts)
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── vite.config.ts                   Vite 8 + Tailwind 4 + vite-plugin-pwa (Workbox) + proxy local
+│   └── tsconfig.json
+├── backend/
+│   ├── Directory.Packages.props         Control centralizado de versiones NuGet
+│   ├── Harrys.sln
+│   ├── src/
+│   │   └── Harrys.Api/
+│   │       ├── Program.cs               DI, Auth Cookies, CSRF, RateLimiter, Serilog, Healthchecks, Seed CLI
+│   │       ├── Common/                  Errores (Problem/Sobre uniforme), IEmailSender, IDnsMxValidator,
+│   │       │                            Politicas RBAC, Extensions de zona horaria America/Mexico_City
+│   │       ├── Data/                    HarrysDbContext.cs, Configurations/, Migrations/, Seeds/
+│   │       ├── Infrastructure/          BrevoMailKitEmailSender.cs, DnsClientMxValidator.cs,
+│   │       │                            PostgresTicketStore.cs, ImageSharpMediaService.cs,
+│   │       │                            BackgroundWorkers/ (OutboxWorker.cs, ScheduleCronWorker.cs)
+│   │       └── Modules/
+│   │           ├── Auth/                (Base) Controllers, Services, Validators, Entities
+│   │           ├── Configuracion/       (Base)
+│   │           ├── Auditoria/           (Base)
+│   │           ├── Notifications/       (Base)
+│   │           ├── Inventory/           (Dominio 1)
+│   │           ├── Schedule/            (Dominio 2)
+│   │           ├── Strikes/             (Dominio 3)
+│   │           ├── Fiado/               (Dominio 4)
+│   │           ├── Loyalty/             (Dominio 5)
+│   │           ├── Orders/              (Dominio 6: incluye LinePricingStrategy y StateTransitions)
+│   │           └── Reports/             (Dominio 7: consultas SQL puras con Dapper)
+│   ├── tests/
+│   │   └── Harrys.Tests/                Unit/ (fórmulas puras), Integration/ (WebApplicationFactory + PG18),
+│   │                                    Concurrency/ (CA-01), Architecture/ (NetArchTest ADP)
+│   └── Dockerfile                       Multi-stage: dotnet/sdk:10.0 -> dotnet/aspnet:10.0-alpine (+ tzdata)
+├── nginx/
+│   ├── Dockerfile                       Multi-stage: node:24-alpine (build Vue) -> nginx:1.28-alpine
+│   └── nginx.conf                       TLS 1.2/1.3, /, /api/v1/, /media/, rate limit y cabeceras seguridad
+├── database/
+│   ├── 01_esquema.sql                   Respaldo documental DDL
+│   └── 02_seed_referencia.sql           Respaldo documental de semillas
+├── docs/                                Alcance v2.7, Stack v1.2, Arquitectura v3.1, Metodología ICONIX, ERD
+├── docker-compose.yml                   Desarrollo local (postgres:18-alpine + mailpit + api opcional)
+├── docker-compose.prod.yml              Producción (nginx + api + postgres en red privada harrys_net)
+├── .env.example                         Plantilla de variables de entorno (sin secretos)
+├── .gitignore
+└── README.md
+```
+
+## **Responsabilidades de cada bloque (Frontend)**
+
+| Ruta / Directorio | Contenido y Responsabilidad |
+| :---- | :---- |
+| `src/app/` | Inicialización de Vue 3, Pinia y `vue-router` con carga diferida (`() => import(...)`) para todas las rutas `/admin/*`. |
+| `src/shared/` | *Wrapper* ligero sobre `fetch` (`credentials: 'include'` + `X-CSRF-TOKEN`), *stores* Pinia, componentes reutilizables (banner de estado de tienda y badge de caché offline con timestamp) y utilidades de formato MXN/`America/Mexico_City`. |
+| `src/features/{auth,catalogo,orders,loyalty}/` | Flujos públicos y de cliente verificado (registro OTP con corrección/cancelación, catálogo/remates, carrito, códigos cortos y canjes). |
+| `src/features/admin/` | Panel operativo completo del administrador, empaquetado en *chunks* separados que el visitante nunca descarga. |
+| `vite.config.ts` | Configuración de Vite 8, Tailwind 4, proxy local hacia `http://localhost:8080` y Service Worker Workbox (`vite-plugin-pwa`). |
+
+## **Responsabilidades de cada bloque y archivo (Backend)**
+
+| Ruta / Archivo | Contenido y Responsabilidad |
+| :---- | :---- |
+| `Program.cs` | Registro de servicios, cookies + `PostgresTicketStore`, CSRF, `RateLimiter`, Serilog, Healthchecks, Scalar (solo `Development`) y ejecución CLI de `seed-base` / `seed-demo`. |
+| `Common/` | Sobre uniforme de errores `{code, message, details}`, interfaces de fronteras externas (`IEmailSender`, `IDnsMxValidator`) y políticas RBAC. |
+| `Data/` | `HarrysDbContext`, configuraciones *Fluent API* (`NUMERIC(10,2)`, índices únicos parciales, `Restrict`), migraciones EF Core y clases de sembrado. |
+| `Infrastructure/` | Implementaciones concretas (*Adapters*) de Brevo vía MailKit, validación MX vía DnsClient, saneamiento de imágenes con ImageSharp y los dos `BackgroundService` (`OutboxWorker` y `ScheduleCronWorker`). |
+| `Modules/<Modulo>/` | Agrupa verticalmente *Controllers* (*Boundary*), *Services* (*Control*), *Domain/Strategies* (*Entity* solo donde existe lógica pura), *Validators* (FluentValidation) y *Entities/DTOs*. |
+
+# **Estrategia de Pruebas y Calidad**
+
+## **1. Niveles de Pruebas**
+
+* **Pruebas Unitarias de Dominio (`xUnit v3`):** Validación sin base de datos de todas las fórmulas críticas: costo promedio ponderado (`RN-10`), reparto proporcional en *mix*, estrategias de **Remate** ($2 \times 1$, impares, recálculo al reducir unidades en edición, `RN-13`), aritmética de **pesos sobrantes y puntos negativos** (`RN-15`, `RN-21`), clasificación determinista Compra/Apartado/Pedido con corte y gracia de 5 min (`RN-03`, `RN-15`) y transiciones de estado (`RN-25`).
+* **Pruebas de Integración (`WebApplicationFactory` + PostgreSQL 18 real):** Validación de punta a punta de `/api/v1/`, verificación de `CA-01` a `CA-09`, permisos RBAC/anti-IDOR, *adapters* simulados (`FakeEmailSender`, `FakeDnsMxValidator`, `FakeTimeProvider`) y verificación de reportes COGS en Dapper.
+* **Pruebas Arquitectónicas (`NetArchTest.Rules`):** Falla automáticamente el *build* si algún módulo base depende de un módulo de dominio o si se rompe el orden acíclico de capas (ADP).
+* **Pruebas Frontend (`Vitest + Vue Test Utils`) y E2E (`Playwright`):** Pruebas de carrito (mezcla Regular + Remate, tope $\le 5$ uds) y flujos E2E puntuales en Entrega 3 (registro OTP capturado en Mailpit, orden anticipada y anulación del mismo día).
+
+## **2. Pruebas de Concurrencia y Rendimiento**
+
+* **Simulación de Alta Concurrencia (`CA-01`):** Pruebas con `Task.WhenAll` lanzando múltiples confirmaciones simultáneas sobre un producto con `stock_libre = 1` y sobre el último cupo de una ventana, verificando que exactamente **1 transacción** obtenga `201 Created` y las restantes reciban `409 Conflict` con `stock_libre = 0` (nunca negativo).
+
+## **3. Automatización (CI/CD)**
+
+Pipeline ligero en `.github/workflows/ci.yml` ejecutado en cada *push* o *pull request*:
+* **Backend:** `dotnet format --verify-no-changes`, `dotnet build`, `dotnet test` (unitarias, integración con servicio `postgres:18-alpine`, concurrencia y `NetArchTest`).
+* **Frontend:** `npm ci`, `vue-tsc --noEmit`, `eslint`, `vitest run` y `npm run build`.
+* **Contenedores:** `docker build` de `backend/Dockerfile` y `nginx/Dockerfile` para validar el empaquetado multi-etapa.
+
+# **Despliegue e Infraestructura**
+
+## **1. Diagrama de Despliegue en Servidor Único (UML 2.5 / PlantUML)**
+
+```plantuml
+@startuml
+left to right direction
+
+cloud "Internet\n(HTTPS :443 / HTTP :80)" as Internet
+cloud "Brevo SMTP Relay\n(smtp-relay.brevo.com:587)" as Brevo
+
+node "Servidor Único Linux (Docker Compose)" <<device>> as SRV {
+    node "Firewall UFW\n(Solo puertos 80/443)" <<infrastructure>> as UFW
+
+    node "Contenedor nginx:1.28-alpine" <<executionEnvironment>> as Nginx {
+        artifact "Build Estático Vue 3 PWA\n(/ + Service Worker)" as StaticPWA
+    }
+
+    node "Red Privada Docker (harrys_net)" <<executionEnvironment>> as Net {
+        node "Contenedor api (.NET 10 Alpine, no-root)" <<executionEnvironment>> as Api {
+            artifact "Harrys.Api\n(/api/v1/ + OutboxWorker +\nScheduleCronWorker)" as DotNetApp
+        }
+        database "Contenedor postgres:18-alpine\n(Puerto 5432 interno)" as PG
+    }
+
+    folder "Volumen Persistente\nmedia_data (/app/media/productos/)" as Media
+    folder "Volumen Persistente\npgdata_prod" as PGVol
+}
+
+node "Respaldo Externo Cifrado" <<device>> as Backup
+
+Internet --> UFW : HTTPS (443)
+UFW --> Nginx
+Nginx --> StaticPWA : Sirve /
+Nginx --> Media : Sirve /media/ (:ro)
+Nginx --> Api : Proxy /api/v1/
+
+DotNetApp --> PG : TCP :5432 (harrys_app)
+DotNetApp --> Media : Escribe WebP (:rw)
+DotNetApp --> Brevo : STARTTLS :587
+PG --> PGVol
+PG ..> Backup : pg_dump diario (cron)
+@enduml
+```
+
+## **2. Arquitectura de Producción: Servidor Único (Docker + Nginx)**
+
+* **Topología de 3 Contenedores (`docker-compose.prod.yml`):** `nginx` (construido con *multi-stage build* desde `node:24-alpine` hacia `nginx:1.28-alpine`, sin Node.js residente), `api` (`dotnet/aspnet:10.0-alpine` con `tzdata` y usuario no-root) y `postgres` (`postgres:18-alpine`).
+* **Políticas HTTPS y Enrutamiento en Nginx:** Certificados TLS 1.2/1.3 automatizados vía Let's Encrypt / Certbot (redirección permanente `80 -> 443`).
+  * `/` $\rightarrow$ Sirve la PWA compilada con `try_files $uri /index.html` y cabeceras `no-cache` para `sw.js` / `manifest.webmanifest`.
+  * `/media/productos/` $\rightarrow$ Sirve imágenes WebP desde el volumen compartido en solo lectura con `nosniff` y `CSP: default-src 'none'`.
+  * `/api/v1/` $\rightarrow$ Proxy inverso hacia `http://api:8080` reenviando `X-Forwarded-For` y `X-Forwarded-Proto`.
+* **Seguridad de Red y Continuidad:** Firewall UFW exponiendo únicamente `80` y `443`; `postgres` y `api` aislados en `harrys_net`; política `restart: unless-stopped` y `mem_limit` por contenedor.
+
+## **3. Entorno de Desarrollo Local**
+
+* **Docker Compose (`docker-compose.yml`):** Levanta **`postgres:18-alpine`** (`5432`) y **`axllent/mailpit:v1.34.0`** (`1025` SMTP / `8025` Web UI) para probar códigos OTP, correos de recuperación, avisos de puntos negativos y comprobantes sin gastar la cuota diaria de Brevo.
+* **Ejecución rápida:** El backend puede correr en contenedor o localmente con `dotnet watch` (`http://localhost:8080`) y el frontend con Vite HMR (`http://localhost:5173`) haciendo proxy de `/api/v1/` y `/media/` hacia el backend bajo el mismo origen.
+
+## **4. Gestión de Configuración y Variables de Entorno**
+
+Todas las credenciales se inyectan mediante variables de entorno documentadas en `.env.example` (excluyendo `.env` en `.gitignore`):
+* **PostgreSQL:** `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `CONNECTION_STRINGS__DEFAULT` (`harrys_app`) y `CONNECTION_STRINGS__MIGRATIONS` (`harrys_owner`).
+* **Brevo SMTP / Mailpit:** `SMTP__HOST` (`mailpit` en dev / `smtp-relay.brevo.com` en prod), `SMTP__PORT` (`1025` / `587`), `SMTP__USE_STARTTLS`, `SMTP__USER`, `SMTP__PASS`, `SMTP__FROM` (`no-reply@<dominio>` tras verificar SPF/DKIM/DMARC en Brevo, o remitente dedicado verificado en etapa inicial) y `SMTP__FROM_NAME=Harry'S`.
+* **Aplicación:** `TZ=America/Mexico_City`, `APP__TIMEZONE=America/Mexico_City`, `APP__MEDIA_ROOT=/app/media`, `AUTH__COOKIE_SECURE`, `ADMIN_SEED__EMAIL`, `ADMIN_SEED__USERNAME`, `ADMIN_SEED__PASSWORD`.
+
+# **Patrones de Diseño y Principios de Desarrollo**
+
+Se aplican **únicamente los patrones de alto valor** que resuelven riesgos reales de Harry'S, descartando explícitamente *Builder*, *Decorator*, *Event Bus*, *MediatR*, *AutoMapper*, *Specification* y *CQRS* completo para evitar sobreingeniería:
+
+## **1. Patrón Arquitectónico y Capa de Servicios (Service Layer)**
+
+* **Service Layer (ASP.NET Core):** Concentra la lógica transaccional y de negocio en `Services/` de cada módulo (alineado al estereotipo *Control* de ICONIX), manteniendo los *Controllers* delgados (solo HTTP, DTOs y respuestas) y evitando lógica de negocio en entidades de EF Core.
+
+## **2. Patrones Creacionales**
+
+* **Factory (método de fábrica simple):** Utilizado en `Orders` e `Inventory` para construir `OrdenLinea` (garantizando el congelamiento obligatorio de precio, promoción, remate, COGS y tasa de puntos de `RN-19`) y `MovimientoInventario` (garantizando trazabilidad completa en cada cambio de stock de `RN-09`).
+
+## **3. Patrones Estructurales**
+
+* **Adapter:** Aplicado **exclusivamente en 3 fronteras externas** mediante interfaces en `Common/`: `IEmailSender` (`BrevoMailKitEmailSender` vs. `FakeEmailSender`), `IDnsMxValidator` (`DnsClientMxValidator` vs. `FakeDnsMxValidator`) y `TimeProvider` nativo de .NET para reloj determinista en pruebas.
+* **Facade (ligera):** El servicio público de cada módulo (`InventoryService`, `LoyaltyService`, `StrikesService`) actúa como puerta única para ocultar reglas internas a los módulos superiores.
+* **Repository / Unit of Work (`DbContext` + transacción explícita):** `HarrysDbContext` junto con `BeginTransactionAsync()` y `FromSqlInterpolated` (`FOR UPDATE` + `lock_timeout`) garantiza atomicidad sin crear repositorios genéricos redundantes.
+
+## **4. Patrones de Comportamiento**
+
+* **Strategy:** Implementado en `LinePricingStrategy` (`Orders`) para calcular y recalcular líneas en stock regular, remate con precio especial unitario y remate por volumen ($2 \times 1$ o $N$ por $\$X$), resolviendo limpiamente impares y ediciones administrativas previas al cobro (`RN-13`, `RN-15`).
+* **State (ligero por tabla de transiciones):** Mapas explícitos de transiciones válidas para los ciclos independientes de `EstadoOrden`, `EstadoCanje` y `EstadoPago` (`RN-25`), sin crear jerarquías de clases innecesarias.
+
+## **5. Patrón de Resiliencia (Datos)**
+
+* **Transactional Outbox:** Tabla `email_outbox` + `OutboxWorker` (`BackgroundService` con `SKIP LOCKED`) que garantiza entrega eventual de correos vía Brevo sin bloquear jamás transacciones de venta o entrega (`RN-27`).
+
+# **Principios de Diseño y Calidad del Código**
+
+Solo se aplican los principios que reducen deuda técnica real en un desarrollo individual de 6 semanas:
+
+* **SRP (Responsabilidad Única):** Separar controladores HTTP, servicios transaccionales, cálculos puros de dominio (COGS, remates, sobrantes/puntos) y reportes SQL en Dapper.
+* **DIP Selectivo (Inversión de Dependencias):** Interfaces en fronteras externas (Correo, DNS/MX, Reloj) y en `IRestriccionBajaArco` para respetar ADP; sin interfaces artificiales para servicios con una sola implementación.
+* **OCP Puntual (Abierto/Cerrado):** Aplicado solo en variantes reales (estrategias de precio de Remate y tipos de movimiento de inventario).
+* **ADP (Dependencias Acíclicas):** Orden estricto de capas entre módulos base y de dominio, verificado automáticamente con `NetArchTest.Rules`.
+* **KISS y YAGNI:** Preferir llamadas directas en transacción, `BackgroundService` nativo y SQL directo en reportes frente a frameworks o brokers innecesarios.
+* **SoC y DRY:** Separación limpia alineada a ICONIX (*Boundary–Control–Entity*) y reutilización de utilidades de formato, validaciones y componentes Vue compartidos.
+* **ACID y Degradación Elegante:** Bloqueo pesimista en inventario/cupos (`CA-01`), resiliencia ante caídas de Brevo (`email_outbox`) y consulta offline con marca de tiempo en PWA (`3.7`).
+
+# **Registro de Decisiones Arquitectónicas (ADR)**
+
+| ID | Decisión | Alternativa descartada | Justificación técnica |
+| :---- | :---- | :---- | :---- |
+| **ADR-01** | Monolito modular en **ASP.NET Core 10 LTS (C# 14)** + **PostgreSQL 18**. | Microservicios o stacks con punto flotante nativo sin `decimal`. | Garantiza transacciones ACID nativas entre stock, órdenes, fiados y puntos; ofrece `decimal` de 128 bits nativo para COGS/remates y velocidad de ejecución casi nativa para 1 desarrollador. |
+| **ADR-02** | **EF Core 10** (migraciones como fuente única de verdad) + **Dapper** solo en `Reports`. | 100% SQL manual o LINQ complejo para reportes financieros. | EF Core acelera todos los CRUDs de Entrega 1 y gestiona migraciones; Dapper mantiene los reportes COGS/merma/rotación (`RN-26`) legibles y rápidos sin consultas $N+1$. |
+| **ADR-03** | **PWA única en Vue 3** con *lazy-loading* en `/admin/*` servida por Nginx bajo el mismo origen. | Dos repositorios/builds separados o framework más pesado (Angular). | Evita duplicar configuración para 1 desarrollador, mantiene bundles pequeños para celulares estudiantiles, evita que visitantes descarguen código admin y elimina CORS (cookies `HttpOnly` + CSRF). |
+| **ADR-04** | **`BackgroundService` nativo + tabla `email_outbox`** en PostgreSQL (sin Redis ni Hangfire/Celery). | Redis + Celery/Hangfire o envío síncrono de correos en el *endpoint*. | Elimina 2–3 servicios de infraestructura innecesarios para decenas de alumnos, y garantiza que un fallo en Brevo SMTP nunca aborte una venta presencial (`RN-27`). |
+| **ADR-05** | **Brevo SMTP** en producción (`no-reply` con dominio propio) y **Mailpit** en Docker local. | Envío directo desde el servidor o correos promocionales masivos. | Brevo ofrece 300 correos/día gratuitos con buena entregabilidad; Mailpit permite probar OTP y avisos localmente sin gastar cuota. |
+| **ADR-06** | **Contenedores Docker + Docker Compose** (`nginx`, `api`, `postgres`) con *multi-stage builds*. | Instalación manual de runtimes en servidor o Node.js corriendo en producción. | Reproducibilidad exacta entre PC local y VPS Linux, aislamiento de `postgres` en red interna `harrys_net`, `tzdata` garantizado y cero procesos Node.js en producción. |
+| **ADR-07** | **Llamadas directas a servicios dentro de `tx`** respetando orden ADP verificado con `NetArchTest`. | Event Bus en memoria / MediatR / Pub-Sub distribuido. | Reduce indirección al depurar transacciones complejas (`Orders -> Inventory -> Loyalty -> Strikes`) manteniendo desacoplamiento estricto sin ciclos. |
+| **ADR-08** | **Jerarquía global de bloqueos (`FOR UPDATE` con `lock_timeout` / `SKIP LOCKED`)** y dos roles SQL (`harrys_owner` / `harrys_app`). | Bloqueo optimista sin control de orden o un único superusuario SQL. | Impide *deadlocks* y sobreventas en la última unidad (`CA-01`), y garantiza físicamente que la aplicación no pueda alterar el esquema ni borrar `registro_auditoria`. |
+| **ADR-09** | **PWA Offline estrictamente de solo lectura** con marca de tiempo y respaldo por código corto + correo. | Sincronización bidireccional offline con IndexedDB o códigos QR. | Evita conflictos irreversibles de stock al reconectar y respeta el alcance (`RN-23`, `4.4`), cubriendo caídas de señal en campus con caché de códigos cortos y protocolo manual de contingencia. |
+| **ADR-10** | **Congelamiento por línea (*snapshot*) y correspondencia de COGS al liquidar fiados** (`RN-19`, `RN-26`). | Recalcular reportes usando precios/costos actuales del catálogo. | Garantiza exactitud histórica ante cambios de precio/costo promedio, sustituciones y liquidación posterior de fiados. |
+
+# **Registro de cambios de esta versión (2026-12-16)**
+
+## **Cambios 3.1 (sincronización con Alcance v2.7)**
+
+* Anulación y reversas separadas en cuatro flujos.
+* Pedidos bajo demanda con cupo por fecha, sin reservar stock de hoy.
+* Reprogramación, cambio obligatorio de contraseña, excepción de límite de fiado y reversa de canjes.
+* Orquestación en `Orders` e `IRestriccionBajaArco` para respetar ADP.
+* `lock_timeout` en lugar de `NOWAIT` y endpoints y vistas faltantes.
+
+Lo que sigue describe la evolución anterior (v2.0 a v3.0).
+
+## **Contexto**
+
+Esta versión **3.0** evoluciona la arquitectura conceptual v2.0 para alinearla completamente con la estructura de 13 secciones de la arquitectura de referencia (`arquitectura.md`), incorporando el **Stack Tecnológico v1.1** (**ASP.NET Core 10 LTS, EF Core 10, Dapper, PostgreSQL 18, Vue 3 PWA, Docker Compose y Brevo SMTP**) y manteniendo intacta la política anti-sobreingeniería.
+
+## **Qué se conservó**
+
+| Elemento | Detalle conservado de la v2.0 |
+| :---- | :---- |
+| **Estilo arquitectónico** | Monolito modular en capas ligero alineado a ICONIX (*Boundary–Control–Entity*) para 1 desarrollador en 6 semanas. |
+| **Patrones y principios selectivos** | Service Layer, Factory simple, Adapter solo en 3 fronteras externas, Facade ligera, Strategy en Remate, State por tabla y Transactional Outbox; SRP, DIP selectivo, OCP puntual, KISS, YAGNI, SoC y ACID. |
+| **Infraestructura mínima** | Sin Redis, sin brokers de colas, sin MediatR/AutoMapper y sin microservicios. |
+| **Plan de entregas** | Activación incremental en 3 entregas (*1. Operar, 2. Ordenar, 3. Fidelizar*). |
+
+## **Qué cambió y por qué**
+
+| Tema | Versión 2.0 | Versión 3.0 | Motivo |
+| :---- | :---- | :---- | :---- |
+| **1. Stack concreto** | Agnóstico al stack tecnológico. | Aterrizado al $100\%$ en ASP.NET Core 10 LTS, EF Core 10, Dapper, PostgreSQL 18, Vue 3 PWA, Docker y Brevo SMTP. | Habilita el diseño directo del esquema PostgreSQL, contratos REST y estructura real del repositorio. |
+| **2. Estructura documental** | 8 secciones conceptuales breves. | 13 secciones completas homologadas con `arquitectura.md` (C4 Mermaid, Componentes/Secuencias/Despliegue PlantUML, RBAC, API, Seguridad, RNF, Observabilidad, Repositorio, Pruebas, ADRs). | Estandariza la calidad técnica del artefacto para ingeniería y sustentación del proyecto. |
+| **3. Módulos y ADP** | 9 carpetas con reglas generales. | 4 módulos base (`Auth`, `Configuracion`, `Auditoria`, `Notifications`) + 7 módulos de dominio ordenados unidireccionalmente y verificados con `NetArchTest.Rules`. | Garantiza formalmente cero dependencias circulares (ADP) sin agregar complejidad en ejecución. |
+| **4. Persistencia y Seguridad** | Mención general de ACID y hash. | Jerarquía exacta de candados `FOR UPDATE NOWAIT`/`SKIP LOCKED`, dos roles SQL (`harrys_owner`/`harrys_app`), cookies en PostgreSQL + CSRF, `RateLimiter` protegiendo Brevo e `ImageSharp` WebP. | Elimina ambigüedades críticas antes de crear las migraciones de EF Core y el modelo de datos. |
+
+## **Documentos relacionados**
+
+* `alcance-harrys.md`: Documento de Alcance v2.7 (congelado).
+* `stack-tecnologico-harrys.md`: Stack Tecnológico, Dependencias y Servicios v1.2 (congelado).
