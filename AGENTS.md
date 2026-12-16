@@ -1,0 +1,68 @@
+# Reglas Globales y Orquestación del Proyecto — Harry´S
+
+Este archivo define las reglas siempre activas para el repositorio **Harry´S** (tienda estudiantil universitaria Web App + PWA) y coordina el uso de `.agents/rules/` y `.agents/skills/`.
+
+---
+
+## 0. Mantenimiento de este Documento (Meta-Regla)
+
+* **CRÍTICO - PROHIBIDO HACER APPEND:** Queda estrictamente prohibido agregar nuevas reglas al final de este archivo de forma desordenada o acumulativa.
+* **Categorización Lógica:** Toda nueva regla o directiva introducida a este documento DEBE ser analizada y categorizada bajo la sección o pilar lógico correspondiente (del 0 al 5).
+
+---
+
+## 1. Fuentes de Verdad (Máxima Prioridad)
+
+1. `docs/alcance-harry_s.md` (v2.6 congelada) — Reglas de negocio (`RN-01` a `RN-27`), criterios de aceptación (`CA-01` a `CA-08`), plan de 3 entregas (**Entrega 1: Operar**, **Entrega 2: Ordenar**, **Entrega 3: Fidelizar**) y exclusiones estrictas de alcance (Sección 4).
+2. `design/harrys-gipsy/design.json`, `01-tienda.html` y `02-admin.html` — *Brief* visual y prototipos iniciales de la vista pública y el panel de administración (acero naval `#11263b`, medianoche `#0b1826`, hueso `#f4f0e5`, núcleo ámbar `#ffae55`, cian `#79cfd1`).
+3. Artefactos derivados en `docs/` (conforme se generen): `docs/requisitos/` (`requisitos-funcionales.md`, `requisitos-no-funcionales.md`), `docs/diagramas-uml/`, `docs/maquinas-de-estado.md`, `docs/arquitectura.md`, `docs/modelo-datos.md` y `docs/stack-tecnologico.md`.
+
+* **Sincronización obligatoria:** Ninguna vista, documento, diagrama, código o prueba puede contradecir estas fuentes. Si cambia una regla de negocio o diseño, debe actualizarse primero (o en el mismo cambio) la fuente de verdad y las *skills* impactadas.
+
+---
+
+## 2. Orquestación de Skills y Reglas
+
+Consulta y aplica la guía correspondiente según el área de trabajo (ver detalle en `.agents/skills/AGENT.md`):
+
+* **Ingeniería de Requisitos:** `ooad-generador-requisitos` (generación estructurada de `RF` atómicos y `RNF` bajo ISO/IEC 25010 en `docs/requisitos/`).
+* **Diagramas de Clases UML:** `plantuml-diagrama-clases` (PlantUML en `docs/diagramas-uml/`, UML 2.5.1, cero cruces verificados con `scripts/render_puml.ps1` y `scripts/check_crossings.py`).
+* **Diagramas de Robustez y Secuencia:** `plantuml-diagrama-robustez` (ICONIX en `docs/diagramas-uml/diagramas-de-robustez/`, `check_robustness.py`) y `plantuml-diagrama-secuencia` (UML 2.5.1 en `docs/diagramas-uml/diagramas-de-secuencia/`, `check_sequence.py`), alineados a `docs/alcance-harry_s.md`.
+* **Diseño Visual y UI/UX:** `impeccable` (diseño, auditoría, crítica y pulido de vistas web/PWA respetando `design/harrys-gipsy/` y los límites funcionales de `docs/alcance-harry_s.md`).
+* **Seguridad:** `security-audit` como guía continua (hashing de contraseñas, OTP de registro, *rate limiting*, autorización de administrador único, `LFPDPPP`/ARCO y manejo seguro de credenciales SMTP/API); ejecutar auditoría completa solo cuando se solicite explícitamente.
+* **Control de Versiones:** `git-workflow` (Conventional Commits, commits atómicos y flujo por ramas).
+* **Auditorías:** Regla condicional `.agents/rules/auditorias-docs.md` (reportes inmutables *append-only* en `docs/reportes/<tipo-auditoria>/auditoria-[nombreDescriptivo]-[fecha].md`).
+* **Organización de Documentación (`docs/`):** Regla condicional `.agents/rules/organizacion-docs.md` (documentos rectores únicos en raíz de `docs/`, agrupación temática en subcarpetas).
+* **Registro de Flujos de Trabajo:** Regla condicional `.agents/rules/workflow-docs.md` (planes, checklists, tareas *ODD Large* y walkthroughs vinculados por `Flujo ID` bajo `docs/workflow/`).
+
+---
+
+## 3. Reglas Operativas Siempre Activas
+
+* **Autorización humana estricta para commits y push:** El asistente tiene terminantemente prohibido ejecutar `git commit` o `git push` de manera automática o autónoma bajo ninguna circunstancia. Cada operación de commit y push debe ser consultada y autorizada explícitamente por el usuario antes de ser ejecutada.
+* **Prohibiciones de Modificación y Dependencias:**
+  - Prohibido instalar paquetes o dependencias sin previa consulta y autorización explícita del usuario.
+  - Prohibido eliminar archivos existentes o alterar la estructura de carpetas sin confirmación del usuario.
+* **Verificación Previa Obligatoria:** Antes de solicitar autorización para cualquier commit cuando exista código fuente, verificar que pasen los chequeos estáticos (tipado, linting, formato) y las pruebas aplicables del proyecto.
+* **Secretos y Privacidad (`LFPDPPP`):** Prohibido commitear archivos `.env`, credenciales SMTP/API, llaves privadas o respaldos con datos personales; usar únicamente plantillas `.env.example` con *placeholders*.
+* **Tiempo, Moneda y Formateo:** Evaluar toda regla temporal (ventanas de entrega L–V, cortes, expiración 1–2 h post-cierre, depuración 24–48 h, reversas del mismo día) en zona horaria oficial **`America/Mexico_City`**. Formatear moneda en `MXN` con `Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })` (en frontend) y evitar aritmética en punto flotante para importes monetarios, costos promedio ponderados o COGS.
+* **Responsive Baseline, PWA y Accesibilidad:** Toda vista debe operar fluidamente desde **`360px`** sin desbordamiento horizontal, cumplir WCAG AA (contraste mínimo 4.5:1) y preservar en modo offline solo la consulta de catálogo y códigos cortos activos con la leyenda *"Actualizado el [fecha y hora]"*.
+* **Fidelidad a Reglas de Negocio y Exclusiones:** No implementar ni prometer funcionalidades excluidas en la Sección 4 de `docs/alcance-harry_s.md` (pasarelas de pago en línea, QR/códigos de barras, correos masivos, OAuth, push nativas, WhatsApp/SMS, CFDI, múltiples administradores).
+
+---
+
+## 4. Convenciones Base de Implementación y Calidad
+
+* **Claridad y Tipado Estricto:** Cuando el proyecto incorpore código fuente (backend/frontend), exigir tipado estricto (sin `any` ni supresiones silenciosas), nombres consistentes (`PascalCase` para componentes/clases, `camelCase` para funciones/variables, `kebab-case` para rutas y documentos en `docs/`) y separación limpia entre lógica de dominio, persistencia e interfaz.
+* **Integridad de Concurrencia y Transacciones:** Toda operación de reserva, venta directa, cancelación, expiración o liquidación que afecte stock o saldos debe ejecutarse dentro de transacciones atómicas para garantizar 0% de sobreventa (`CA-01`).
+* **Manejo de Excepciones No Silencioso:** Prohibido usar bloques `catch` vacíos o suprimir errores. Los fallos del proveedor de correo transaccional deben registrarse de forma asíncrona y no bloquear cobros ni operaciones presenciales (`RN-27`).
+* **Estandarización de Deuda Técnica (`TODO`):** Registrar compromisos técnicos temporales con el formato `// TODO: [YYYY-MM-DD] [Causa] - [Acción a futuro]`.
+
+---
+
+## 5. Delegación por ACP
+
+- Cuando haya que generar ideas o comparar alternativas para Harry´S, pedile a `agy` por `acpx` que proponga hasta tres opciones.
+- Cuando haya que elegir entre esas opciones, pasale la respuesta de `agy` a `claude` por `acpx` y pedile una recomendación justificada.
+- Si la pregunta es simple o ya hay una decisión tomada, respondé directamente. No llames a ambos agentes por rutina.
+- Para estas consultas, usá `--deny-all`. No les delegues cambios de archivos. Si una llamada falla, avisá cuál falló; no inventes su respuesta.
