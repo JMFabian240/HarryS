@@ -42,7 +42,7 @@ Se utilizará **Administración Centralizada de Paquetes de NuGet (`Directory.Pa
 | Categoría | Paquete NuGet | Versión Fija | Propósito Exacto en Harry'S | 
 | ----- | ----- | ----- | ----- | 
 | **ORM y Driver PostgreSQL** | `Npgsql.EntityFrameworkCore.PostgreSQL` | `10.0.4` | Proveedor EF Core 10 para PostgreSQL (migraciones, transacciones ACID, `NUMERIC(10,2)`, `TIMESTAMPTZ` y `FromSqlInterpolated` para `FOR UPDATE`). | 
-| **Herramientas de Migración** | `Microsoft.EntityFrameworkCore.Design` | `10.0.x` | Generación de migraciones versionadas en diseño (`PrivateAssets="all"`, no se incluye en el binario final). | 
+| **Herramientas de Migración** | `Microsoft.EntityFrameworkCore.Design` | `10.0.0` | Generación de migraciones versionadas en diseño (`PrivateAssets="all"`, no se incluye en el binario final). | 
 | **SQL Directo (Reportes)** | `Dapper` | `2.1.100` | Consultas SQL parametrizadas puras exclusivamente para el módulo `reports` (Total recaudado, COGS, recompensas, incobrables, merma y rotación en `RN-26`) sin sobrecarga ni LINQ complejo. | 
 | **Validación de Contratos** | `FluentValidation` | `12.2.0` | Validación tipada de DTOs de entrada con mensajes en español (reglas de contraseñas $\ge 8$ caracteres, límites de 5 unidades, montos positivos en MXN). | 
 | **Registro DI Validación** | `FluentValidation.DependencyInjectionExtensions` | `12.2.0` | Registro automático de validadores en el contenedor nativo de ASP.NET Core. | 
@@ -52,7 +52,7 @@ Se utilizará **Administración Centralizada de Paquetes de NuGet (`Directory.Pa
 | **Procesamiento de Imágenes** | `SixLabors.ImageSharp` | `4.1.4` | Validación, redimensionado, límite de dimensiones (mitigación de bombas de descompresión) y eliminación de metadatos EXIF en fotos de productos (`3.2`). *(Licencia Split License gratuita para proyectos académicos/independientes con ingresos* $< 1\text{ millón USD}$*.)* | 
 | **Logging Estructurado** | `Serilog.AspNetCore` | `10.0.0` | Logs estructurados en JSON hacia `stdout` (estándar de contenedores Docker, con timestamp UTC, nivel, `request_id`, usuario y módulo) para API, `BackgroundService` y envíos de `email_outbox`. | 
 | **Healthchecks PostgreSQL** | `AspNetCore.HealthChecks.NpgSql` | `9.0.0` | Verificación real de conectividad PostgreSQL expuesta en `GET /api/v1/health/` y consumida por el `HEALTHCHECK` de Docker. | 
-| **OpenAPI (Solo Desarrollo)** | `Microsoft.AspNetCore.OpenApi` + `Scalar.AspNetCore` | `10.0.x` / `3.4.3` | Generación nativa de especificación OpenAPI 3.1 y explorador interactivo habilitado **únicamente en entorno `Development`**. | 
+| **OpenAPI (Solo Desarrollo)** | `Microsoft.AspNetCore.OpenApi` + `Scalar.AspNetCore` | `10.0.0` / `3.4.3` | Generación nativa de especificación OpenAPI 3.1 y explorador interactivo habilitado **únicamente en entorno `Development`**. | 
 
 ### 3.2 Capacidades Nativas de ASP.NET Core 10 Utilizadas (Cero Paquetes Extra)
 
@@ -176,7 +176,7 @@ En producción se despliega una **topología de 3 contenedores** conectados medi
 | Nivel | Herramienta / Paquete | Versión | Alcance Específico en Harry'S | 
 | ----- | ----- | ----- | ----- | 
 | **Unitarias y Dominio (Backend)** | `xunit.v3` + `xunit.runner.visualstudio` | `4.0.4` / `4.0.2` | Fórmulas puras: costo promedio ponderado (`RN-10`), estrategias de Remate $2 \times 1$ (`RN-13`), aritmética de sobrantes y puntos negativos (`RN-15`, `RN-21`), clasificación de ventanas (`RN-03`) y máquinas de estado (`RN-25`). | 
-| **Integración y Concurrencia (Backend)** | `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory`) + PostgreSQL 18 en Docker | `10.0.x` | Pruebas reales de endpoints `/api/v1/`, permisos RBAC/anti-IDOR y simulación de concurrencia real (`Task.WhenAll`) validando `CA-01` a `CA-09`. | 
+| **Integración y Concurrencia (Backend)** | `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory`) + PostgreSQL 18 en Docker | `10.0.0` | Pruebas reales de endpoints `/api/v1/`, permisos RBAC/anti-IDOR y simulación de concurrencia real (`Task.WhenAll`) validando `CA-01` a `CA-09`. | 
 | **Reglas Arquitectónicas (ADP)** | `NetArchTest.Rules` | `1.3.2` | Equivalente en .NET a `import-linter`: falla el build si un módulo base importa un módulo de dominio o si se viola el orden acíclico de capas. | 
 | **Componentes y Stores (Frontend)** | `vitest` + `@vue/test-utils` + `jsdom` | `^5.1.x` / `^2.6.0` | Pruebas de carrito (mezcla Regular + Remate y tope de 5 unidades), visualización de avisos *in-app* y manejo de caché offline. | 
 | **Extremo a Extremo (E2E)** | `@playwright/test` | `^1.66.0` | Flujos críticos puntuales en navegador móvil/escritorio (registro OTP capturado en Mailpit, orden anticipada, venta directa y anulación del mismo día). | 
