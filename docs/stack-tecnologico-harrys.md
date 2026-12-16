@@ -3,10 +3,10 @@
 | Campo | Detalle | 
 | ----- | ----- | 
 | **Proyecto** | Harry'S — Tienda Estudiantil Universitaria (Web App + PWA) | 
-| **Versión del Documento** | 1.2 (Alineado con Alcance v2.7, Arquitectura v3.1, Contenedores Docker y Brevo) | 
+| **Versión del Documento** | 1.3 (Alineado con Alcance v2.8, Arquitectura v3.2, Contenedores Docker y cadena de proveedores SMTP) | 
 | **Fecha de Congelación** | 16 de diciembre de 2026 | 
-| **Propuesta Seleccionada** | Propuesta 7 — ASP.NET Core (C#) + EF Core + PostgreSQL + Vue 3 PWA | 
-| **Servicio de Correo Prod.** | **Brevo SMTP** (`smtp-relay.brevo.com`, hasta 300 correos/día) | 
+| **Propuesta Seleccionada** | ASP.NET Core (C#) + EF Core + PostgreSQL + Vue 3 PWA | 
+| **Servicio de Correo Prod.** | Cadena ordenada de proveedores SMTP sin costo: **Brevo SMTP** como primario (`smtp-relay.brevo.com`, hasta 300 correos/día) seguido de Mailjet, Mailtrap, Mailgun y Resend en su capa gratuita (ADR-11 de la arquitectura) | 
 | **Entorno de Ejecución** | **Contenedorizado (Docker + Docker Compose)** en desarrollo y producción | 
 | **Perfil de Ejecución** | 1 desarrollador, 1 repositorio unificado, 6 semanas (3 entregas incrementales) | 
 | **Política de Versiones** | Ramas LTS / estables verificadas a diciembre de 2026 (bloqueadas vía `Directory.Packages.props` y `package-lock.json`) | 
@@ -47,7 +47,7 @@ Se utilizará **Administración Centralizada de Paquetes de NuGet (`Directory.Pa
 | **Validación de Contratos** | `FluentValidation` | `12.2.0` | Validación tipada de DTOs de entrada con mensajes en español (reglas de contraseñas $\ge 8$ caracteres, límites de 5 unidades, montos positivos en MXN). | 
 | **Registro DI Validación** | `FluentValidation.DependencyInjectionExtensions` | `12.2.0` | Registro automático de validadores en el contenedor nativo de ASP.NET Core. | 
 | **Hashing de Contraseñas** | `Isopoh.Cryptography.Argon2` | `2.0.0` | Cifrado seguro **Argon2id** recomendado por OWASP para contraseñas y códigos temporales (`RN-01`, `3.7`). | 
-| **Correo Transaccional (SMTP)** | `MailKit` | `5.1.0` | Cliente SMTP asíncrono estándar en .NET (encapsulado tras `IEmailSender`) conectado a **Mailpit** en desarrollo y a **Brevo SMTP** (`smtp-relay.brevo.com:587` con STARTTLS) en producción (`RN-27`). | 
+| **Correo Transaccional (SMTP)** | `MailKit` | `5.1.0` | Cliente SMTP asíncrono estándar en .NET (encapsulado tras `IEmailSender`) conectado a **Mailpit** en desarrollo y, en producción, a la cadena ordenada de proveedores SMTP con **Brevo SMTP** (`smtp-relay.brevo.com:587` con STARTTLS) como primario (`RN-27`). | 
 | **Validación DNS / MX** | `DnsClient` | `1.8.0` | Consulta asíncrona de registros DNS/MX en el registro de cuentas (encapsulada tras `IDnsMxValidator`) para rechazar dominios inexistentes (`RN-01`, `CA-02`). | 
 | **Procesamiento de Imágenes** | `SixLabors.ImageSharp` | `4.1.4` | Validación, redimensionado, límite de dimensiones (mitigación de bombas de descompresión) y eliminación de metadatos EXIF en fotos de productos (`3.2`). *(Licencia Split License gratuita para proyectos académicos/independientes con ingresos* $< 1\text{ millón USD}$*.)* | 
 | **Logging Estructurado** | `Serilog.AspNetCore` | `10.0.0` | Logs estructurados en JSON hacia `stdout` (estándar de contenedores Docker, con timestamp UTC, nivel, `request_id`, usuario y módulo) para API, `BackgroundService` y envíos de `email_outbox`. | 
@@ -62,13 +62,13 @@ Para mantener el stack ligero (**KISS / YAGNI**), las siguientes piezas se imple
 
 * **Protección CSRF:** `IAntiforgery` nativo (`X-CSRF-TOKEN` entregado al arrancar la PWA).
 
-* **Limitación de Peticiones (*Rate Limiting*):** `Microsoft.AspNetCore.RateLimiting` nativo (cuotas diferenciadas para login, registro/OTP, recuperación de contraseña y creación de órdenes, protegiendo además la cuota diaria gratuita de **Brevo**).
+* **Limitación de Peticiones (*Rate Limiting*):** `Microsoft.AspNetCore.RateLimiting` nativo (cuotas diferenciadas para login, registro/OTP, recuperación de contraseña y creación de órdenes, protegiendo además la cuota diaria gratuita de los proveedores de correo).
 
 * **Tareas Programadas y Outbox:** `BackgroundService` (`IHostedService`) + `PeriodicTimer` nativo para:
 
-  1. Procesamiento cada 15–30 s de la tabla `email_outbox` (`SELECT ... FOR UPDATE SKIP LOCKED`, `RN-27`) enviando vía **Brevo SMTP**.
+  1. Procesamiento cada 15–30 s de la tabla `email_outbox` (`SELECT ... FOR UPDATE SKIP LOCKED`, `RN-27`) en orden de prioridad, enviando por el primer proveedor de la cadena con cuota disponible (**Brevo SMTP** primero) y reprogramando sin consumir intentos cuando todos agotaron su cuota (ADR-11).
 
-  2. Tareas programadas, revisadas cada minuto, bajo `TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City")` (instalando `tzdata` en la imagen Alpine) para apertura/cierre diario, expiración 1–2 h post-cierre (`RN-16`) depuración de cuentas no verificadas tras 24–48 h (`RN-01`) y del contenido de correos tras 30 días (configurable).
+  2. Tareas programadas, revisadas cada minuto, bajo `TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City")` (instalando `tzdata` en la imagen Alpine) para apertura/cierre diario, expiración 1–2 h post-cierre (`RN-16`) depuración de cuentas no verificadas tras 24–48 h (`RN-01`) y del contenido de correos tras 30 días (configurable); el contenido y destinatario del correo de confirmación de baja ARCO se depuran en cuanto se envía (`RN-01`).
 
 * **Exactitud Financiera:** Tipo nativo `decimal` (128 bits, precisión exacta en base 10) en C#, sin librerías externas de aritmética decimal.
 
@@ -121,7 +121,7 @@ El frontend es una **única aplicación SPA + PWA en Vue 3** compilada a archivo
 | **Estado Global** | `pinia` | `^4.1.0` | Gestión tipada de sesión, carrito (líneas Regular + Remate), estado de la tienda y avisos *in-app*. | 
 | **Iconografía** | `lucide-vue-next` | `^1.0.0` | Set ligero de iconos SVG con *tree-shaking* (catálogo, remate, alertas de stock, *strikes*, panel admin). | 
 
-> **Cliente HTTP y Formateo (Sin Dependencias Extra):** Las peticiones a `/api/v1/` se implementan mediante un *wrapper* tipado sobre **`fetch` nativo** (`src/shared/api/client.ts`) con `credentials: 'include'`, cabecera `X-CSRF-TOKEN` y manejo uniforme del sobre `{code, message, details}`. Las fechas en `America/Mexico_City` y montos en MXN se formatean con las APIs estándar del navegador **`Intl.DateTimeFormat`** e **`Intl.NumberFormat`**.
+> **Cliente HTTP y Formateo (Sin Dependencias Extra):** Las peticiones a `/api/v1/` se implementan mediante un *wrapper* tipado sobre **`fetch` nativo** (`src/shared/api/client.ts`) con `credentials: 'include'`, cabecera `X-CSRF-TOKEN` y manejo uniforme del sobre `{code, message, details}`. Las fechas en `America/Mexico_City` y montos en MXN se formatean con las APIs estándar del navegador **`Intl.DateTimeFormat`** e **`Intl.NumberFormat`**. **Importes en centavos enteros:** la API envía y recibe importes como enteros en centavos (`1250` = $\$12.50$ MXN); el frontend suma, resta y multiplica solo con enteros (sin punto flotante ni librerías decimales) y divide entre 100 únicamente al formatear con `Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })`.
 
 ### 4.2 Dependencias de Construcción, Estilos y PWA (`devDependencies`)
 
@@ -151,7 +151,7 @@ El frontend es una **única aplicación SPA + PWA en Vue 3** compilada a archivo
 | Contenedor / Servicio | Imagen / Base | Puertos Locales | Propósito | 
 | ----- | ----- | ----- | ----- | 
 | **`postgres`** | `postgres:18-alpine` | `5432:5432` | Base de datos principal de desarrollo y pruebas de integración (volumen `pgdata_dev`). | 
-| **`mailpit`** | `axllent/mailpit:v1.34.0` | `1025` (SMTP) / `8025` (Web UI) | Capturador SMTP local que reemplaza a Brevo en desarrollo para inspeccionar códigos OTP, correos de recuperación, avisos de puntos negativos y comprobantes sin consumir cuota real. | 
+| **`mailpit`** | `axllent/mailpit:v1.34.0` | `1025` (SMTP) / `8025` (Web UI) | Capturador SMTP local que reemplaza a Brevo en desarrollo para inspeccionar códigos OTP, correos de recuperación, avisos de puntos negativos y movimientos de fiado sin consumir cuota real. | 
 | **`api`** *(opcional en dev o local con `dotnet watch`)* | `mcr.microsoft.com/dotnet/sdk:10.0` | `8080:8080` | Permite correr el backend contenedorizado o nativo con *hot reload* apuntando a `postgres` y `mailpit`. | 
 | **Frontend Vite (local)** | Node.js `24 LTS` (HMR) | `5173` | Servidor Vite en desarrollo con proxy de `/api/v1/` y `/media/` hacia `http://localhost:8080` bajo el mismo origen. | 
 
@@ -164,8 +164,9 @@ En producción se despliega una **topología de 3 contenedores** conectados medi
 | **Contenedor `nginx`** | *Multi-stage build*: `node:24-alpine` (compila Vue PWA) $\rightarrow$ `nginx:1.28-alpine` | Sirve el *build* estático de la PWA (`/`), entrega `/media/productos/` (volumen solo lectura) con `nosniff` + `CSP`, aplica *rate limiting* perimetral, termina **TLS 1.2/1.3** (Certbot) y hace proxy de `/api/v1/` hacia `api:8080`. **Sin Node.js en ejecución.** | 
 | **Contenedor `api`** | *Multi-stage build*: `dotnet/sdk:10.0` $\rightarrow$ `dotnet/aspnet:10.0-alpine` (+ `tzdata`) | Corre como usuario **no-root**, ejecuta ASP.NET Core 10 (API REST + `BackgroundService` de `email_outbox` y tareas horarias en `America/Mexico_City`), monta volumen persistente `/app/media` en escritura y expone `HEALTHCHECK` en `/api/v1/health/`. | 
 | **Contenedor `postgres`** | `postgres:18-alpine` | Accesible **solo en `harrys_net`** (sin puerto `5432` expuesto al exterior), con volumen persistente `pgdata_prod` y respaldos automáticos diarios vía `pg_dump`. | 
-| **Servicio de Correo: Brevo** | **Brevo SMTP Relay** (`smtp-relay.brevo.com`, puerto `587` STARTTLS) | **Único servicio de correo de producción** (capa gratuita de hasta **300 correos/día**). Encapsulado tras `IEmailSender` + tabla `email_outbox` para garantizar envío no bloqueante (`RN-27`). | 
-| **Política de Remitente (`no-reply`)** | `SMTP__FROM` configurado en **Brevo** | **Con dominio propio (recomendado):** usar `no-reply@<tudominio>` tras verificar registros DNS **SPF, DKIM y DMARC** en Brevo (máxima entregabilidad y claridad de buzón automático). **Etapa inicial sin dominio propio:** usar un correo dedicado verificado en Brevo como remitente temporal con nombre visible `Harry'S (No responder)` hasta adquirir dominio propio. | 
+| **Servicio de Correo: Brevo** | **Brevo SMTP Relay** (`smtp-relay.brevo.com`, puerto `587` STARTTLS) | **Proveedor primario de producción** (capa gratuita de hasta **300 correos/día**). Encapsulado tras `IEmailSender` + tabla `email_outbox` para garantizar envío no bloqueante (`RN-27`). |
+| **Proveedores secundarios de correo** | Capa gratuita con SMTP, en este orden tras Brevo: **Mailjet** (200/día, 6,000/mes; agrega su logo), **Mailtrap** (150/día, 4,000/mes; 1 dominio de envío), **Mailgun** (100/día, 3,000/mes; 1 dominio de envío) y **Resend** (`smtp.resend.com`; 100/día, 3,000/mes; exige dominio verificado, por lo que se habilita al contar con dominio propio). Límites tomados de las páginas oficiales de precios el 2026-12-16. | Se activan en cascada cuando el proveedor anterior agota su cuota diaria o mensual (ADR-11). Sin planes de pago. Cada proveedor requiere verificar el remitente y, con dominio propio, sus registros **SPF y DKIM**. | 
+| **Política de Remitente (`no-reply`)** | `SMTP__FROM` verificado en cada proveedor de la cadena | **Con dominio propio (recomendado):** usar `no-reply@<tudominio>` tras verificar registros DNS **SPF, DKIM y DMARC** en Brevo y en cada proveedor secundario (máxima entregabilidad y claridad de buzón automático). **Etapa inicial sin dominio propio:** usar un correo dedicado verificado en Brevo como remitente temporal con nombre visible `Harry'S (No responder)` hasta adquirir dominio propio. | 
 | **Hospedaje / Certificados / Backups** | VPS Linux (Ubuntu 24.04 LTS, 1–2 vCPU, 2 GB RAM, 25+ GB SSD; primera etapa reproducible en PC local con Docker Desktop/WSL2) + **Let's Encrypt (Certbot)** + respaldo cifrado externo | HTTPS obligatorio para instalar la PWA y proteger cookies `Secure`; política `restart: unless-stopped` y límites de memoria (`mem_limit`) por contenedor. | 
 
 ## 7. Stack de Pruebas, Calidad de Código y CI/CD
@@ -196,9 +197,9 @@ Para evitar instalar o configurar paquetes antes de necesitarlos (**YAGNI**):
 
 | Entrega | Semanas | Paquetes y Servicios que se Activan | 
 | ----- | ----- | ----- | 
-| **Entrega 1: Operar** | Sem 1–2 | `.NET 10`, `EF Core 10 / Npgsql 10.0.4`, `Dapper 2.1.100`, `FluentValidation 12.2.0`, `Argon2 2.0.0`, `MailKit 5.1.0`, `DnsClient 1.8.0`, `ImageSharp 4.1.4`, `Serilog 10.0.0`, contenedores `postgres` + `mailpit` (y `Brevo` configurado para pruebas de staging), `Vue 3`, `Pinia`, `Vue Router`, `Tailwind 4`, `Lucide`, `xUnit v3`, `NetArchTest`., `BackgroundService` (`OutboxWorker`, depuración de cuentas y correos), despliegue `docker-compose.prod.yml` (Nginx + API + Postgres) con HTTPS y respaldos. |
+| **Entrega 1: Operar** | Sem 1–2 | `.NET 10`, `EF Core 10 / Npgsql 10.0.4`, `Dapper 2.1.100`, `FluentValidation 12.2.0`, `Argon2 2.0.0`, `MailKit 5.1.0`, `DnsClient 1.8.0`, `ImageSharp 4.1.4`, `Serilog 10.0.0`, contenedores `postgres` + `mailpit` (y `Brevo` configurado para pruebas de staging), `Vue 3`, `Pinia`, `Vue Router`, `Tailwind 4`, `Lucide`, `xUnit v3`, `NetArchTest`, `BackgroundService` (`OutboxWorker`, depuración de cuentas y correos), despliegue `docker-compose.prod.yml` (Nginx + API + Postgres) con HTTPS y respaldos. |
 | **Entrega 2: Ordenar** | Sem 3–4 | `vite-plugin-pwa 2.0.0` (Workbox offline con marca de tiempo), tareas horarias en `BackgroundService` (`America/Mexico_City`) para apertura/cierre y expiración post-cierre, y pruebas de concurrencia `CA-01` / `CA-04`. | 
-| **Entrega 3: Fidelizar** | Sem 5–6 | Sin nuevas dependencias de infraestructura: se reutilizan EF Core, `decimal` nativo, Dapper, `email_outbox` (Brevo), el despliegue productivo de la Entrega 1 y `Playwright 1.66.0` para validación E2E de cierre del proyecto. | 
+| **Entrega 3: Fidelizar** | Sem 5–6 | Sin nuevas dependencias de infraestructura: se reutilizan EF Core, `decimal` nativo, Dapper, `email_outbox` (cadena de proveedores SMTP), el despliegue productivo de la Entrega 1 y `Playwright 1.66.0` para validación E2E de cierre del proyecto. | 
 
 ## 9. Exclusiones Tecnológicas Explícitas (Anti-Sobreingeniería)
 
@@ -213,7 +214,7 @@ Las siguientes tecnologías quedan **explícitamente excluidas** del proyecto pa
 | **SignalR / WebSockets** | No se requiere actualización en milisegundos de mapas masivos; agrega complejidad de estado de conexiones. | API REST JSON estándar con recarga bajo demanda y `FOR UPDATE` con `lock_timeout` al confirmar. | 
 | **Axios / Moment.js / Day.js** | Pesos innecesarios cuando el navegador ya provee `fetch` e `Intl.*` de forma nativa. | *Wrapper* propio ligero sobre `fetch` + `Intl.DateTimeFormat` / `Intl.NumberFormat`. | 
 | **SDKs de Pasarelas (Stripe, Mercado Pago)** | Fuera del alcance `4.4` (todos los cobros son presenciales y físicos). | Registro de método físico (efectivo, terminal externa, transferencia manual, fiado). | 
-| **Librerías de QR, PDF o Excel (`QuestPDF`, `EPPlus`, `html5-qrcode`)** | Fuera del alcance `4.2` y `RN-23` (identificación por código corto sin QR y sin exportación de reportes). | Código corto único alfanumérico visible en PWA/offline y respaldo por correo electrónico vía Brevo. | 
+| **Librerías de QR, PDF o Excel (`QuestPDF`, `EPPlus`, `html5-qrcode`)** | Fuera del alcance `4.2` y `RN-23` (identificación por código corto sin QR y sin exportación de reportes). | Código corto único alfanumérico visible en PWA/offline (sin envío por correo electrónico). | 
 | **OAuth / Proveedores de Identidad Externos (Auth0, Google Auth)** | Fuera del alcance `4.3`. | Cookies `HttpOnly` + Argon2id + validación DNS/MX y OTP propio. | 
 
 ## 10. Política de Bloqueo de Versiones y Variables de Entorno
@@ -232,7 +233,7 @@ Las siguientes tecnologías quedan **explícitamente excluidas** del proyecto pa
 
      * Base de datos: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `CONNECTION_STRINGS__DEFAULT` (con rol `harrys_app`) y `CONNECTION_STRINGS__MIGRATIONS` (con rol `harrys_owner`).
 
-     * Correo **Brevo** (y Mailpit en local): `SMTP__HOST` (`mailpit` en dev / `smtp-relay.brevo.com` en prod), `SMTP__PORT` (`1025` en dev / `587` en prod), `SMTP__USE_STARTTLS`, `SMTP__USER`, `SMTP__PASS`, `SMTP__FROM` (`no-reply@<dominio>` o remitente verificado en Brevo) y `SMTP__FROM_NAME` (`Harry'S`).
+     * Correo (cadena de proveedores; en local un único proveedor Mailpit): por cada proveedor `N` en orden de prioridad (`0` = Brevo), `SMTP__PROVIDERS__N__NAME`, `SMTP__PROVIDERS__N__HOST` (`mailpit` en dev / `smtp-relay.brevo.com` en prod para `0`), `SMTP__PROVIDERS__N__PORT` (`1025` en dev / `587` en prod), `SMTP__PROVIDERS__N__USE_STARTTLS`, `SMTP__PROVIDERS__N__USER`, `SMTP__PROVIDERS__N__PASS`, `SMTP__PROVIDERS__N__DAILY_LIMIT` (`300` Brevo, `200` Mailjet, `150` Mailtrap, `100` Mailgun, `100` Resend), `SMTP__PROVIDERS__N__MONTHLY_LIMIT` (vacío en Brevo; `6000`, `4000`, `3000` y `3000` en los secundarios) y `SMTP__PROVIDERS__N__QUOTA_RESET` (hora y zona de reinicio de cuota); globales: `SMTP__P1_RESERVE` (correos reservados para prioridad 1), `SMTP__FROM` (`no-reply@<dominio>` o remitente verificado en cada proveedor) y `SMTP__FROM_NAME` (`Harry'S`).
 
      * Aplicación: `TZ=America/Mexico_City`, `APP__TIMEZONE=America/Mexico_City`, `APP__MEDIA_ROOT=/app/media`, `AUTH__COOKIE_SECURE`, `ADMIN_SEED__EMAIL`, `ADMIN_SEED__USERNAME` y `ADMIN_SEED__PASSWORD`.
 
