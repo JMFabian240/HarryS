@@ -1,0 +1,20 @@
+{
+  "title": "Harry´S — Gipsy Danger v2 (Astillero Mark-3)",
+  "brief": "Segunda propuesta inspirada en Gipsy Danger (Pacific Rim) con enfoque catálogo-primero y superficie de acero frío (#e9eef2) sin tonos crema. Mantiene la identidad acero naval y turbina ámbar priorizando velocidad entre clases y jerarquía operativa clara en el panel administrativo.",
+  "artboards": [
+    {
+      "file": "01-tienda.html",
+      "title": "Tienda pública — Gipsy v2",
+      "tradeoff": "Reduce la altura del bloque de apertura a una cabina compacta para mostrar el catálogo desde el primer viewport en escritorio y acelerar la reserva en 360px.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-admin.html",
+      "title": "Panel de administración — Gipsy v2",
+      "tradeoff": "Reemplaza el rail lateral por navegación superior integrada y métricas ligeras sobre acero claro para que la cola de órdenes domine la atención visual.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}
