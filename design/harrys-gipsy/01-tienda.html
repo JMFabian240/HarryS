@@ -12,10 +12,10 @@
       --bone: #f4f0e5;
       --paper: #fffdf7;
       --amber: #ffae55;
-      --amber-deep: #d37221;
+      --amber-deep: #a85312;
       --cyan: #79cfd1;
       --ink: #172330;
-      --muted: #68737b;
+      --muted: #535e66;
       --line: #c9c4b8;
       --danger: #ad3e36;
       --ok: #327667;
@@ -56,9 +56,9 @@
     .brand { display: inline-flex; align-items: center; gap: 13px; text-decoration: none; width: fit-content; }
     .brand svg { width: 48px; height: 48px; filter: drop-shadow(0 0 9px rgba(255,174,85,.32)); }
     .wordmark { font-family: var(--headline); font-size: 30px; line-height: .82; letter-spacing: .06em; text-transform: uppercase; }
-    .wordmark small { display: block; margin-top: 7px; color: #9eb0bb; font-family: var(--mono); font-size: 8px; letter-spacing: .14em; }
+    .wordmark small { display: block; margin-top: 7px; color: #b4c3cc; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; }
     .main-nav { display: flex; justify-content: center; gap: clamp(18px, 3vw, 42px); }
-    .main-nav a { color: #d6dcdb; font-size: 12px; font-weight: 760; text-decoration: none; }
+    .main-nav a { color: #d6dcdb; font-size: 13px; font-weight: 760; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
     .main-nav a:hover { color: var(--amber); }
     .header-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
     .ghost, .cart-trigger, .primary, .secondary, .filter, .qty-button {
@@ -69,40 +69,26 @@
     .ghost { padding: 9px 15px; color: var(--bone); background: transparent; border-color: rgba(255,255,255,.36); }
     .ghost:hover { background: rgba(255,255,255,.08); }
     .cart-trigger { display: inline-flex; align-items: center; gap: 10px; padding: 9px 15px; color: var(--midnight); background: var(--amber); }
-    .cart-count { display: grid; place-items: center; min-width: 23px; height: 23px; padding: 0 6px; color: var(--bone); background: var(--midnight); font-family: var(--mono); font-size: 10px; }
+    .cart-count { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; color: var(--bone); background: var(--midnight); font-family: var(--mono); font-size: 11px; }
 
     .hero {
-      min-height: 760px;
+      min-height: 540px;
       display: grid;
-      grid-template-columns: minmax(0, .88fr) minmax(520px, 1.12fr);
+      grid-template-columns: minmax(0, .92fr) minmax(440px, 1.08fr);
       align-items: center;
       gap: 18px;
-      padding: 146px clamp(22px, 5vw, 78px) 74px;
+      padding: 124px clamp(22px, 5vw, 78px) 52px;
       color: var(--bone);
       background:
-        linear-gradient(90deg, rgba(121,207,209,.035) 1px, transparent 1px),
-        linear-gradient(rgba(121,207,209,.035) 1px, transparent 1px),
-        radial-gradient(circle at 71% 48%, rgba(255,174,85,.13), transparent 23%),
+        radial-gradient(circle at 71% 48%, rgba(255,174,85,.13), transparent 26%),
         linear-gradient(145deg, #0b1826 0%, #11263b 54%, #0a1520 100%);
-      background-size: 42px 42px, 42px 42px, auto, auto;
       overflow: hidden;
       position: relative;
     }
-    .hero::before {
-      content: "";
-      position: absolute;
-      right: -110px;
-      top: 118px;
-      width: 540px;
-      height: 54px;
-      background: repeating-linear-gradient(135deg, var(--amber) 0 24px, #182d40 24px 48px);
-      opacity: .13;
-      transform: rotate(-10deg);
-    }
     .hero-copy { position: relative; z-index: 2; max-width: 630px; }
-    .eyebrow { display: flex; align-items: center; gap: 10px; color: var(--cyan); font-size: 10px; }
-    .eyebrow::before { content: ""; width: 44px; height: 2px; background: var(--amber); }
-    h1 { max-width: 710px; margin: 18px 0 20px; font-family: var(--headline); font-size: clamp(64px, 8.1vw, 126px); font-weight: 700; line-height: .79; letter-spacing: .018em; text-transform: uppercase; }
+    .eyebrow { display: flex; align-items: center; gap: 10px; color: var(--cyan); font-size: 11px; }
+    .eyebrow::before { content: ""; width: 36px; height: 2px; background: var(--amber); }
+    h1 { max-width: 710px; margin: 14px 0 18px; font-family: var(--headline); font-size: clamp(54px, 7.2vw, 112px); font-weight: 700; line-height: .82; letter-spacing: .018em; text-transform: uppercase; }
     h1 em { color: var(--amber); font-style: normal; }
     .hero-lead { max-width: 560px; margin: 0; color: #c3ced2; font-size: clamp(16px, 1.4vw, 20px); }
     .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
@@ -113,31 +99,31 @@
     .secondary:hover { background: rgba(255,255,255,.08); }
     .hero-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; max-width: 560px; margin-top: 36px; background: rgba(121,207,209,.25); border: 1px solid rgba(121,207,209,.25); }
     .fact { min-height: 78px; padding: 13px 15px; background: rgba(6,18,28,.82); }
-    .fact span { display: block; color: #8197a5; font-family: var(--mono); font-size: 8px; letter-spacing: .09em; text-transform: uppercase; }
-    .fact strong { display: block; margin-top: 7px; font-size: 12px; }
+    .fact span { display: block; color: #9ab0bd; font-family: var(--mono); font-size: 11px; letter-spacing: .07em; text-transform: uppercase; }
+    .fact strong { display: block; margin-top: 6px; font-size: 13px; }
     .fact strong.open { color: var(--cyan); }
 
     .hero-visual { min-width: 0; align-self: stretch; display: grid; place-items: center; position: relative; }
     .hero-visual::before, .hero-visual::after { content: ""; position: absolute; border: 1px solid rgba(121,207,209,.18); border-radius: 50%; }
-    .hero-visual::before { width: min(46vw, 650px); aspect-ratio: 1; box-shadow: 0 0 0 34px rgba(121,207,209,.018), 0 0 0 94px rgba(121,207,209,.012); }
-    .hero-visual::after { width: min(30vw, 420px); aspect-ratio: 1; border-style: dashed; }
-    .hero-art { width: min(57vw, 790px); max-height: 650px; position: relative; z-index: 1; filter: drop-shadow(0 35px 36px rgba(0,0,0,.38)); }
+    .hero-visual::before { width: min(42vw, 560px); aspect-ratio: 1; }
+    .hero-visual::after { width: min(28vw, 380px); aspect-ratio: 1; border-style: dashed; }
+    .hero-art { width: min(50vw, 620px); max-height: 490px; position: relative; z-index: 1; filter: drop-shadow(0 28px 32px rgba(0,0,0,.38)); }
 
     .status-ribbon {
       display: grid;
       grid-template-columns: auto 1fr auto;
       gap: 20px;
       align-items: center;
-      min-height: 92px;
-      padding: 18px clamp(22px, 5vw, 78px);
+      min-height: 84px;
+      padding: 16px clamp(22px, 5vw, 78px);
       color: var(--bone);
       background: var(--steel);
       border-top: 4px solid var(--amber);
     }
-    .status-light { width: 13px; height: 13px; background: var(--cyan); border-radius: 50%; box-shadow: 0 0 15px var(--cyan); }
+    .status-light { width: 13px; height: 13px; background: var(--cyan); border-radius: 50%; border: 2px solid rgba(121,207,209,.45); }
     .status-ribbon h2 { margin: 0; font-family: var(--headline); font-size: 25px; letter-spacing: .04em; text-transform: uppercase; }
-    .status-ribbon p { margin: 3px 0 0; color: #aebbc2; font-size: 11px; }
-    .status-code { color: var(--amber); font-size: 9px; text-align: right; }
+    .status-ribbon p { margin: 3px 0 0; color: #c4d0d6; font-size: 12px; }
+    .status-code { color: var(--amber); font-size: 11px; text-align: right; }
 
     .catalog { padding: 76px clamp(20px, 5vw, 78px) 92px; background: var(--bone); }
     .section-head { display: grid; grid-template-columns: 1fr minmax(280px, 460px); gap: 28px; align-items: end; margin-bottom: 28px; }
@@ -145,7 +131,7 @@
     .section-head p { margin: 0; color: var(--muted); }
     .catalog-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; padding: 15px 0 20px; border-top: 1px solid var(--line); }
     .filters { display: flex; flex-wrap: wrap; gap: 7px; }
-    .filter { padding: 8px 13px; color: var(--steel); background: transparent; border-color: #a8a69f; font-size: 11px; }
+    .filter { padding: 8px 13px; color: var(--steel); background: transparent; border-color: #a8a69f; font-size: 12px; }
     .filter[aria-pressed="true"] { color: var(--bone); background: var(--steel); border-color: var(--steel); }
     .search { width: min(100%, 330px); min-height: 44px; padding: 9px 13px; color: var(--ink); background: var(--paper); border: 1px solid #a8a69f; }
     .product-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
@@ -154,20 +140,20 @@
     .product-card.is-hidden { display: none; }
     .product-visual { min-height: 245px; display: grid; place-items: center; color: var(--bone); background: var(--steel); position: relative; overflow: hidden; }
     .featured .product-visual { min-height: 310px; }
-    .product-visual::before { content: ""; position: absolute; width: 230px; height: 230px; border: 1px solid rgba(121,207,209,.18); border-radius: 50%; box-shadow: 0 0 0 22px rgba(121,207,209,.025); }
+    .product-visual::before { content: ""; position: absolute; width: 230px; height: 230px; border: 1px solid rgba(121,207,209,.18); border-radius: 50%; }
     .product-visual svg { width: 74%; max-height: 235px; position: relative; z-index: 1; filter: drop-shadow(0 18px 18px rgba(0,0,0,.26)); }
     .featured .product-visual svg { max-height: 290px; }
-    .armor-mark { position: absolute; inset: 17px 17px auto auto; padding: 5px 8px; border: 1px solid rgba(255,174,85,.6); color: var(--amber); font-family: var(--mono); font-size: 8px; letter-spacing: .08em; text-transform: uppercase; }
+    .armor-mark { position: absolute; inset: 17px 17px auto auto; padding: 5px 9px; border: 1px solid rgba(255,174,85,.6); color: var(--amber); font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
     .remate-mark { background: var(--amber); color: var(--midnight); border-color: var(--amber); font-weight: 900; }
     .product-body { padding: 19px; }
-    .product-meta { color: var(--muted); font-size: 8px; }
+    .product-meta { color: var(--muted); font-size: 11px; }
     .product-title-row { display: flex; justify-content: space-between; gap: 16px; align-items: start; margin-top: 7px; }
     .product-title-row h3 { margin: 0; font-family: var(--headline); font-size: 26px; line-height: 1; letter-spacing: .035em; text-transform: uppercase; color: var(--steel); }
     .price { flex: 0 0 auto; font-family: var(--headline); font-size: 27px; line-height: 1; color: var(--amber-deep); }
-    .product-body p { min-height: 42px; margin: 11px 0 16px; color: var(--muted); font-size: 12px; }
+    .product-body p { min-height: 42px; margin: 11px 0 16px; color: var(--muted); font-size: 13px; }
     .product-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid #ddd8ce; }
-    .availability { color: var(--ok); font-family: var(--mono); font-size: 9px; font-weight: 800; text-transform: uppercase; }
-    .add-button { min-height: 42px; padding: 8px 14px; color: var(--bone); background: var(--steel); border: 1px solid var(--steel); font-weight: 850; }
+    .availability { color: var(--ok); font-family: var(--mono); font-size: 11px; font-weight: 800; text-transform: uppercase; }
+    .add-button { min-height: 44px; padding: 8px 14px; color: var(--bone); background: var(--steel); border: 1px solid var(--steel); font-weight: 850; }
     .add-button:hover { color: var(--midnight); background: var(--amber); border-color: var(--amber); }
     .no-results { padding: 34px; background: var(--paper); border: 1px solid var(--line); text-align: center; color: var(--muted); }
 
@@ -178,11 +164,11 @@
     .steps { display: grid; grid-template-columns: repeat(3, 1fr); border-left: 1px solid rgba(255,255,255,.12); }
     .step { min-height: 360px; padding: 64px 28px 32px; border-right: 1px solid rgba(255,255,255,.12); position: relative; overflow: hidden; }
     .step::after { content: attr(data-step); position: absolute; right: 6px; bottom: -45px; color: rgba(255,255,255,.035); font-family: var(--headline); font-size: 180px; }
-    .step-index { color: var(--amber); font-family: var(--mono); font-size: 10px; }
+    .step-index { color: var(--amber); font-family: var(--mono); font-size: 11px; }
     .step h3 { margin: 34px 0 13px; font-family: var(--headline); font-size: 31px; line-height: .95; letter-spacing: .03em; text-transform: uppercase; }
-    .step p { color: #9eacb4; font-size: 12px; }
+    .step p { color: #b4c2ca; font-size: 13px; }
 
-    footer { display: flex; justify-content: space-between; gap: 30px; padding: 30px clamp(22px, 5vw, 78px); color: #98a8b2; background: #07111b; font-size: 10px; }
+    footer { display: flex; justify-content: space-between; gap: 30px; padding: 30px clamp(22px, 5vw, 78px); color: #a9b8c2; background: #07111b; font-size: 12px; }
     footer strong { color: var(--bone); }
 
     .scrim { position: fixed; inset: 0; z-index: 30; display: none; background: rgba(2,9,15,.7); }
@@ -198,52 +184,55 @@
     .cart-line small { color: var(--muted); }
     .cart-line strong { font-family: var(--mono); }
     .qty { display: flex; align-items: center; gap: 9px; margin-top: 10px; }
-    .qty-button { width: 34px; min-height: 34px; color: var(--steel); background: transparent; border-color: #aaa79f; }
+    .qty-button { width: 44px; min-height: 44px; color: var(--steel); background: transparent; border-color: #aaa79f; }
     .cart-summary { padding: 19px 20px 22px; background: var(--paper); border-top: 1px solid var(--line); }
     .cart-total { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
     .cart-total strong { font-family: var(--headline); font-size: 34px; color: var(--steel); }
     .cart-summary .primary { width: 100%; }
     .cart-summary .primary:disabled { cursor: not-allowed; opacity: .45; }
-    .cart-note { margin: 11px 0 0; color: var(--muted); font-size: 10px; }
+    .cart-note { margin: 11px 0 0; color: var(--muted); font-size: 11px; }
 
     dialog { width: min(92vw, 560px); padding: 0; color: var(--ink); background: var(--bone); border: 0; box-shadow: var(--shadow); }
     dialog::backdrop { background: rgba(2,9,15,.74); }
     .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 20px 22px; color: var(--bone); background: var(--steel); border-bottom: 4px solid var(--amber); }
     .dialog-head h2 { margin: 0; font-family: var(--headline); font-size: 28px; text-transform: uppercase; letter-spacing: .035em; }
     .dialog-body { display: grid; gap: 16px; padding: 23px; }
-    .dialog-body p { margin: 0; color: var(--muted); font-size: 12px; }
+    .dialog-body p { margin: 0; color: var(--muted); font-size: 13px; }
+    .checkout-summary-box { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; background: var(--paper); border: 1px solid var(--line); }
+    .checkout-summary-box strong { font-family: var(--headline); font-size: 24px; color: var(--steel); }
+    .grace-note { padding: 10px 12px; background: #ede6d6; border: 1px solid var(--line); color: var(--ink); font-size: 12px; }
     .field { display: grid; gap: 6px; }
-    .field label { color: var(--muted); font-size: 9px; }
+    .field label { color: var(--muted); font-size: 11px; }
     .field input, .field select { min-height: 46px; padding: 9px 11px; color: var(--ink); background: var(--paper); border: 1px solid #aaa79f; }
     .dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 9px; margin-top: 4px; }
     .dialog-actions .secondary { color: var(--steel); border-color: #96948e; background: transparent; }
     .dialog-status { min-height: 20px; color: var(--ok) !important; font-weight: 750; }
     .confirmation { padding: 18px; background: var(--steel); color: var(--bone); text-align: center; }
     .confirmation strong { display: block; margin: 7px 0; color: var(--amber); font-family: var(--headline); font-size: 40px; letter-spacing: .09em; }
-    .confirmation span { color: #b7c3c8; font-size: 11px; }
+    .confirmation span { color: #c7d1d6; font-size: 12px; }
     .toast { position: fixed; left: 50%; bottom: 22px; z-index: 50; width: min(92vw, 430px); padding: 14px 17px; color: var(--bone); background: var(--steel); border-left: 5px solid var(--amber); box-shadow: var(--shadow); transform: translate(-50%, 160%); transition: transform .22s ease; }
     .toast.show { transform: translate(-50%, 0); }
-    .toast strong { display: block; font-size: 12px; }
-    .toast span { display: block; margin-top: 3px; color: #b4c1c7; font-size: 10px; }
+    .toast strong { display: block; font-size: 13px; }
+    .toast span { display: block; margin-top: 3px; color: #c0ccd2; font-size: 11px; }
 
     @media (max-width: 1040px) {
-      .site-header { grid-template-columns: 1fr auto; }
-      .main-nav { display: none; }
-      .hero { grid-template-columns: 1fr 1fr; }
+      .site-header { grid-template-columns: 1fr auto; gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+      .main-nav { grid-column: 1 / -1; order: 3; justify-content: flex-start; gap: 18px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 4px; overflow-x: auto; }
+      .hero { grid-template-columns: 1fr 1fr; padding-top: 148px; }
       .product-card, .product-card.featured { grid-column: span 6; }
       .how { grid-template-columns: 1fr; }
       .steps { border-left: 0; border-top: 1px solid rgba(255,255,255,.12); }
     }
     @media (max-width: 760px) {
-      .site-header { min-height: 82px; padding: 0 18px; }
-      .brand svg { width: 40px; height: 40px; }
-      .wordmark { font-size: 25px; }
-      .ghost { display: none; }
-      .cart-trigger { padding: 8px 11px; }
-      .hero { min-height: auto; grid-template-columns: 1fr; padding: 122px 20px 54px; }
-      h1 { font-size: clamp(60px, 20vw, 96px); }
-      .hero-visual { min-height: 390px; }
-      .hero-art { width: min(100%, 610px); }
+      .site-header { min-height: 76px; padding: 10px 16px; }
+      .brand svg { width: 38px; height: 38px; }
+      .wordmark { font-size: 24px; }
+      .ghost { padding: 8px 11px; font-size: 13px; }
+      .cart-trigger { padding: 8px 11px; font-size: 13px; }
+      .hero { min-height: auto; grid-template-columns: 1fr; padding: 142px 18px 42px; }
+      h1 { font-size: clamp(52px, 17vw, 84px); }
+      .hero-visual { min-height: 280px; }
+      .hero-art { width: min(100%, 440px); max-height: 300px; }
       .hero-visual::before { width: 86vw; }
       .hero-visual::after { width: 58vw; }
       .hero-facts { grid-template-columns: 1fr; }
@@ -283,7 +272,6 @@
   <main>
     <section class="hero" id="inicio">
       <div class="hero-copy">
-        <div class="eyebrow">Punto de abasto · Campus norte</div>
         <h1>Activa tu <em>receso.</em></h1>
         <p class="hero-lead">Snacks, bebidas y productos del día listos para recoger entre clases. Elige ahora, paga en persona y vuelve a tu ruta.</p>
         <div class="hero-actions">
@@ -345,12 +333,12 @@
     <section class="status-ribbon" id="estado" aria-labelledby="status-title">
       <span class="status-light" aria-hidden="true"></span>
       <div><h2 id="status-title">Tienda abierta · Operación normal</h2><p>Recoge únicamente en el punto fijo. La próxima ventana cierra pedidos a las 13:50.</p></div>
-      <div class="status-code">Miércoles 18 feb<br>Datos demostrativos</div>
+      <div class="status-code">Miércoles 18 feb<br>Actualizado el 18 feb · 12:42</div>
     </section>
 
     <section class="catalog" id="catalogo" aria-labelledby="catalog-title">
       <div class="section-head">
-        <div><div class="eyebrow" style="color:var(--amber-deep)">Catálogo público · Stock libre</div><h2 id="catalog-title">Carga para tu jornada</h2></div>
+        <div><h2 id="catalog-title">Catálogo del día</h2></div>
         <p>Precios en pesos mexicanos. Puedes combinar stock regular y remate en líneas separadas, hasta 5 unidades del mismo producto por orden.</p>
       </div>
       <div class="catalog-tools">
@@ -394,7 +382,7 @@
     </section>
 
     <section class="how" id="como-funciona" aria-labelledby="how-title">
-      <div class="how-intro"><div class="eyebrow">Protocolo de recogida</div><h2 id="how-title">Pide. Cruza. Recoge.</h2><p>Las órdenes anticipadas organizan el flujo entre clases. El cobro siempre ocurre físicamente en el punto fijo.</p></div>
+      <div class="how-intro"><h2 id="how-title">Pide. Cruza. Recoge.</h2><p>Las órdenes anticipadas organizan el flujo entre clases. El cobro siempre ocurre físicamente en el punto fijo.</p></div>
       <div class="steps">
         <article class="step" data-step="1"><span class="step-index">01 // Selección</span><h3>Arma tu orden</h3><p>Agrega productos disponibles. La app limita a 5 unidades del mismo producto por orden.</p></article>
         <article class="step" data-step="2"><span class="step-index">02 // Ventana</span><h3>Elige el momento</h3><p>Compra para la próxima ventana, aparta para más tarde o pide para otro día hábil disponible.</p></article>
@@ -403,7 +391,7 @@
     </section>
   </main>
 
-  <footer><span><strong>Harry´S</strong> · Tienda independiente para estudiantes universitarios mayores de edad.</span><span>Maqueta demostrativa · Sin pagos ni datos persistentes</span></footer>
+  <footer><span><strong>Harry´S</strong> · Tienda independiente para estudiantes universitarios mayores de edad.</span><span>Aviso de privacidad LFPDPPP (derechos ARCO) · Maqueta demostrativa</span></footer>
 
   <div class="scrim" id="cart-scrim" aria-hidden="true">
     <aside class="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
@@ -416,13 +404,21 @@
   <dialog id="checkout-dialog" aria-labelledby="checkout-title">
     <div class="dialog-head"><h2 id="checkout-title">Configurar entrega</h2><button class="close" type="button" data-dialog-close="checkout-dialog" aria-label="Cerrar">×</button></div>
     <form class="dialog-body" id="checkout-form">
-      <p>Selecciona una modalidad y una ventana disponible. Las opciones son datos demostrativos.</p>
-      <div class="field"><label for="mode">Modalidad</label><select id="mode"><option value="Compra">Compra · próxima ventana</option><option value="Apartado">Apartado · más tarde hoy</option><option value="Pedido">Pedido · jueves 19 feb</option></select></div>
-      <div class="field"><label for="window">Ventana de entrega</label><select id="window"><option>14:20—14:50 · 1 lugar disponible</option><option>16:30—17:00 · 4 lugares disponibles</option></select></div>
-      <div class="field"><label for="checkout-user">Cuenta verificada</label><input id="checkout-user" value="@luna.r" aria-describedby="account-note"><span id="account-note" style="font-size:10px;color:var(--muted)">La cuenta es demostrativa; no se guarda información.</span></div>
-      <div class="dialog-actions"><button class="secondary" type="button" data-dialog-close="checkout-dialog">Volver</button><button class="primary" type="submit">Confirmar orden demo</button></div>
+      <div class="checkout-summary-box">
+        <div><strong id="checkout-count" style="font-size:16px;font-family:var(--body)">0 artículos</strong><br><span style="font-size:12px;color:var(--muted)">Pago presencial en punto fijo</span></div>
+        <strong id="checkout-total">$0</strong>
+      </div>
+      <div class="field"><label for="mode">Modalidad</label><select id="mode"><option value="Compra">Compra · próxima ventana hoy</option><option value="Apartado">Apartado · más tarde hoy</option><option value="Pedido">Pedido · jueves 19 feb</option></select></div>
+      <div class="field"><label for="window">Ventana de entrega</label><select id="window"></select></div>
+      <div class="field">
+        <label for="checkout-user">Cuenta verificada</label>
+        <input id="checkout-user" readonly value="Sin sesión iniciada" aria-describedby="account-note">
+        <span id="account-note" style="font-size:12px;color:var(--muted)">Se requiere cuenta verificada para confirmar órdenes. <button type="button" id="checkout-login-btn" style="padding:2px 8px;border:1px solid var(--steel);background:transparent;color:var(--steel);font-weight:700;min-height:32px">Iniciar sesión demo</button></span>
+      </div>
+      <div class="grace-note"><strong>Regla de cancelación:</strong> Tienes 5 minutos después de confirmar para cancelar sin penalización.</div>
+      <div class="dialog-actions"><button class="secondary" type="button" data-dialog-close="checkout-dialog">Volver a mi orden</button><button class="primary" id="checkout-submit" type="submit">Confirmar orden demo</button></div>
     </form>
-    <div class="dialog-body" id="checkout-success" hidden><div class="confirmation"><span>ORDEN DEMOSTRATIVA CONFIRMADA</span><strong>HD-X7A</strong><span id="confirmation-copy">Presenta este código en el punto fijo.</span></div><div class="dialog-actions"><button class="primary" id="finish-demo" type="button">Cerrar demostración</button></div></div>
+    <div class="dialog-body" id="checkout-success" hidden><div class="confirmation"><span>ORDEN DEMOSTRATIVA CONFIRMADA</span><strong>HD-X7A</strong><span id="confirmation-copy">Presenta este código en el punto fijo.</span></div><p style="font-size:12px;color:var(--muted)">Código disponible para consulta sin conexión. Tienes 5 minutos para cancelar sin strike.</p><div class="dialog-actions"><button class="primary" id="finish-demo" type="button">Cerrar demostración</button></div></div>
   </dialog>
 
   <dialog id="schedule-dialog" aria-labelledby="schedule-title">
@@ -441,6 +437,12 @@
     const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
     const cart = new Map();
     let activeFilter = 'todos';
+    let currentUser = null;
+    const windowsByMode = {
+      Compra: ['14:20—14:50 · 1 lugar disponible (corte 13:50)'],
+      Apartado: ['14:20—14:50 · 1 lugar disponible (corte 13:50)', '16:30—17:00 · 4 lugares disponibles (corte 16:00)'],
+      Pedido: ['Jueves 19 feb · 12:30—13:00 · 8 lugares', 'Jueves 19 feb · 14:20—14:50 · 10 lugares']
+    };
     const $ = (selector, root = document) => root.querySelector(selector);
     const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -523,9 +525,38 @@
     }));
     $('#product-search').addEventListener('input', filterProducts);
 
-    $('#checkout-open').addEventListener('click', () => { closeCart(); $('#checkout-dialog').showModal(); });
+    function syncCheckoutState() {
+      const items = [...cart.values()];
+      const count = items.reduce((sum, item) => sum + item.qty, 0);
+      const total = items.reduce((sum, item) => sum + item.qty * item.price, 0);
+      $('#checkout-count').textContent = `${count} ${count === 1 ? 'artículo' : 'artículos'}`;
+      $('#checkout-total').textContent = money.format(total);
+      const mode = $('#mode').value;
+      $('#window').innerHTML = windowsByMode[mode].map(w => `<option>${w}</option>`).join('');
+      $('#checkout-user').value = currentUser ? `${currentUser} · Verificada` : 'Sin sesión iniciada';
+      $('#checkout-login-btn').hidden = Boolean(currentUser);
+      $('#checkout-submit').disabled = !currentUser;
+    }
+
+    $('#mode').addEventListener('change', syncCheckoutState);
+    $('#checkout-login-btn').addEventListener('click', () => {
+      currentUser = '@luna.r';
+      $('#login-open').textContent = currentUser;
+      syncCheckoutState();
+      toast('Sesión demo activa', 'Ahora puedes confirmar tu orden como @luna.r.');
+    });
+
+    $('#checkout-open').addEventListener('click', () => {
+      closeCart();
+      syncCheckoutState();
+      $('#checkout-dialog').showModal();
+    });
     $('#checkout-form').addEventListener('submit', event => {
       event.preventDefault();
+      if (!currentUser) {
+        toast('Inicia sesión primero', 'Se requiere una cuenta verificada para confirmar.');
+        return;
+      }
       const total = [...cart.values()].reduce((sum, item) => sum + item.qty * item.price, 0);
       $('#confirmation-copy').textContent = `${$('#mode').value} · ${$('#window').value.split(' · ')[0]} · ${money.format(total)} a pagar en persona.`;
       $('#checkout-form').hidden = true;
@@ -544,7 +575,11 @@
     $('#login-open').addEventListener('click', () => $('#login-dialog').showModal());
     $('#login-form').addEventListener('submit', event => {
       event.preventDefault();
-      $('#login-status').textContent = 'Acceso demostrado correctamente. No se enviaron ni guardaron credenciales.';
+      const raw = $('#login-user').value.trim();
+      currentUser = raw.startsWith('@') ? raw : `@${raw.split('@')[0]}`;
+      $('#login-open').textContent = currentUser;
+      $('#login-status').textContent = `Sesión demo iniciada como ${currentUser}. No se enviaron ni guardaron credenciales.`;
+      syncCheckoutState();
     });
     $$('[data-dialog-close]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.dialogClose).close()));
     $$('dialog').forEach(dialog => dialog.addEventListener('click', event => {
@@ -552,7 +587,16 @@
       const inside = event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
       if (!inside) dialog.close();
     }));
-    document.addEventListener('keydown', event => { if (event.key === 'Escape' && $('#cart-scrim').classList.contains('open')) closeCart(); });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && $('#cart-scrim').classList.contains('open')) closeCart();
+      if (event.key === 'Tab' && $('#cart-scrim').classList.contains('open')) {
+        const focusable = $$('button:not([disabled]), [href], input, select', $('.cart-drawer'));
+        if (!focusable.length) return;
+        const first = focusable[0], last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    });
     renderCart();
   </script>
 </body>

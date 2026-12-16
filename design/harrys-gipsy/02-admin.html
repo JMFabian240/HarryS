@@ -12,10 +12,10 @@
       --bone: #f4f0e5;
       --paper: #fffdf7;
       --amber: #ffae55;
-      --amber-deep: #c96718;
+      --amber-deep: #a85312;
       --cyan: #79cfd1;
       --ink: #172330;
-      --muted: #64707a;
+      --muted: #535e66;
       --line: #c9c4b8;
       --danger: #ad3e36;
       --ok: #347468;
@@ -47,11 +47,7 @@
       min-height: 100vh;
       display: grid;
       grid-template-columns: 248px minmax(0, 1fr);
-      background:
-        linear-gradient(rgba(17, 38, 59, .035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(17, 38, 59, .035) 1px, transparent 1px),
-        var(--bone);
-      background-size: 28px 28px;
+      background: var(--bone);
     }
 
     .rail {
@@ -61,23 +57,10 @@
       display: flex;
       flex-direction: column;
       color: var(--bone);
-      background:
-        linear-gradient(155deg, rgba(121, 207, 209, .08), transparent 36%),
-        var(--midnight);
+      background: var(--midnight);
       border-right: 1px solid rgba(255,255,255,.12);
       overflow: hidden;
       z-index: 5;
-    }
-    .rail::after {
-      content: "";
-      position: absolute;
-      inset: auto -46px 72px auto;
-      width: 180px;
-      height: 180px;
-      border: 1px solid rgba(121, 207, 209, .13);
-      border-radius: 50%;
-      box-shadow: 0 0 0 22px rgba(121, 207, 209, .025), 0 0 0 45px rgba(121, 207, 209, .018);
-      pointer-events: none;
     }
     .brand {
       min-height: 128px;
@@ -101,9 +84,9 @@
       text-transform: uppercase;
       letter-spacing: .12em;
     }
-    .brand small { display: block; margin-top: 8px; color: #aab6bf; font-size: 9px; }
+    .brand small { display: block; margin-top: 8px; color: #b4c3cc; font-size: 11px; }
 
-    .nav-label { margin: 20px 22px 8px; color: #728493; font-size: 9px; }
+    .nav-label { margin: 20px 22px 8px; color: #97aab7; font-size: 11px; }
     .nav-list { display: grid; gap: 5px; padding: 0 12px; }
     .nav-button {
       width: 100%;
@@ -127,20 +110,20 @@
     }
     .nav-icon { width: 18px; color: var(--amber); font-family: var(--mono); font-size: 12px; }
     .nav-copy strong { display: block; font-size: 13px; }
-    .nav-copy span { display: block; color: #7f909d; font-family: var(--mono); font-size: 9px; letter-spacing: .08em; }
+    .nav-copy span { display: block; color: #a4b7c4; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; }
     .rail-footer { margin-top: auto; padding: 18px 22px 22px; position: relative; z-index: 1; }
     .signal {
       display: flex;
       align-items: center;
       gap: 8px;
-      color: #b8c5c9;
+      color: #c2cfd4;
       font-family: var(--mono);
-      font-size: 9px;
-      letter-spacing: .08em;
+      font-size: 11px;
+      letter-spacing: .06em;
       text-transform: uppercase;
     }
-    .signal-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
-    .rail-footer p { margin: 9px 0 0; color: #728493; font-size: 10px; }
+    .signal-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); border: 2px solid rgba(121,207,209,.45); }
+    .rail-footer p { margin: 9px 0 0; color: #97aab7; font-size: 11px; }
 
     .main { min-width: 0; }
     .topbar {
@@ -155,15 +138,8 @@
       border-bottom: 4px solid var(--amber);
       position: relative;
     }
-    .topbar::after {
-      content: "";
-      position: absolute;
-      right: 23%; bottom: -4px;
-      width: 112px; height: 4px;
-      background: repeating-linear-gradient(135deg, var(--midnight) 0 9px, var(--amber) 9px 18px);
-    }
     .title-wrap { min-width: 0; }
-    .eyebrow { color: var(--cyan); font-size: 9px; }
+    .eyebrow { color: var(--cyan); font-size: 11px; }
     h1 { margin: 2px 0 0; font-family: var(--headline); font-size: clamp(27px, 3vw, 42px); line-height: 1; letter-spacing: .045em; text-transform: uppercase; font-weight: 700; }
     .top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
     .store-state {
@@ -177,9 +153,9 @@
       background: rgba(5, 14, 23, .34);
       clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
     }
-    .state-light { grid-row: 1 / 3; width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+    .state-light { grid-row: 1 / 3; width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); border: 2px solid rgba(121,207,209,.45); }
     .store-state strong { font-family: var(--mono); font-size: 11px; letter-spacing: .09em; text-transform: uppercase; }
-    .store-state span:last-child { color: #97a9b4; font-size: 9px; }
+    .store-state span:last-child { color: #b4c3cc; font-size: 11px; }
     .pause-button {
       min-height: 44px;
       padding: 0 16px;
@@ -187,7 +163,7 @@
       color: var(--amber);
       background: transparent;
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 700;
       letter-spacing: .08em;
       text-transform: uppercase;
@@ -199,7 +175,7 @@
     .panel-head { display: flex; justify-content: space-between; align-items: end; gap: 18px; margin-bottom: 22px; }
     .panel-head h2 { margin: 0; font-family: var(--headline); font-size: clamp(30px, 4vw, 48px); letter-spacing: .025em; line-height: .95; text-transform: uppercase; color: var(--steel); }
     .panel-head p { max-width: 650px; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
-    .demo-stamp { flex: 0 0 auto; color: #6c716f; font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: .08em; text-align: right; }
+    .demo-stamp { flex: 0 0 auto; color: var(--muted); font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; text-align: right; }
 
     .metrics {
       display: grid;
@@ -220,9 +196,9 @@
     }
     .metric::after { content: attr(data-index); position: absolute; right: 10px; bottom: -16px; color: rgba(255,255,255,.045); font-family: var(--headline); font-size: 74px; }
     .metric.amber { border-color: var(--amber); }
-    .metric .tech-label { color: #9eb0ba; font-size: 9px; }
+    .metric .tech-label { color: #b8c7d0; font-size: 11px; }
     .metric strong { display: block; margin-top: 8px; font-family: var(--headline); font-size: 31px; letter-spacing: .035em; line-height: 1; }
-    .metric small { display: block; margin-top: 9px; color: #b7c0c4; font-size: 10px; }
+    .metric small { display: block; margin-top: 9px; color: #c4cfd4; font-size: 11px; }
 
     .work-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, .72fr); gap: 18px; align-items: start; }
     .surface {
@@ -238,7 +214,7 @@
       border-bottom: 3px solid var(--amber);
     }
     .surface-title h3 { margin: 0; font-family: var(--headline); font-size: 23px; letter-spacing: .04em; text-transform: uppercase; }
-    .count-badge { padding: 4px 8px; border: 1px solid rgba(255,174,85,.5); color: var(--amber); font-family: var(--mono); font-size: 9px; }
+    .count-badge { padding: 4px 8px; border: 1px solid rgba(255,174,85,.5); color: var(--amber); font-family: var(--mono); font-size: 11px; }
     .toolbar { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); background: #ece8dd; }
     .search-box { position: relative; flex: 1 1 280px; }
     .search-box input {
@@ -270,13 +246,13 @@
     .order-row:last-child { border-bottom: 0; }
     .order-row .code { font-family: var(--mono); font-size: 12px; font-weight: 800; color: var(--steel); }
     .order-row strong { display: block; font-size: 13px; }
-    .order-row small { display: block; color: var(--muted); font-size: 10px; }
-    .money { font-family: var(--mono); font-weight: 800; font-size: 12px; }
-    .status { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 9px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+    .order-row small { display: block; color: var(--muted); font-size: 11px; }
+    .money { font-family: var(--mono); font-weight: 800; font-size: 13px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
     .status::before { content: ""; width: 7px; height: 7px; background: currentColor; transform: rotate(45deg); }
     .status.confirmada { color: #8a541d; }
     .status.entregada { color: var(--ok); }
-    .row-arrow { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid #b5b0a4; color: var(--steel); }
+    .row-arrow { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #b5b0a4; color: var(--steel); }
     .empty { padding: 38px 20px; text-align: center; color: var(--muted); }
 
     .instrument {
@@ -288,18 +264,18 @@
     }
     .instrument-head { padding: 17px 18px 14px; border-bottom: 1px solid rgba(255,255,255,.12); }
     .instrument-head h3 { margin: 0; font-family: var(--headline); font-size: 23px; letter-spacing: .04em; text-transform: uppercase; }
-    .instrument-head p { margin: 4px 0 0; color: #8295a2; font-family: var(--mono); font-size: 9px; }
+    .instrument-head p { margin: 4px 0 0; color: #a4b7c4; font-family: var(--mono); font-size: 11px; }
     .window-list { padding: 5px 18px 14px; }
     .window-item { padding: 15px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
     .window-item:last-child { border-bottom: 0; }
-    .window-top { display: flex; justify-content: space-between; gap: 12px; font-family: var(--mono); font-size: 10px; text-transform: uppercase; }
+    .window-top { display: flex; justify-content: space-between; gap: 12px; font-family: var(--mono); font-size: 12px; text-transform: uppercase; }
     .window-top span:last-child { color: var(--amber); }
     .capacity { height: 7px; margin-top: 10px; background: #1f3446; overflow: hidden; }
     .capacity span { display: block; height: 100%; background: var(--cyan); }
     .window-item.warn .capacity span { background: var(--amber); }
-    .window-note { margin-top: 7px; color: #8295a2; font-size: 10px; }
-    .armor-figure { min-height: 205px; border-top: 1px solid rgba(255,255,255,.1); background: radial-gradient(circle at 50% 45%, rgba(255,174,85,.11), transparent 28%); }
-    .armor-figure svg { width: 100%; height: 205px; display: block; }
+    .window-note { margin-top: 7px; color: #a4b7c4; font-size: 11px; }
+    .window-cutoff-box { padding: 14px 18px; border-top: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.03); font-size: 12px; color: #c4d0d6; }
+    .window-cutoff-box strong { display: block; color: var(--amber); font-family: var(--mono); font-size: 12px; margin-bottom: 4px; }
 
     .primary, .secondary, .danger-button, .icon-button {
       min-height: 42px; border: 1px solid transparent; font-weight: 800; font-size: 11px;
@@ -333,18 +309,18 @@
     .product-button:hover { border-color: var(--steel); transform: translateY(-2px); box-shadow: 0 8px 18px rgba(17,38,59,.1); }
     .product-button strong { display: block; margin-top: 18px; font-size: 13px; }
     .product-button .price { display: block; margin-top: 5px; font-family: var(--headline); font-size: 24px; color: var(--steel); }
-    .product-button .stock { position: absolute; top: 10px; right: 10px; color: var(--muted); font-family: var(--mono); font-size: 8px; text-transform: uppercase; }
+    .product-button .stock { position: absolute; top: 10px; right: 10px; color: var(--muted); font-family: var(--mono); font-size: 11px; text-transform: uppercase; }
     .sale-cart { position: sticky; top: 18px; }
     .cart-lines { min-height: 150px; padding: 10px 16px; }
     .cart-line { display: grid; grid-template-columns: 1fr auto auto; gap: 9px; align-items: center; padding: 10px 0; border-bottom: 1px solid #ded9cf; }
     .cart-line strong { font-size: 12px; }
     .qty-controls { display: flex; align-items: center; gap: 7px; }
-    .qty-controls button { width: 28px; height: 28px; border: 1px solid #aba79d; background: transparent; }
+    .qty-controls button { width: 44px; height: 44px; border: 1px solid #aba79d; background: transparent; }
     .cart-total { display: flex; justify-content: space-between; align-items: baseline; padding: 15px 16px; background: var(--steel); color: var(--bone); }
     .cart-total strong { font-family: var(--headline); font-size: 30px; }
     .checkout { display: grid; gap: 10px; padding: 16px; }
     .field { display: grid; gap: 6px; }
-    .field label { font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .field label { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
     .field select, .field input { min-height: 42px; padding: 8px 10px; border: 1px solid #a9a69d; background: var(--paper); }
 
     .finance-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 18px; }
@@ -380,13 +356,13 @@
     .drawer-body { padding: 22px; }
     .order-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; }
     .summary-cell { padding: 12px; border: 1px solid #ccc7bc; background: var(--paper); }
-    .summary-cell span { display: block; color: var(--muted); font-family: var(--mono); font-size: 8px; text-transform: uppercase; }
-    .summary-cell strong { display: block; margin-top: 5px; font-size: 12px; }
+    .summary-cell span { display: block; color: var(--muted); font-family: var(--mono); font-size: 11px; text-transform: uppercase; }
+    .summary-cell strong { display: block; margin-top: 5px; font-size: 13px; }
     .line-items { margin: 0 0 22px; padding: 0; list-style: none; }
     .line-item { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 13px 0; border-bottom: 1px solid #d8d3c9; }
     .line-item small { color: var(--muted); }
     .edit-qty { display: inline-flex; gap: 7px; align-items: center; margin-top: 6px; }
-    .edit-qty button { width: 28px; height: 28px; border: 1px solid #aaa69c; background: transparent; }
+    .edit-qty button { width: 44px; height: 44px; border: 1px solid #aaa69c; background: transparent; }
     .drawer-total { display: flex; justify-content: space-between; padding: 15px 0; border-top: 3px solid var(--steel); font-family: var(--headline); font-size: 25px; color: var(--steel); }
     .drawer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
     .drawer-actions .primary { grid-column: 1 / -1; }
@@ -436,8 +412,8 @@
       .top-actions { width: 100%; justify-content: space-between; }
       .inventory-layout { grid-template-columns: 1fr; }
       .product-grid { grid-template-columns: repeat(2, 1fr); }
-      .order-row { grid-template-columns: 82px 1fr 90px 42px; }
-      .order-row .order-kind, .order-row .money { display: none; }
+      .order-row { grid-template-columns: 82px 1fr 110px 92px 44px; }
+      .order-row .order-kind { display: none; }
     }
 
     @media (max-width: 560px) {
@@ -454,12 +430,13 @@
       .toolbar { align-items: stretch; flex-direction: column; }
       .segmented { display: grid; grid-template-columns: repeat(3, 1fr); }
       .filter-button { padding-inline: 6px; }
-      .order-row { grid-template-columns: 68px minmax(0, 1fr) 70px 32px; gap: 6px; padding-inline: 10px; }
-      .order-row .window { display: none; }
+      .order-row { grid-template-columns: 74px minmax(0, 1fr) auto; gap: 8px 10px; padding: 12px; }
+      .order-row .order-kind { display: block; grid-column: 1 / 3; }
+      .order-row .window { grid-column: 1 / 3; }
+      .order-row .row-arrow { grid-column: 3; grid-row: 1 / 3; }
       .instrument { display: block; }
-      .armor-figure { border-left: 0; border-top: 1px solid rgba(255,255,255,.1); }
-      .inventory-row { grid-template-columns: 1fr 74px 80px; }
-      .inventory-row .reserved, .inventory-row .avg-cost { display: none; }
+      .inventory-row { grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+      .inventory-row > span:first-child { grid-column: 1 / -1; }
       .product-grid { grid-template-columns: 1fr 1fr; padding: 10px; }
       .product-button { min-height: 120px; }
       .log-row { grid-template-columns: 1fr; gap: 5px; }
@@ -486,7 +463,7 @@
           <circle cx="50" cy="50" r="8" fill="#ffae55"/>
           <path d="M50 5v11M50 84v11M5 50h11M84 50h11" stroke="#79cfd1" stroke-width="2"/>
         </svg>
-        <div><span class="brand-word">Harry´S</span><small>Reactor de operación</small></div>
+        <div><span class="brand-word">Harry´S</span><small>Consola operativa</small></div>
       </div>
 
       <div class="nav-label tech-label">Consola / módulos</div>
@@ -517,7 +494,7 @@
     <main class="main">
       <header class="topbar">
         <div class="title-wrap">
-          <div class="eyebrow">Hangar administrativo · martes 18 febrero</div>
+          <div class="eyebrow">Operación diaria · miércoles 18 febrero</div>
           <h1 id="page-title">Control de operación</h1>
         </div>
         <div class="top-actions">
@@ -531,7 +508,7 @@
       <div class="workspace">
         <section class="panel" id="operacion" role="tabpanel" aria-labelledby="tab-operacion" aria-hidden="false">
           <div class="panel-head">
-            <div><h2>Bahía de entregas</h2><p>Localiza por código corto, nombre o usuario; cobra presencialmente y conserva el estado operativo separado del pago.</p></div>
+            <div><h2>Entregas de hoy</h2><p>Localiza por código corto, nombre o usuario; cobra presencialmente y conserva el estado operativo separado del pago.</p></div>
             <div class="demo-stamp">Datos de demostración · moneda MXN<br>Actualizado 18 feb · 12:42</div>
           </div>
 
@@ -563,26 +540,16 @@
                 <div class="window-item warn"><div class="window-top"><span>14:20—14:50</span><span>9 / 10</span></div><div class="capacity"><span style="width:90%"></span></div><div class="window-note">1 lugar disponible · corte 13:50</div></div>
                 <div class="window-item"><div class="window-top"><span>16:30—17:00</span><span>4 / 8</span></div><div class="capacity"><span style="width:50%"></span></div><div class="window-note">4 lugares disponibles · corte 16:00</div></div>
               </div>
-              <div class="armor-figure" aria-hidden="true">
-                <svg viewBox="0 0 360 205" fill="none">
-                  <g stroke="#31526a" stroke-width="1"><path d="M0 40h96M264 40h96M0 164h112M248 164h112"/><path d="M35 20v165M325 20v165" stroke-dasharray="3 6"/></g>
-                  <g stroke="#79cfd1" stroke-width="2" opacity=".72">
-                    <path d="M180 20 222 42l26 44-16 82-52 22-52-22-16-82 26-44Z"/>
-                    <path d="m138 42-28 12-31 48 26 18 23-34M222 42l28 12 31 48-26 18-23-34"/>
-                    <path d="m128 168-24 20M232 168l24 20M149 57l-13 50 20 29M211 57l13 50-20 29"/>
-                  </g>
-                  <circle cx="180" cy="99" r="34" stroke="#ffae55" stroke-width="7" stroke-dasharray="14 8"/>
-                  <circle cx="180" cy="99" r="22" stroke="#79cfd1" stroke-width="2" stroke-dasharray="4 5"/>
-                  <path d="m180 82 15 9v17l-15 9-15-9V91Z" fill="#ffae55" opacity=".9"/>
-                  <g fill="#ffae55"><path d="M79 102h27v5H79zM254 102h27v5h-27z"/></g>
-                </svg>
+              <div class="window-cutoff-box" id="window-cutoff-box">
+                <strong>Próximo corte: 13:50</strong>
+                <span>Ventana 14:20—14:50 con 1 lugar libre. Expiración automática 1 h post-cierre.</span>
               </div>
             </aside>
           </div>
         </section>
 
         <section class="panel" id="inventario" role="tabpanel" aria-labelledby="tab-inventario" aria-hidden="true" hidden>
-          <div class="panel-head"><div><h2>Inventario de bahía</h2><p>Stock físico, reservado y libre en una sola lectura; las entradas actualizan el costo promedio solo en esta demostración local.</p></div><button class="primary" id="open-stock-dialog">Registrar entrada</button></div>
+          <div class="panel-head"><div><h2>Inventario y stock</h2><p>Stock físico, reservado y libre en una sola lectura; las entradas actualizan el costo promedio solo en esta demostración local.</p></div><button class="primary" id="open-stock-dialog">Registrar entrada</button></div>
           <div class="inventory-layout">
             <section class="surface">
               <div class="surface-title"><h3>Productos comerciales</h3><span class="count-badge">5 registros demo</span></div>
@@ -635,7 +602,7 @@
         </section>
 
         <section class="panel" id="bitacora" role="tabpanel" aria-labelledby="tab-bitacora" aria-hidden="true" hidden>
-          <div class="panel-head"><div><h2>Bitácora de hangar</h2><p>Rastro demostrativo de acciones administrativas críticas. No representa actividad real.</p></div></div>
+          <div class="panel-head"><div><h2>Bitácora operativa</h2><p>Rastro demostrativo de acciones administrativas críticas. No representa actividad real.</p></div></div>
           <section class="surface">
             <div class="surface-title"><h3>Eventos recientes</h3><span class="count-badge">Hoy · America/Mexico_City</span></div>
             <div class="toolbar"><div class="search-box"><input id="log-search" type="search" placeholder="Buscar evento, código o módulo" aria-label="Buscar en bitácora"></div></div>
@@ -684,6 +651,14 @@
       <p style="margin:0;color:var(--muted);font-size:12px">La cancelación administrativa no genera strike. Se liberará el stock reservado y se registrará el motivo.</p>
       <div class="field"><label for="cancel-reason">Motivo de bitácora</label><select id="cancel-reason"><option>Cliente no podrá recoger</option><option>Producto no disponible</option><option>Cierre operativo</option></select></div>
       <div class="dialog-actions"><button type="button" class="secondary" data-close-dialog="cancel-dialog">Volver</button><button type="submit" class="danger-button">Cancelar sin strike</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="pause-dialog" aria-labelledby="pause-title">
+    <div class="dialog-head"><h2 id="pause-title">Confirmar pausa operativa</h2></div>
+    <form class="dialog-body" id="pause-form">
+      <p style="margin:0;color:var(--muted);font-size:13px" id="pause-copy">Al pausar la tienda se suspenden nuevas órdenes, se congelan las expiraciones automáticas y se notifica a los clientes con órdenes confirmadas.</p>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close-dialog="pause-dialog">Cancelar</button><button type="submit" class="primary" id="pause-confirm-btn">Confirmar pausa</button></div>
     </form>
   </dialog>
 
@@ -750,17 +725,46 @@
       window.scrollTo({top:0, behavior:'smooth'});
     }
 
-    $$('.nav-button').forEach(button => button.addEventListener('click', () => switchPanel(button.dataset.target)));
+    $$('.nav-button').forEach((button, idx, all) => {
+      button.addEventListener('click', () => switchPanel(button.dataset.target));
+      button.addEventListener('keydown', event => {
+        if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const dir = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1;
+        const next = all[(idx + dir + all.length) % all.length];
+        next.focus();
+        switchPanel(next.dataset.target);
+      });
+    });
 
-    $('#pause-store').addEventListener('click', () => {
-      const paused = document.body.classList.toggle('store-paused');
+    function applyPauseState(paused) {
+      document.body.classList.toggle('store-paused', paused);
       const box = $('#store-state');
       $('strong', box).textContent = paused ? 'Pausa activa' : 'Abierta';
-      $('span:last-child', box).textContent = paused ? 'órdenes suspendidas' : 'hasta 17:30';
+      $('span:last-child', box).textContent = paused ? 'expiraciones suspendidas' : 'hasta 17:30';
       $('.state-light', box).style.background = paused ? 'var(--amber)' : 'var(--cyan)';
-      $('.state-light', box).style.boxShadow = paused ? '0 0 12px var(--amber)' : '0 0 12px var(--cyan)';
       $('#pause-store').textContent = paused ? 'Reanudar tienda' : 'Pausar tienda';
-      toast(paused ? 'Pausa operativa activada' : 'Operación reanudada', paused ? 'La maqueta muestra el cambio de estado; no se enviaron avisos.' : 'La tienda vuelve a aceptar operación en esta demostración.');
+      $('#window-cutoff-box').innerHTML = paused
+        ? '<strong>Pausa operativa activa</strong><span>Expiraciones suspendidas; órdenes confirmadas permanecen protegidas.</span>'
+        : '<strong>Próximo corte: 13:50</strong><span>Ventana 14:20—14:50 con 1 lugar libre. Expiración automática 1 h post-cierre.</span>';
+      toast(paused ? 'Pausa operativa activada' : 'Operación reanudada', paused ? 'Expiraciones suspendidas en esta demostración.' : 'La tienda vuelve a aceptar operación en esta demostración.');
+    }
+
+    $('#pause-store').addEventListener('click', () => {
+      const currentlyPaused = document.body.classList.contains('store-paused');
+      if (currentlyPaused) {
+        applyPauseState(false);
+        return;
+      }
+      const pending = state.orders.filter(o => o.status === 'confirmada').length;
+      $('#pause-copy').textContent = `Hay ${pending} órdenes confirmadas. Al pausar la tienda se suspenden nuevas órdenes, se congelan las expiraciones automáticas y se notifica a los clientes afectados.`;
+      $('#pause-dialog').showModal();
+    });
+
+    $('#pause-form').addEventListener('submit', event => {
+      event.preventDefault();
+      $('#pause-dialog').close();
+      applyPauseState(true);
     });
 
     function renderOrders() {
@@ -833,7 +837,9 @@
           </span><strong>${money.format(item.qty * item.price)}</strong></li>`).join('')}</ul>
         <div class="drawer-total"><span>Total</span><span>${money.format(order.total)}</span></div>
         <div class="drawer-actions">
-          ${editable ? `<button class="primary" id="pay-order">Cobrar y marcar entregada</button><button class="secondary" id="edit-order">${state.editing ? 'Guardar cambios' : 'Editar artículos'}</button><button class="danger-button" id="cancel-order">Cancelar orden</button>` : `<button class="secondary" id="close-completed">Cerrar detalle</button>`}
+          ${editable
+            ? `<button class="primary" id="pay-order">Cobrar y marcar entregada</button><button class="secondary" id="edit-order">${state.editing ? 'Guardar cambios' : 'Editar artículos'}</button><button class="danger-button" id="cancel-order">Cancelar orden</button>`
+            : `${order.status === 'entregada' ? `<button class="danger-button" id="reverse-order">Revertir cobro (hoy)</button>` : ''}<button class="secondary" id="close-completed">Cerrar detalle</button>`}
         </div>`;
       if (editable) {
         $('#pay-order').addEventListener('click', () => {
@@ -848,13 +854,38 @@
         });
         $('#cancel-order').addEventListener('click', () => $('#cancel-dialog').showModal());
         $$('[data-qty]', $('#drawer-body')).forEach(button => button.addEventListener('click', () => {
-          const item = order.items[Number(button.dataset.index)];
-          item.qty = Math.max(1, item.qty + Number(button.dataset.qty));
+          const idx = Number(button.dataset.index);
+          const item = order.items[idx];
+          const next = item.qty + Number(button.dataset.qty);
+          if (next <= 0) {
+            if (order.items.length === 1) {
+              toast('Mínimo un artículo', 'Usa "Cancelar orden" si deseas anular toda la orden.');
+              return;
+            }
+            order.items.splice(idx, 1);
+          } else {
+            item.qty = next;
+          }
           order.total = order.items.reduce((sum,line) => sum + line.qty * line.price, 0);
           renderDrawer();
           renderOrders();
         }));
-      } else $('#close-completed').addEventListener('click', closeDrawer);
+      } else {
+        if ($('#reverse-order')) {
+          $('#reverse-order').addEventListener('click', () => {
+            if (order.payment && order.payment !== 'Fiado') {
+              state.collected = Math.max(0, state.collected - order.total);
+              $('#metric-collected').textContent = money.format(state.collected);
+            }
+            order.status = 'confirmada';
+            order.payment = null;
+            renderDrawer();
+            renderOrders();
+            toast('Cobro revertido', `${order.id} regresó a estado confirmada (reversa del mismo día).`);
+          });
+        }
+        $('#close-completed').addEventListener('click', closeDrawer);
+      }
     }
 
     $('#payment-form').addEventListener('submit', event => {
@@ -933,7 +964,13 @@
       $$('[data-cart]').forEach(button => button.addEventListener('click', () => {
         const item = state.inventory.find(product => product.id === button.dataset.cart);
         const max = item.stock - item.reserved;
-        state.cart[item.id] = Math.max(0, Math.min(max, (state.cart[item.id] || 0) + Number(button.dataset.delta)));
+        const current = state.cart[item.id] || 0;
+        const delta = Number(button.dataset.delta);
+        if (delta > 0 && current >= max) {
+          toast('Stock libre agotado', `Solo hay ${max} unidades libres de ${item.name}.`);
+          return;
+        }
+        state.cart[item.id] = Math.max(0, Math.min(max, current + delta));
         renderProducts(); renderCart();
       }));
       return {lines,count,total};
@@ -971,12 +1008,23 @@
     function renderLogs() {
       const query = $('#log-search').value.trim().toLowerCase();
       const logs = state.logs.filter(log => `${log.code} ${log.text} ${log.module}`.toLowerCase().includes(query));
-      $('#log-list').innerHTML = logs.length ? logs.map(log => `<div class="log-row"><time datetime="2025-02-18T${log.time}-06:00">${log.time}</time><code>${log.code}<br>${log.module}</code><p>${escapeHtml(log.text)}</p></div>`).join('') : '<div class="empty">No hay eventos que coincidan con la búsqueda.</div>';
+      $('#log-list').innerHTML = logs.length ? logs.map(log => `<div class="log-row"><time datetime="2026-02-18T${log.time}-06:00">${log.time}</time><code>${log.code}<br>${log.module}</code><p>${escapeHtml(log.text)}</p></div>`).join('') : '<div class="empty">No hay eventos que coincidan con la búsqueda.</div>';
     }
     $('#log-search').addEventListener('input', renderLogs);
 
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && $('#order-drawer').classList.contains('open')) closeDrawer();
+      if (event.key === '/' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName) && !$('#operacion').hidden) {
+        event.preventDefault();
+        $('#order-search').focus();
+      }
+      if (event.key === 'Tab' && $('#order-drawer').classList.contains('open')) {
+        const focusable = $$('button:not([disabled]), [href], input, select', $('.drawer-panel'));
+        if (!focusable.length) return;
+        const first = focusable[0], last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
     });
 
     renderOrders();
