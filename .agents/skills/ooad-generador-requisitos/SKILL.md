@@ -9,8 +9,8 @@ description: Skill para la generación estructurada de Requerimientos Funcionale
 Transformar descripciones informales, alcances de proyecto o especificaciones arquitectónicas en requerimientos rigurosos y verificables —**Funcionales (`RF`)** y **No Funcionales (`RNF` bajo ISO/IEC 25010)**—, eliminando ambigüedades y manteniendo cada especificación en documentos independientes.
 
 ### Contexto Específico en Harry´S
-* **Fuente de verdad primaria:** `docs/alcance-harry_s.md` (reglas `RN-01` a `RN-27`, criterios de aceptación `CA-01` a `CA-08` y plan de 3 entregas: **Entrega 1: Operar**, **Entrega 2: Ordenar**, **Entrega 3: Fidelizar**).
-* **Límites estrictos (Fuera del Alcance):** Nunca generes `RF` ni `RNF` para funcionalidades excluidas en la Sección 4 de `docs/alcance-harry_s.md` (pagos en línea/Stripe/MercadoPago, códigos QR o de barras, corte de caja/gastos operativos, correos promocionales, 2FA en cada login, push nativas, WhatsApp/SMS, OAuth, CFDI, múltiples administradores o creación de órdenes offline).
+* **Fuente de verdad primaria:** `docs/alcance-harrys.md` (reglas `RN-01` a `RN-27`, criterios de aceptación `CA-01` a `CA-09` y plan de 3 entregas: **Entrega 1: Operar**, **Entrega 2: Ordenar**, **Entrega 3: Fidelizar**).
+* **Límites estrictos (Fuera del Alcance):** Nunca generes `RF` ni `RNF` para funcionalidades excluidas en la Sección 4 de `docs/alcance-harrys.md` (pagos en línea/Stripe/MercadoPago, códigos QR o de barras, corte de caja/gastos operativos, correos promocionales, 2FA en cada login, push nativas, WhatsApp/SMS, OAuth, CFDI, múltiples administradores o creación de órdenes offline).
 * **Orden sugerido de módulos `RF` en Harry´S:** Acceso/Registro/ARCO → Configuración Operativa y Ventanas L-V → Catálogo, Inventario, Costeo, Insumos, Remate y Merma → Carrito, Órdenes (`Compra`, `Apartado`, `Pedido`), Código Corto y Venta Directa → Cobros Presenciales, Fiado, Reversas, Expiración y *Strikes* → Puntos, Canjes, Avisos In-App y Correo Transaccional → Reportes Financieros (`COGS`, Ganancia Neta) y Bitácora.
 
 ---
@@ -124,7 +124,7 @@ Organiza los `RNF` agrupándolos en las categorías aplicables en este orden:
   - **Prompt:** `"Genera solo RF: El administrador debe poder dar de baja a un alumno proporcionando su ID"`
   - **Criterio:** Genera un único documento `RF` con actor `'administrador'`, acción `'dar de baja'`, objeto `'alumno'`, tabla `ID | Descripción | Tipo` y guardado automático en `./docs/requisitos/requisitos-funcionales.md`.
 - **ID:** `prueba-modo-rnf-1`
-  - **Prompt:** `"Extrae únicamente los RNF de docs/arquitectura.md"`
+  - **Prompt:** `"Extrae únicamente los RNF de docs/arquitectura-harrys.md"`
   - **Criterio:** Pregunta o procede directo en Modo 2 al estar explícito (`solo RNF`), crea `./docs/requisitos/requisitos-no-funcionales.md` bajo ISO/IEC 25010 con métricas verificables (ej. `< 300 ms p95`, `>= 99.5%`, `RPO <= 24 h`) sin mezclar `RF`.
 - **ID:** `prueba-modo-completo-1`
   - **Prompt:** `"Genera la especificación completa (RF y RNF) para un módulo de pagos"`

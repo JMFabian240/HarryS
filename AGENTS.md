@@ -13,9 +13,9 @@ Este archivo define las reglas siempre activas para el repositorio **Harry´S** 
 
 ## 1. Fuentes de Verdad (Máxima Prioridad)
 
-1. `docs/alcance-harry_s.md` (v2.6 congelada) — Reglas de negocio (`RN-01` a `RN-27`), criterios de aceptación (`CA-01` a `CA-08`), plan de 3 entregas (**Entrega 1: Operar**, **Entrega 2: Ordenar**, **Entrega 3: Fidelizar**) y exclusiones estrictas de alcance (Sección 4).
+1. `docs/alcance-harrys.md` (v2.7 congelada) — Reglas de negocio (`RN-01` a `RN-27`), criterios de aceptación (`CA-01` a `CA-09`), plan de 3 entregas (**Entrega 1: Operar**, **Entrega 2: Ordenar**, **Entrega 3: Fidelizar**) y exclusiones estrictas de alcance (Sección 4).
 2. `design/harrys-gipsy/design.json`, `01-tienda.html` y `02-admin.html` — *Brief* visual y prototipos iniciales de la vista pública y el panel de administración (acero naval `#11263b`, medianoche `#0b1826`, hueso `#f4f0e5`, núcleo ámbar `#ffae55`, cian `#79cfd1`).
-3. Artefactos derivados en `docs/` (conforme se generen): `docs/requisitos/` (`requisitos-funcionales.md`, `requisitos-no-funcionales.md`), `docs/diagramas-uml/`, `docs/maquinas-de-estado.md`, `docs/arquitectura.md`, `docs/modelo-datos.md` y `docs/stack-tecnologico.md`.
+3. Artefactos derivados en `docs/` (conforme se generen): `docs/requisitos/` (`requisitos-funcionales.md`, `requisitos-no-funcionales.md`), `docs/diagramas-uml/`, `docs/maquinas-de-estado.md`, `docs/arquitectura-harrys.md`, `docs/modelo-datos.md` y `docs/stack-tecnologico-harrys.md`.
 
 * **Sincronización obligatoria:** Ninguna vista, documento, diagrama, código o prueba puede contradecir estas fuentes. Si cambia una regla de negocio o diseño, debe actualizarse primero (o en el mismo cambio) la fuente de verdad y las *skills* impactadas.
 
@@ -27,8 +27,8 @@ Consulta y aplica la guía correspondiente según el área de trabajo (ver detal
 
 * **Ingeniería de Requisitos:** `ooad-generador-requisitos` (generación estructurada de `RF` atómicos y `RNF` bajo ISO/IEC 25010 en `docs/requisitos/`).
 * **Diagramas de Clases UML:** `plantuml-diagrama-clases` (PlantUML en `docs/diagramas-uml/`, UML 2.5.1, cero cruces verificados con `scripts/render_puml.ps1` y `scripts/check_crossings.py`).
-* **Diagramas de Robustez y Secuencia:** `plantuml-diagrama-robustez` (ICONIX en `docs/diagramas-uml/diagramas-de-robustez/`, `check_robustness.py`) y `plantuml-diagrama-secuencia` (UML 2.5.1 en `docs/diagramas-uml/diagramas-de-secuencia/`, `check_sequence.py`), alineados a `docs/alcance-harry_s.md`.
-* **Diseño Visual y UI/UX:** `impeccable` (diseño, auditoría, crítica y pulido de vistas web/PWA respetando `design/harrys-gipsy/` y los límites funcionales de `docs/alcance-harry_s.md`).
+* **Diagramas de Robustez y Secuencia:** `plantuml-diagrama-robustez` (ICONIX en `docs/diagramas-uml/diagramas-de-robustez/`, `check_robustness.py`) y `plantuml-diagrama-secuencia` (UML 2.5.1 en `docs/diagramas-uml/diagramas-de-secuencia/`, `check_sequence.py`), alineados a `docs/alcance-harrys.md`.
+* **Diseño Visual y UI/UX:** `impeccable` (diseño, auditoría, crítica y pulido de vistas web/PWA respetando `design/harrys-gipsy/` y los límites funcionales de `docs/alcance-harrys.md`).
 * **Seguridad:** `security-audit` como guía continua (hashing de contraseñas, OTP de registro, *rate limiting*, autorización de administrador único, `LFPDPPP`/ARCO y manejo seguro de credenciales SMTP/API); ejecutar auditoría completa solo cuando se solicite explícitamente.
 * **Control de Versiones:** `git-workflow` (Conventional Commits, commits atómicos y flujo por ramas).
 * **Auditorías:** Regla condicional `.agents/rules/auditorias-docs.md` (reportes inmutables *append-only* en `docs/reportes/<tipo-auditoria>/auditoria-[nombreDescriptivo]-[fecha].md`).
@@ -47,7 +47,7 @@ Consulta y aplica la guía correspondiente según el área de trabajo (ver detal
 * **Secretos y Privacidad (`LFPDPPP`):** Prohibido commitear archivos `.env`, credenciales SMTP/API, llaves privadas o respaldos con datos personales; usar únicamente plantillas `.env.example` con *placeholders*.
 * **Tiempo, Moneda y Formateo:** Evaluar toda regla temporal (ventanas de entrega L–V, cortes, expiración 1–2 h post-cierre, depuración 24–48 h, reversas del mismo día) en zona horaria oficial **`America/Mexico_City`**. Formatear moneda en `MXN` con `Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })` (en frontend) y evitar aritmética en punto flotante para importes monetarios, costos promedio ponderados o COGS.
 * **Responsive Baseline, PWA y Accesibilidad:** Toda vista debe operar fluidamente desde **`360px`** sin desbordamiento horizontal, cumplir WCAG AA (contraste mínimo 4.5:1) y preservar en modo offline solo la consulta de catálogo y códigos cortos activos con la leyenda *"Actualizado el [fecha y hora]"*.
-* **Fidelidad a Reglas de Negocio y Exclusiones:** No implementar ni prometer funcionalidades excluidas en la Sección 4 de `docs/alcance-harry_s.md` (pasarelas de pago en línea, QR/códigos de barras, correos masivos, OAuth, push nativas, WhatsApp/SMS, CFDI, múltiples administradores).
+* **Fidelidad a Reglas de Negocio y Exclusiones:** No implementar ni prometer funcionalidades excluidas en la Sección 4 de `docs/alcance-harrys.md` (pasarelas de pago en línea, QR/códigos de barras, correos masivos, OAuth, push nativas, WhatsApp/SMS, CFDI, múltiples administradores).
 
 ---
 

@@ -11,15 +11,15 @@ El diagrama de robustez es el **puente entre el caso de uso / regla de negocio (
 
 | Qué | Dónde |
 | :-- | :-- |
-| Casos de uso / flujos a analizar | `docs/diagramas-uml/diagramas-de-caso-uso/NN_*.puml` (si existen) o flujos en `docs/alcance-harry_s.md` |
-| Entidades (nombres exactos) | `docs/diagramas-uml/diagrama-clases-dominio.puml`, `docs/modelo-datos.md` (cuando existan) o `docs/alcance-harry_s.md` |
-| Interfaces (vistas y prototipos) | `design/harrys-gipsy/design.json` (`01-tienda.html`, `02-admin.html`) y `docs/arquitectura.md` (cuando exista) |
-| Controladores y contratos | `docs/arquitectura.md` y `docs/api/` (cuando existan) |
-| Reglas, ventanas y estados | `docs/alcance-harry_s.md` (`RN-01`–`RN-27`, `CA-01`–`CA-08`) y `docs/maquinas-de-estado.md` (cuando exista) |
+| Casos de uso / flujos a analizar | `docs/diagramas-uml/diagramas-de-caso-uso/NN_*.puml` (si existen) o flujos en `docs/alcance-harrys.md` |
+| Entidades (nombres exactos) | `docs/diagramas-uml/diagrama-clases-dominio.puml`, `docs/modelo-datos.md` (cuando existan) o `docs/alcance-harrys.md` |
+| Interfaces (vistas y prototipos) | `design/harrys-gipsy/design.json` (`01-tienda.html`, `02-admin.html`) y `docs/arquitectura-harrys.md` |
+| Controladores y contratos | `docs/arquitectura-harrys.md` y `docs/api/` (cuando exista) |
+| Reglas, ventanas y estados | `docs/alcance-harrys.md` (`RN-01`–`RN-27`, `CA-01`–`CA-09`) y `docs/maquinas-de-estado.md` (cuando exista) |
 | Salida | `docs/diagramas-uml/diagramas-de-robustez/RBNN_<tema>.puml` con `@startuml RBNN_<tema>` |
 
 - `NN` coincide con el diagrama de casos de uso de origen (o numeración correlativa por módulo/flujo). Dibuja primero el de robustez y después el de secuencia (`SDNN`), que reutiliza los mismos nombres.
-- **No inventes** entidades ni funciones fuera de alcance (Sección 4 de `docs/alcance-harry_s.md`): usa solo conceptos respaldados por las fuentes. Si falta algo, repórtalo como laguna.
+- **No inventes** entidades ni funciones fuera de alcance (Sección 4 de `docs/alcance-harrys.md`): usa solo conceptos respaldados por las fuentes. Si falta algo, repórtalo como laguna.
 - Solo se versiona el `.puml`.
 
 ## 2. Elementos
@@ -99,7 +99,7 @@ powershell -File .agents/skills/plantuml-diagrama-clases/scripts/render_puml.ps1
 
 ## 6. Lista de verificación
 
-- [ ] Cada caso de uso del flujo/diagrama `NN` aparece (paquete o archivo propio) y respeta `docs/alcance-harry_s.md`.
+- [ ] Cada caso de uso del flujo/diagrama `NN` aparece (paquete o archivo propio) y respeta `docs/alcance-harrys.md`.
 - [ ] Entidades con nombres exactos del dominio; boundaries con nombres reales de vistas/interfaces.
 - [ ] Controles nombrados con verbo; cursos alternos y envíos de correo no bloqueantes cubiertos.
 - [ ] Ninguna conexión sustantivo–sustantivo ni actor–control/entidad.

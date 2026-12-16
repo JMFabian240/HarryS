@@ -9,7 +9,7 @@ Todo reporte de auditoría nuevo que se genere en **Harry´S** debe guardarse de
 
 1. **Inmutabilidad estricta (*append-only*):**
    * Toda auditoría ya guardada es **inmutable**: está prohibido modificar, sobrescribir, borrar o editar su contenido para marcar hallazgos como `[RESUELTO]`.
-   * Si se realiza una nueva auditoría o re-verificación sobre el mismo artefacto/módulo, debe crearse un **archivo nuevo** con la fecha actual (`YYYY-MM-DD`). Si coincide en el mismo día, añadir sufijo incremental (`-v2`, `-v3`, ej. `auditoria-alcance-v2.6-2026-12-16-v2.md`) y referenciar en el encabezado la auditoría anterior.
+   * Si se realiza una nueva auditoría o re-verificación sobre el mismo artefacto/módulo, debe crearse un **archivo nuevo** con la fecha actual (`YYYY-MM-DD`). Si coincide en el mismo día, añadir sufijo incremental (`-v2`, `-v3`, ej. `auditoria-alcance-v2.7-2026-12-16-v2.md`) y referenciar en el encabezado la auditoría anterior.
 
 2. **Ubicación base y separación por tipo de auditoría:**
    * Guardar dentro de `docs/reportes/<tipo-auditoria>/`, creando la subcarpeta correspondiente según el tipo de auditoría:
@@ -21,12 +21,12 @@ Todo reporte de auditoría nuevo que se genere en **Harry´S** debe guardarse de
 
 3. **Convención de nombre obligatoria:**
    * Formato: `auditoria-[nombreDescriptivo]-[fecha].md` (o `-[fecha]-vN.md` si ya existe una del mismo día).
-   * `[nombreDescriptivo]`: identificador breve y claro del objeto auditado (sin espacios, ej. `alcance-v2.6`, `erd-harrys`, `maquinas-estado`, `api-ordenes`).
+   * `[nombreDescriptivo]`: identificador breve y claro del objeto auditado (sin espacios, ej. `alcance-v2.7`, `erd-harrys`, `maquinas-estado`, `api-ordenes`).
    * `[fecha]`: fecha de generación en formato ISO `YYYY-MM-DD` (ej. `2026-12-16`).
    * **Ejemplos válidos:**
      * `docs/reportes/egm/auditoria-erd-harrys-2026-12-16.md`
      * `docs/reportes/seguridad/auditoria-registro-arco-2026-12-16.md`
 
 4. **Integridad de enlaces y reportes previos:**
-   * Usar enlaces relativos dentro de `docs/` (ej. `../../alcance-harry_s.md`) para mantener portabilidad en GitHub y en el IDE.
+   * Usar enlaces relativos dentro de `docs/` (ej. `../../alcance-harrys.md`) para mantener portabilidad en GitHub y en el IDE.
    * No mover ni renombrar reportes históricos ya existentes en `docs/reportes/` salvo que el usuario lo solicite explícitamente.

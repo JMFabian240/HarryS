@@ -11,11 +11,11 @@ Guía para producir diagramas de clases **legibles a simple vista**: relaciones 
 
 | Qué | Dónde |
 | :-- | :-- |
-| Entidades, atributos y reglas | `docs/alcance-harry_s.md` (`RN-01`–`RN-27`, `CA-01`–`CA-08`), y `docs/arquitectura.md` / `docs/modelo-datos.md` cuando existan |
-| Estados y literales de enumeraciones | `docs/alcance-harry_s.md` (`RN-25` y reglas operativas), y `docs/maquinas-de-estado.md` / `docs/maquinas-de-estado/*.puml` cuando existan |
+| Entidades, atributos y reglas | `docs/alcance-harrys.md` (`RN-01`–`RN-27`, `CA-01`–`CA-09`), `docs/arquitectura-harrys.md` y `docs/modelo-datos.md` (cuando exista) |
+| Estados y literales de enumeraciones | `docs/alcance-harrys.md` (`RN-25` y reglas operativas), y `docs/maquinas-de-estado.md` / `docs/maquinas-de-estado/*.puml` cuando existan |
 | Archivos de salida | `docs/diagramas-uml/diagrama-clases-<tema>.puml` (solo el fuente `.puml`; los PNG/SVG de verificación no se versionan) |
 
-- **No inventes** atributos, estados ni relaciones: si algo no está en `docs/alcance-harry_s.md` (o en las fuentes de verdad vigentes bajo `docs/`), déjalo fuera y repórtalo como pendiente.
+- **No inventes** atributos, estados ni relaciones: si algo no está en `docs/alcance-harrys.md` (o en las fuentes de verdad vigentes bajo `docs/`), déjalo fuera y repórtalo como pendiente.
 - Si el diagrama revela una contradicción o laguna en las fuentes, corrige o reporta primero la fuente (regla de sincronización de `AGENTS.md`).
 
 ## 2. Notación UML 2.5.1 (qué usar y cuándo)
@@ -79,5 +79,5 @@ powershell -File .agents/skills/plantuml-diagrama-clases/scripts/render_puml.ps1
 - [ ] Composición solo con ciclo de vida coincidente; navegabilidad respeta ADP (los módulos base no conocen al dominio, y cada capa solo conoce capas inferiores).
 - [ ] `check_crossings.py` → `OK: sin cruces` y revisión visual del PNG.
 - [ ] Leyenda con colores por módulo, restricciones `{xor}` y relaciones omitidas por ser derivables.
-- [ ] Enumeraciones en su diagrama aparte; los literales coinciden con `docs/alcance-harry_s.md` (`RN-25`) y `docs/maquinas-de-estado.md` (si existe).
+- [ ] Enumeraciones en su diagrama aparte; los literales coinciden con `docs/alcance-harrys.md` (`RN-25`) y `docs/maquinas-de-estado.md` (si existe).
 - [ ] Archivo en `docs/diagramas-uml/` con nombre `diagrama-clases-<tema>.puml`.

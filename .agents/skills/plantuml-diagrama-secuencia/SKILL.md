@@ -5,22 +5,22 @@ description: Reglas UML 2.5.1 para crear, revisar y verificar diagramas de secue
 
 # Diagramas de secuencia UML 2.5.1 en PlantUML — Harry´S
 
-Un diagrama de secuencia muestra **quién envía qué mensaje a quién y en qué orden** para cumplir un caso de uso o regla de negocio. En Harry´S sigue el flujo ICONIX posterior al diagrama de robustez: cada objeto del diagrama de robustez se convierte en una *lifeline* y cada controlador en uno o más mensajes. Nunca contradice `docs/alcance-harry_s.md`.
+Un diagrama de secuencia muestra **quién envía qué mensaje a quién y en qué orden** para cumplir un caso de uso o regla de negocio. En Harry´S sigue el flujo ICONIX posterior al diagrama de robustez: cada objeto del diagrama de robustez se convierte en una *lifeline* y cada controlador en uno o más mensajes. Nunca contradice `docs/alcance-harrys.md`.
 
 ## 1. Fuentes y ubicación
 
 | Qué | Dónde |
 | :-- | :-- |
-| Casos de uso / flujos a modelar | `docs/diagramas-uml/diagramas-de-caso-uso/NN_*.puml` (si existen) o flujos de `docs/alcance-harry_s.md` |
+| Casos de uso / flujos a modelar | `docs/diagramas-uml/diagramas-de-caso-uso/NN_*.puml` (si existen) o flujos de `docs/alcance-harrys.md` |
 | Objetos participantes | `docs/diagramas-uml/diagramas-de-robustez/RBNN_*.puml` (mismo `NN`) |
 | Contratos API (cuando existan) | `docs/api/` |
-| Arquitectura y stack (cuando existan) | `docs/arquitectura.md`, `docs/stack-tecnologico.md` |
-| Estados y transiciones | `docs/alcance-harry_s.md` (`RN-25`) y `docs/maquinas-de-estado.md` (cuando exista) |
-| Reglas de negocio y criterios | `docs/alcance-harry_s.md` (`RN-01`–`RN-27`, `CA-01`–`CA-08`) |
+| Arquitectura y stack | `docs/arquitectura-harrys.md`, `docs/stack-tecnologico-harrys.md` |
+| Estados y transiciones | `docs/alcance-harrys.md` (`RN-25`) y `docs/maquinas-de-estado.md` (cuando exista) |
+| Reglas de negocio y criterios | `docs/alcance-harrys.md` (`RN-01`–`RN-27`, `CA-01`–`CA-09`) |
 | Salida | `docs/diagramas-uml/diagramas-de-secuencia/SDNN_<tema>.puml` con `@startuml SDNN_<tema>` |
 
 - `NN` coincide con el diagrama de casos de uso o robustez de origen (`01` → `SD01_registro_y_cuentas.puml`).
-- **No inventes** funcionalidades fuera del alcance (Sección 4 de `docs/alcance-harry_s.md`, como pasarelas en línea, QR/barras o push nativas). Si aún no existe contrato de API en `docs/api/`, modela las operaciones lógicas de servicio y deja una `note` indicando que el endpoint queda por definir.
+- **No inventes** funcionalidades fuera del alcance (Sección 4 de `docs/alcance-harrys.md`, como pasarelas en línea, QR/barras o push nativas). Si aún no existe contrato de API en `docs/api/`, modela las operaciones lógicas de servicio y deja una `note` indicando que el endpoint queda por definir.
 - Solo se versiona el `.puml`; los PNG/SVG de verificación van a `$env:TEMP\puml-out`.
 
 ## 2. Participantes (de izquierda a derecha)
@@ -32,7 +32,7 @@ Ordena las *lifelines* según el flujo, para que las flechas avancen a la derech
 | 1 | Actor primario | `actor "Cliente registrado" as C` | Visitante, Cliente registrado, Administrador, Planificador Cron |
 | 2 | Interfaz | `boundary "CarritoView" as UI` | Vistas públicas o del panel administrativo (`TiendaView`, `PanelAdminView`, etc.) |
 | 3 | Control | `control "OrdenesService" as CTL` | Servicios/casos de uso del dominio (`CuentasService`, `OrdenesService`, `InventarioService`, `FidelidadService`, `FiadoService`) |
-| 4 | Entidades | `entity "Orden" as ORD` | Entidades de `docs/alcance-harry_s.md` / `diagrama-clases-dominio.puml` |
+| 4 | Entidades | `entity "Orden" as ORD` | Entidades de `docs/alcance-harrys.md` / `diagrama-clases-dominio.puml` |
 | 5 | Sistemas externos / asíncronos | `participant "DNS/MX" as DNS <<sistema>>`, `queue "ColaCorreo" as Q`, `participant "Correo SMTP/API" as MAIL <<sistema>>` | Siempre a la derecha |
 
 - Usa los **mismos nombres** que el diagrama de robustez del mismo `NN`.
@@ -126,7 +126,7 @@ powershell -File .agents/skills/plantuml-diagrama-clases/scripts/render_puml.ps1
 
 ## 7. Lista de verificación
 
-- [ ] Cada caso de uso/flujo tiene su sección `== UCn ==` o un `ref` justificado y respeta `docs/alcance-harry_s.md`.
+- [ ] Cada caso de uso/flujo tiene su sección `== UCn ==` o un `ref` justificado y respeta `docs/alcance-harrys.md`.
 - [ ] Lifelines consistentes con `RBNN`; actores solo hablan con boundaries.
 - [ ] Mensajes síncronos/asíncronos/respuesta con la punta correcta; `autonumber` activo.
 - [ ] Guardas en todos los operandos; `critical` en transacciones atómicas sobre stock o saldos (`CA-01`).
