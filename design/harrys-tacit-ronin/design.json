@@ -1,0 +1,20 @@
+{
+  "title": "Harry´S — Tacit Ronin (Gothic-Tech × Dieselpunk × Cyberpunk)",
+  "brief": "Dos vistas responsivas para Harry´S inspiradas en los colores del Jaeger Tacit Ronin de Pacific Rim (blanco cerámico #f1f4f8 / #ffffff, marcas samurái rojo carmesí #c81e2b / #ff5260, chasis gunmetal #12151b / #1c212b y plata titanio #b6c0ce) con estilo Gothic-Tech × Dieselpunk × Cyberpunk. Tipografías Cinzel, Saira Condensed, Rajdhani y JetBrains Mono.",
+  "artboards": [
+    {
+      "file": "01-admin-tacit-ronin.html",
+      "title": "Panel de administración — pantallas desktop y PWA (Tacit Ronin)",
+      "tradeoff": "4 vistas desktop 1440×900 (A1 Operación, A2 Venta directa, A3 Inventario y stock, A4 Finanzas) y 4 PWA 390×844 (AM1 Operación, AM2 Cobrar y entregar, AM3 Venta directa, AM4 Finanzas). Armadura blanco cerámico con geometría fangblade, chasis gunmetal en barra superior/inferior y consolas operativas, acentos rojo carmesí de Tacit Ronin y retícula octogonal mecánico-gótica.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-tienda-tacit-ronin.html",
+      "title": "Tienda pública — pantallas desktop y PWA (Tacit Ronin)",
+      "tradeoff": "3 vistas desktop 1440×900 (T1 Catálogo en abanico con carrito, T2 Comprobante HR-7K4Q, T3 Mi cuenta) y 4 PWA 390×844 (M1 Catálogo en abanico ↔ Tu orden interactivo, M2 Comprobante, M3 Recompensas, M4 Modo sin conexión). Paleta blanco cerámico, rojo carmesí y gunmetal con abanico interactivo (tope 5 piezas RN-07, aritmética en centavos, imágenes en img/productos/<sku>.webp con respaldo).",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

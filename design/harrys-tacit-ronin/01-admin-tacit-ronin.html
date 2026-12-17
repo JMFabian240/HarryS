@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harry´S — Panel de administración · Tacit Ronin (desktop + PWA)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Saira+Condensed:wght@600;700;800&family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /*
+    Visual direction: Tacit Ronin (Pacific Rim Mark-1 Jaeger palette:
+    Ceramic White armor + Crimson Red samurai markings + Dark Gunmetal chassis + Brushed Titanium Silver)
+    expressed through Gothic-Tech x Dieselpunk x Cyberpunk geometry and typography.
+  */
+  :root {
+    --canvas-bg: #dfe4ec;
+    --ceramic: #f1f4f8;
+    --plate: #ffffff;
+    --plate-alt: #e7ecf2;
+    --chassis: #12151b;
+    --gunmetal: #1c212b;
+    --gunmetal-2: #293140;
+    --ink: #14181f;
+    --muted: #4b5565;
+    --seam: rgba(20, 24, 31, .16);
+    --white-dark: #f4f6f9;
+    --silver-dark: #b6c0ce;
+    --seam-dark: rgba(244, 246, 249, .15);
+    --crimson: #c81e2b;
+    --crimson-deep: #9e1520;
+    --crimson-bright: #ff6b78;
+    --crimson-line: rgba(200, 30, 43, .45);
+    --crimson-line-dark: rgba(255, 82, 96, .52);
+    --ok-light: #157347;
+    --ok-dark: #4ade80;
+    --display: "Cinzel", Georgia, serif;
+    --cond: "Saira Condensed", "Arial Narrow", sans-serif;
+    --ui: "Rajdhani", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", Consolas, monospace;
+    --cut: 14px;
+  }
+  * { box-sizing: border-box; }
+  ::selection { background: var(--crimson); color: #ffffff; }
+  :focus-visible { outline: 2px solid var(--crimson); outline-offset: 2px; }
+  body {
+    margin: 0; color: var(--ink); font-family: var(--ui); font-size: 14px; line-height: 1.4;
+    background: var(--canvas-bg); caret-color: var(--crimson);
+  }
+  .canvas { padding: 56px; display: grid; gap: 72px; }
+  .canvas > header { display: grid; gap: 10px; }
+  .canvas > header h1 {
+    margin: 0; font-family: var(--display); font-weight: 900; font-size: 50px;
+    text-transform: uppercase; letter-spacing: .04em; line-height: 1; color: var(--ink);
+  }
+  .canvas > header h1 span { color: var(--crimson); }
+  .canvas > header p { margin: 0; color: var(--muted); max-width: 860px; font-size: 15px; }
+  .canvas code { font-family: var(--mono); color: var(--crimson-deep); }
+  .board-title {
+    font-family: var(--mono); font-weight: 700; font-size: 12px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--ink); margin: 0 0 12px;
+  }
+  .board-title::before { content: "▶ "; color: var(--crimson); }
+  .boards { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
+
+  /* ---------- Atoms ---------- */
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .label {
+    font-family: var(--mono); font-weight: 700; font-size: 11px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .label.crimson { color: var(--crimson-deep); }
+  .label.steel { color: var(--ink); }
+  .label.visor { color: var(--crimson-deep); }
+  .ico {
+    width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none;
+    stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter;
+  }
+  .seal { width: 40px; height: 40px; flex: none; display: block; }
+  .seal.sm { width: 32px; height: 32px; }
+  .dot { width: 6px; height: 6px; background: var(--crimson-bright); transform: rotate(45deg); flex: none; }
+
+  .tag {
+    display: inline-flex; align-items: center; padding: 4px 10px; white-space: nowrap;
+    font: 700 11px/1 var(--mono); letter-spacing: .07em; text-transform: uppercase;
+  }
+  .tag.crimson { background: var(--crimson); color: #ffffff; }
+  .tag.steel { color: var(--ink); box-shadow: inset 0 0 0 1px rgba(20, 24, 31, .36); background: var(--plate-alt); }
+  .tag.ok { color: var(--ok-light); box-shadow: inset 0 0 0 1px rgba(21, 115, 71, .45); }
+  .tag.danger { color: var(--crimson-deep); box-shadow: inset 0 0 0 1px var(--crimson); }
+  .tag.iron { background: var(--gunmetal); color: var(--white-dark); }
+  .tag.neutral { color: var(--muted); box-shadow: inset 0 0 0 1px rgba(20, 24, 31, .28); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px;
+    border: 0; font: 700 13px/1 var(--ui); letter-spacing: .09em; text-transform: uppercase; cursor: pointer; white-space: nowrap;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  }
+  .btn.primary { background: var(--crimson); color: #ffffff; }
+  .btn.secondary { background: var(--gunmetal); color: var(--white-dark); }
+  .btn.outline { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--gunmetal); }
+  .btn.danger-outline { background: rgba(200, 30, 43, .08); color: var(--crimson-deep); box-shadow: inset 0 0 0 1.5px var(--crimson); }
+  .btn.ghost { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px rgba(20, 24, 31, .34); }
+  .btn.block { width: 100%; }
+
+  /* Fangblade plate geometry: dual asymmetric bevel + crimson HUD brackets */
+  .plate {
+    position: relative;
+    background: var(--plate);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--seam);
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  }
+  .plate.hud::before, .plate.hud::after {
+    content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none;
+  }
+  .plate.hud::before { top: 6px; left: 6px; border-top: 1.5px solid var(--crimson); border-left: 1.5px solid var(--crimson); }
+  .plate.hud::after { right: 6px; bottom: 6px; border-right: 1.5px solid var(--crimson); border-bottom: 1.5px solid var(--crimson); }
+
+  /* Mechanical dieselpunk solid meters (zero repeating stripes / zero glow) */
+  .meter { position: relative; height: 5px; background: rgba(20, 24, 31, .14); overflow: hidden; }
+  .meter > i { position: absolute; inset: 0 auto 0 0; background: var(--crimson); }
+  .meter.steel > i { background: var(--gunmetal); }
+  .meter.visor > i { background: var(--crimson-deep); }
+
+  /* Gothic-arch octagonal mechanical compass reticle */
+  .reticle {
+    width: 36px; height: 36px; flex: none; position: relative;
+    background: var(--gunmetal);
+    clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  }
+  .reticle::before {
+    content: ""; position: absolute; inset: 6px; border-radius: 50%;
+    border: 1.5px solid #cfd6e0;
+  }
+  .reticle::after {
+    content: ""; position: absolute; left: 4px; right: 4px; top: 50%; height: 3px;
+    margin-top: -1.5px; background: var(--crimson-bright);
+  }
+
+  .seg { display: flex; gap: 4px; padding: 4px; box-shadow: inset 0 0 0 1px var(--seam); background: var(--plate-alt); }
+  .seg > span {
+    flex: 1; text-align: center; padding: 8px 6px; font: 700 12px/1.1 var(--ui);
+    letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+  }
+  .seg > span.on { background: var(--gunmetal); color: var(--white-dark); box-shadow: inset 0 -2px 0 var(--crimson-bright); }
+  .seg > span.off { color: var(--muted); text-decoration: line-through; }
+
+  .stepper { display: inline-flex; box-shadow: inset 0 0 0 1px rgba(20, 24, 31, .28); }
+  .stepper > span { width: 32px; height: 32px; display: grid; place-items: center; font: 700 14px var(--mono); color: var(--ink); }
+  .stepper > span + span { box-shadow: inset 1px 0 0 rgba(20, 24, 31, .28); }
+
+  .search {
+    display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 42px; width: 320px;
+    background: var(--plate); color: var(--muted); box-shadow: inset 0 0 0 1px var(--seam), inset 0 -2px 0 var(--crimson);
+    font-size: 13px;
+  }
+  .status-pill {
+    display: flex; align-items: center; gap: 9px; padding: 8px 13px;
+    font: 700 11px var(--mono); letter-spacing: .12em; color: var(--white-dark);
+    box-shadow: inset 0 0 0 1px var(--crimson-line-dark); background: var(--chassis);
+  }
+  .avatar {
+    width: 38px; height: 38px; display: grid; place-items: center; background: var(--crimson); color: #ffffff;
+    font: 800 17px var(--cond); letter-spacing: .04em; flex: none;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+  .note {
+    display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; font-size: 12.5px; line-height: 1.45;
+  }
+  .note.dark { background: var(--plate-alt); box-shadow: inset 3px 0 0 var(--gunmetal); color: var(--ink); }
+  .note.dark .ico { stroke: var(--gunmetal); }
+  .note.warn { background: var(--plate-alt); box-shadow: inset 3px 0 0 var(--crimson); color: var(--ink); }
+  .note.warn .ico { stroke: var(--crimson); }
+
+  /* ---------- Desktop artboard ---------- */
+  .desk {
+    width: 1440px; height: 900px; display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(20, 24, 31, .2), 0 24px 60px rgba(18, 21, 27, .18);
+  }
+  .adminnav {
+    flex: none; height: 72px; display: flex; align-items: stretch; gap: 18px; padding: 0 28px;
+    background: var(--gunmetal); color: var(--white-dark); position: relative;
+  }
+  .adminnav::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+    background: linear-gradient(90deg, var(--crimson-bright) 0 210px, rgba(244, 246, 249, .32) 210px);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .wordmark {
+    font: 900 24px/1 var(--display); letter-spacing: .08em; color: var(--white-dark); text-transform: uppercase;
+  }
+  .brand small { display: block; margin-top: 3px; font: 700 11px/1 var(--mono); letter-spacing: .12em; color: var(--crimson-bright); }
+  .navlinks { display: flex; align-items: stretch; gap: 2px; flex: 1; min-width: 0; }
+  .navlinks a {
+    display: flex; align-items: center; gap: 6px; padding: 0 9px; color: var(--silver-dark); text-decoration: none;
+    font: 600 12.5px var(--ui); letter-spacing: .04em; white-space: nowrap; text-transform: uppercase;
+  }
+  .navlinks a .ico { width: 16px; height: 16px; }
+  .navlinks a.on { color: var(--white-dark); box-shadow: inset 0 -2px 0 var(--crimson-bright); }
+  .navlinks a.on .ico { stroke: var(--crimson-bright); }
+  .navright { display: flex; align-items: center; gap: 14px; }
+
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--ceramic); }
+  .pagebar { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 20px 32px 12px; }
+  .pagebar .title { display: grid; gap: 4px; }
+  .pagebar h1 {
+    margin: 0; font: 900 34px/1 var(--display); text-transform: uppercase; letter-spacing: .04em; color: var(--ink);
+  }
+  .pagebar .subline { font: 700 11px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--crimson-deep); }
+  .pagebar .tools { display: flex; align-items: center; gap: 14px; }
+  .content { flex: 1; padding: 8px 32px 24px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .kpi { padding: 14px 18px 15px; display: grid; gap: 4px; }
+  .kpi .v { font: 800 40px/1 var(--cond); font-variant-numeric: tabular-nums; color: var(--ink); letter-spacing: .02em; }
+  .kpi .n { font-size: 12.5px; color: var(--muted); }
+  .kpi .top { display: flex; justify-content: space-between; align-items: center; }
+  .kpi.alert .v { color: var(--crimson); }
+
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; min-height: 0; flex: 1; }
+  .panel { display: flex; flex-direction: column; min-height: 0; padding-bottom: 6px; }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 13px 20px 11px; box-shadow: inset 0 -1px 0 var(--seam);
+  }
+  .panel-head h2 {
+    margin: 0; font: 700 20px/1 var(--display); text-transform: uppercase; letter-spacing: .05em;
+    color: var(--ink); display: flex; align-items: baseline; gap: 10px;
+  }
+  .panel-head h2 small { font: 700 11px var(--mono); color: var(--crimson-deep); letter-spacing: .12em; }
+  .panel-head .tools { display: flex; gap: 8px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; padding: 10px 14px; font: 700 11px var(--mono); letter-spacing: .1em;
+    text-transform: uppercase; color: var(--muted); border-bottom: 1.5px solid var(--crimson); white-space: nowrap;
+  }
+  td { padding: 9px 14px; border-bottom: 1px solid var(--seam); vertical-align: middle; white-space: nowrap; color: var(--ink); }
+  td:first-child { white-space: normal; }
+  td.code { font: 700 14px var(--mono); font-variant-numeric: tabular-nums; color: var(--crimson-deep); letter-spacing: .04em; }
+  td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  td small { display: block; font: 400 12px var(--mono); color: var(--muted); }
+  td b { font-weight: 700; }
+  tr.hl td { background: rgba(200, 30, 43, .05); }
+
+  /* Dark Gunmetal Side Consoles (.instr, .sale) */
+  .instr { background: var(--chassis); color: var(--white-dark); display: flex; flex-direction: column; gap: 10px; padding: 18px; }
+  .instr.plate.hud::before, .instr.plate.hud::after { border-color: var(--crimson-bright); }
+  .instr h2 { margin: 0; font: 700 20px/1.05 var(--display); color: var(--white-dark); text-transform: uppercase; letter-spacing: .05em; }
+  .instr .label { color: var(--silver-dark); }
+  .instr .label.crimson, .instr .label.steel { color: var(--crimson-bright); }
+  .reactor { display: flex; align-items: center; gap: 14px; }
+  .win { display: grid; gap: 6px; padding: 9px 14px; box-shadow: inset 0 0 0 1px var(--seam-dark); background: var(--gunmetal); }
+  .win.now { box-shadow: inset 0 0 0 1.5px var(--crimson-bright); }
+  .win.past { opacity: .72; }
+  .win .row { display: flex; justify-content: space-between; align-items: center; }
+  .win b { font: 700 15px var(--mono); font-variant-numeric: tabular-nums; color: var(--white-dark); }
+  .win .mono { font-size: 12px; color: var(--silver-dark); }
+  .win .tag.neutral { color: var(--silver-dark); box-shadow: inset 0 0 0 1px rgba(182, 192, 206, .35); }
+  .instr .meter { background: rgba(244, 246, 249, .18); }
+  .instr .meter > i { background: var(--crimson-bright); }
+  .instr .meter.steel > i { background: #cfd6e0; }
+  .instr .note.dark { background: rgba(244, 246, 249, .06); color: var(--silver-dark); box-shadow: inset 2px 0 0 var(--crimson-bright); }
+  .instr .note.dark .ico { stroke: var(--crimson-bright); }
+
+  /* Venta directa */
+  .chips { display: flex; gap: 6px; }
+  .pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .pcell { --cut: 10px; display: flex; flex-direction: column; }
+  .pcell .media {
+    height: 46px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;
+    background: var(--gunmetal); color: var(--white-dark);
+  }
+  .pcell .media .mono { color: var(--silver-dark); font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+  .pcell .media .tag.steel { background: var(--gunmetal-2); color: var(--white-dark); box-shadow: inset 0 0 0 1px var(--seam-dark); }
+  .pcell .media .tag.danger { background: var(--crimson); color: #ffffff; box-shadow: none; }
+  .pcell .body { padding: 9px 12px 11px; display: grid; gap: 4px; }
+  .pcell .name { font-weight: 700; font-size: 14px; color: var(--ink); }
+  .pcell .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .pcell .price { font: 800 24px/1 var(--cond); font-variant-numeric: tabular-nums; color: var(--crimson-deep); }
+  .pcell .stock { font: 700 11px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--ok-light); }
+  .pcell .stock.low { color: var(--crimson-deep); }
+  .pcell.sel { box-shadow: inset 0 0 0 1.5px var(--crimson); }
+
+  .sale { background: var(--chassis); color: var(--white-dark); display: flex; flex-direction: column; gap: 11px; padding: 18px 20px; box-shadow: inset 1px 0 0 var(--seam-dark); }
+  .sale h2 { margin: 0; font: 800 22px/1 var(--display); color: var(--white-dark); text-transform: uppercase; letter-spacing: .05em; }
+  .sale .label { color: var(--silver-dark); }
+  .sale .seg { background: var(--gunmetal); box-shadow: inset 0 0 0 1px var(--seam-dark); }
+  .sale .seg > span { color: var(--silver-dark); }
+  .sale .seg > span.on { background: var(--gunmetal-2); color: var(--white-dark); box-shadow: inset 0 -2px 0 var(--crimson-bright); }
+  .sale .note.dark { background: rgba(244, 246, 249, .06); color: var(--silver-dark); box-shadow: inset 2px 0 0 var(--crimson-bright); }
+  .sale .btn.ghost { color: var(--silver-dark); box-shadow: inset 0 0 0 1px rgba(182, 192, 206, .42); }
+  .sline { display: grid; grid-template-columns: 1fr auto 60px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--seam-dark); }
+  .sline b { font-weight: 700; font-size: 14px; color: var(--white-dark); }
+  .sline small { display: block; font: 400 12px var(--mono); color: var(--silver-dark); }
+  .sline .num { text-align: right; font: 700 14px var(--mono); font-variant-numeric: tabular-nums; color: var(--white-dark); }
+  .sale .stepper { box-shadow: inset 0 0 0 1px rgba(182, 192, 206, .35); }
+  .sale .stepper > span { color: var(--white-dark); }
+  .sale .stepper > span + span { box-shadow: inset 1px 0 0 rgba(182, 192, 206, .35); }
+  .cust { --cut: 10px; display: flex; align-items: center; gap: 12px; padding: 11px 12px; background: var(--gunmetal); color: var(--white-dark); box-shadow: inset 0 0 0 1px var(--seam-dark); }
+  .cust b { display: block; color: var(--white-dark); }
+  .cust .mono { font-size: 12px; color: var(--silver-dark); }
+  .total-row { display: flex; justify-content: space-between; align-items: flex-end; }
+  .total-row .big { font: 800 46px/1 var(--cond); font-variant-numeric: tabular-nums; color: #ffffff; }
+
+  /* Inventario */
+  .tabs { display: flex; padding: 8px 12px 0; box-shadow: inset 0 -1px 0 var(--seam); }
+  .tabs span { padding: 6px 16px 12px; font: 600 13px var(--ui); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .tabs span.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--crimson); }
+  .side { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .alert-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--seam); }
+  .alert-row b { display: block; font-weight: 700; color: var(--ink); }
+  .alert-row .mono { font-size: 12px; color: var(--muted); }
+  .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .actions-grid .btn { padding: 0 10px; font-size: 12px; }
+  .stat3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat3 .v { font: 800 22px/1.1 var(--cond); font-variant-numeric: tabular-nums; color: var(--white-dark); }
+
+  /* Finanzas */
+  .fin { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; min-height: 0; }
+  .lrow { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 20px; border-bottom: 1px solid var(--seam); color: var(--ink); }
+  .lrow .v { font: 700 16px var(--mono); font-variant-numeric: tabular-nums; }
+  .lrow .v.neg { color: var(--crimson-deep); }
+  .lrow small { display: block; color: var(--muted); font-size: 12px; }
+  .lrow.net {
+    background: var(--chassis); color: var(--white-dark); box-shadow: inset 3px 0 0 var(--crimson-bright);
+    padding: 15px 20px; align-items: center;
+  }
+  .lrow.net .label.crimson { color: var(--crimson-bright); }
+  .lrow.net small { color: var(--silver-dark); }
+  .lrow.net .v { font: 800 44px/1 var(--cond); font-variant-numeric: tabular-nums; color: #ffffff; }
+  .lrow.info { color: var(--muted); }
+  .method { display: grid; gap: 7px; padding: 11px 20px; }
+  .method .row { display: flex; justify-content: space-between; }
+  .rank { display: grid; grid-template-columns: 1fr 1fr; }
+  .rank > div { padding: 14px 20px; }
+  .rank > div + div { box-shadow: inset 1px 0 0 var(--seam); }
+  .rank ol { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 6px; }
+  .rank li::marker { font-family: var(--mono); color: var(--crimson); }
+  .rank li span { float: right; font: 700 13px var(--mono); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Phone artboard ---------- */
+  .phone {
+    width: 390px; height: 844px; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--ceramic); box-shadow: 0 0 0 1px rgba(20, 24, 31, .2), 0 24px 60px rgba(18, 21, 27, .18);
+  }
+  .sbar {
+    height: 44px; display: flex; justify-content: space-between; align-items: center; padding: 0 24px;
+    background: var(--chassis); color: var(--white-dark); font: 600 14px var(--mono); font-variant-numeric: tabular-nums; flex: none;
+  }
+  .sbar .mono { font-size: 12px; font-weight: 700; color: var(--silver-dark); }
+  .phead { background: var(--gunmetal); color: var(--white-dark); padding: 10px 16px 13px; display: grid; gap: 10px; flex: none; border-bottom: 2px solid var(--crimson-bright); }
+  .phead .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .phead .title { font: 900 22px/1.05 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--white-dark); }
+  .phead .sub { font: 700 12px/1.2 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--silver-dark); }
+  .phead .btn.danger-outline { background: rgba(255, 82, 96, .12); color: var(--crimson-bright); box-shadow: inset 0 0 0 1.5px var(--crimson-bright); }
+  .phead .seg { background: var(--chassis); box-shadow: inset 0 0 0 1px var(--seam-dark); }
+  .phead .seg > span { color: var(--silver-dark); }
+  .phead .seg > span.on { background: var(--gunmetal-2); color: var(--white-dark); box-shadow: inset 0 -2px 0 var(--crimson-bright); }
+  .phead .strip {
+    display: flex; align-items: center; gap: 9px; padding: 8px 11px;
+    box-shadow: inset 0 0 0 1px var(--crimson-line-dark); background: var(--chassis);
+    font: 700 12px var(--mono); color: var(--white-dark); letter-spacing: .04em;
+  }
+  .phead .strip span { color: var(--silver-dark); font-weight: 400; letter-spacing: 0; }
+  .pbody { flex: 1; overflow: hidden; padding: 13px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .kpi2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kpi2 .kpi { --cut: 10px; padding: 11px 12px; }
+  .kpi2 .kpi .v { font-size: 32px; }
+  .ocard { --cut: 12px; padding: 11px 14px; display: grid; gap: 4px; }
+  .ocard .row { display: flex; justify-content: space-between; align-items: center; }
+  .ocard .code { font: 700 17px var(--mono); font-variant-numeric: tabular-nums; color: var(--crimson-deep); }
+  .ocard .meta { color: var(--muted); font-size: 13px; }
+  .ocard.hl { box-shadow: inset 0 0 0 1.5px var(--crimson); }
+
+  .bnav {
+    display: flex; background: var(--chassis); padding: 0 8px 18px; height: 80px; flex: none;
+    border-top: 1px solid var(--crimson-line-dark);
+  }
+  .bnav a {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 11px;
+    color: var(--silver-dark); font: 600 11px var(--ui); text-transform: uppercase; letter-spacing: .04em; text-decoration: none;
+  }
+  .bnav a .ico { width: 22px; height: 22px; }
+  .bnav a.on { color: var(--white-dark); box-shadow: inset 0 2px 0 var(--crimson-bright); }
+  .bnav a.on .ico { stroke: var(--crimson-bright); }
+
+  .pline { --cut: 8px; display: grid; grid-template-columns: 1fr auto 46px; gap: 8px; align-items: center; padding: 9px 12px; }
+  .pline b { display: block; font-weight: 700; font-size: 14px; color: var(--ink); }
+  .pline small { font: 400 12px var(--mono); color: var(--muted); }
+  .pline .num { font: 800 22px/1 var(--cond); font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
+  .pline.flag { box-shadow: inset 0 0 0 1.5px var(--crimson); background: #fff5f6; }
+
+  .paybar {
+    flex: none; background: var(--chassis); color: var(--white-dark); padding: 14px 16px; display: flex; justify-content: space-between;
+    align-items: center; gap: 12px; position: relative; border-top: 2px solid var(--crimson-bright);
+  }
+  .paybar::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 1px; height: 1px; background: rgba(244, 246, 249, .35);
+  }
+  .paybar .label { color: var(--silver-dark); }
+  .paybar .big { font: 800 36px/1 var(--cond); font-variant-numeric: tabular-nums; color: #ffffff; }
+
+  .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mcell { --cut: 8px; padding: 9px 10px; display: grid; gap: 2px; }
+  .mcell b { font-weight: 700; font-size: 13px; color: var(--ink); }
+  .mcell .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .mcell .price { font: 800 22px/1 var(--cond); font-variant-numeric: tabular-nums; color: var(--crimson-deep); }
+  .mcell .stock { font: 700 11px var(--mono); color: var(--ok-light); text-transform: uppercase; }
+  .mcell.sel { box-shadow: inset 0 0 0 1.5px var(--crimson); }
+</style>
+</head>
+<body>
+<!-- Tacit Ronin Seal + Angular Gothic-Tech Icon Set -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-ronin-seal" viewBox="0 0 40 40">
+      <path d="M20 2 32 9 35 22 20 38 5 22 8 9z" fill="#12151b" stroke="#cfd6e0" stroke-width="1.4"/>
+      <path d="M4 9 14 18 11 22 2 13zM36 9 26 18 29 22 38 13z" fill="#ffffff"/>
+      <path d="M15 9h10l6 6v10l-6 6H15l-6-6V15z" fill="none" stroke="#c81e2b" stroke-width="1.8"/>
+      <path d="M7 18.5h26l-2 3H9z" fill="#ff5260"/>
+      <path d="M19 12h2v4h-2zM19 24h2v4h-2z" fill="#f4f6f9"/>
+    </symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h5l2.5-6 5 12 2.5-6h5"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M7 2h10l2 2v18l-3.5-2-3.5 2-3.5-2L5 22V4z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><path d="M4 6h16l2 2v8l-2 2H4l-2-2V8z"/><path d="m12 9 3 3-3 3-3-3z"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 3h9l9 9-9 9-9-9z"/><path d="M7 7h2v2H7z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 2.6 6.4L21 9l-5 4.4 1.6 6.6L12 16.5 6.4 20 8 13.4 3 9l6.4-.6z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="m9 3 3 3-3 3-3-3z"/><path d="M3 21l2-7h8l2 7"/><path d="m16 5 3 3-3 3M17 14h4l1 7"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 21v-7h4v7M10 21V9h4v12M16 21V4h4v17M2 21h20"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="m10 3 6 3.5v7L10 17l-6-3.5v-7z"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 2 22 21H2z"/><path d="M12 9v6M12 17v2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><path d="M12 7v5l3 3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="m5 10 2 2-2 2-2-2zM12 10l2 2-2 2-2-2zM19 10l2 2-2 2-2-2z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M3 8h16l-4-4M21 16H5l4 4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 6 6L20 6"/></symbol>
+  </defs>
+</svg>
+
+<main class="canvas">
+  <header>
+    <h1>Harry´S <span>// Tacit Ronin · Admin</span></h1>
+    <p>Consola administrativa inspirada en el Jaeger <code>Tacit Ronin</code> (Pacific Rim): blindaje blanco cerámico (<code>#f1f4f8</code> / <code>#ffffff</code>), marcas samurái rojo carmesí (<code>#c81e2b</code> / <code>#ff5260</code>), chasis gunmetal (<code>#12151b</code> / <code>#1c212b</code>) y plata titanio, expresados con estilo Gothic-Tech × Dieselpunk × Cyberpunk. 4 pantallas desktop 1440×900 y 4 PWA 390×844 alineadas a <code>docs/alcance-harrys.md</code>.</p>
+  </header>
+
+  <!-- ================= DESKTOP ================= -->
+  <section>
+    <p class="board-title">Admin · Desktop 1440</p>
+    <div class="boards" style="flex-direction:column">
+
+      <!-- A1 Operación -->
+      <div>
+        <p class="board-title">A1 · Operación — entregas de hoy</p>
+        <div class="desk">
+          <header class="adminnav" aria-label="Navegación administrativa">
+            <div class="brand"><svg class="seal" aria-hidden="true"><use href="#i-ronin-seal"/></svg><div><div class="wordmark">Harry´S</div><small>CONSOLA // ADMIN</small></div></div>
+            <nav class="navlinks"><a class="on" aria-current="page" href="#"><svg class="ico"><use href="#i-pulse"/></svg>Operación</a><a href="#"><svg class="ico"><use href="#i-receipt"/></svg>Órdenes</a><a href="#"><svg class="ico"><use href="#i-cash"/></svg>Venta directa</a><a href="#"><svg class="ico"><use href="#i-box"/></svg>Inventario</a><a href="#"><svg class="ico"><use href="#i-tag"/></svg>Remate</a><a href="#"><svg class="ico"><use href="#i-chart"/></svg>Finanzas</a><a href="#"><svg class="ico"><use href="#i-users"/></svg>Cuentas</a><a href="#"><svg class="ico"><use href="#i-more"/></svg>Más</a></nav>
+            <div class="navright"><div class="status-pill"><span class="dot"></span>ABIERTA</div><div class="avatar" title="Administrador · sesión segura">JM</div></div>
+          </header>
+          <div class="main">
+            <div class="pagebar">
+              <div class="title"><h1>Control de operación</h1><div class="subline">Lun 16 dic · abre 07:00 · cierra 15:30</div></div>
+              <div class="tools">
+                <div class="search"><svg class="ico"><use href="#i-search"/></svg>Código corto, nombre o usuario</div>
+                <button class="btn danger-outline"><svg class="ico"><use href="#i-pause"/></svg>Pausa de emergencia</button>
+              </div>
+            </div>
+            <div class="content">
+              <div class="kpis">
+                <div class="kpi plate"><div class="top"><span class="label">Recaudado hoy</span></div><div class="v">$1,284.00</div><div class="n">Efectivo $742 · tarjeta $318 · transf. $224</div></div>
+                <div class="kpi plate"><div class="top"><span class="label">Por entregar</span></div><div class="v">14</div><div class="n">9 compras · 3 apartados · 2 canjes</div></div>
+                <div class="kpi plate"><div class="top"><span class="label">Fiado por cobrar</span></div><div class="v">$310.00</div><div class="n">Informativo · 5 cuentas</div></div>
+                <div class="kpi plate alert"><div class="top"><span class="label visor">Alertas de stock</span></div><div class="v">03</div><div class="n">Barra de granola · vasos · servilletas</div></div>
+              </div>
+              <div class="split">
+                <div class="panel plate">
+                  <div class="panel-head"><h2>Órdenes por entregar</h2><div class="tools"><span class="tag crimson">Ventana 10:50</span><span class="tag neutral">Todas</span></div></div>
+                  <table>
+                    <thead><tr><th>Código</th><th>Cliente</th><th>Artículos</th><th>Ventana</th><th class="num">Total</th><th>Estado</th></tr></thead>
+                    <tbody>
+                      <tr class="hl"><td class="code">HR-7K4Q</td><td><b>Ana Martínez</b><small>@ana.mtz</small></td><td>4 líneas · 6 pzs</td><td class="mono">10:50<small>Compra</small></td><td class="num">$103.00<small>Pendiente</small></td><td><span class="tag steel">Confirmada</span></td></tr>
+                      <tr><td class="code">HR-9P2D</td><td><b>Luis Ortega</b><small>@lortega</small></td><td>2 líneas · 3 pzs</td><td class="mono">10:50<small>Compra</small></td><td class="num">$58.00<small>Pendiente</small></td><td><span class="tag steel">Confirmada</span></td></tr>
+                      <tr><td class="code">CJ-2H8R</td><td><b>Ana Martínez</b><small>@ana.mtz</small></td><td>Barra de granola × 2</td><td class="mono">10:50<small>Canje</small></td><td class="num">40 pts<small>Descontados</small></td><td><span class="tag steel">Confirmado</span></td></tr>
+                      <tr><td class="code">HR-4M7T</td><td><b>Sofía Ramos</b><small>@sofi.rr</small></td><td>1 línea · 2 pzs</td><td class="mono">10:50<small>Compra</small></td><td class="num">$45.00<small>Pendiente</small></td><td><span class="tag steel">Confirmada</span></td></tr>
+                      <tr><td class="code">HR-8C1N</td><td><b>Diego Peña</b><small>@dpena</small></td><td>3 líneas · 5 pzs</td><td class="mono">12:50<small>Apartado</small></td><td class="num">$96.00<small>Pendiente</small></td><td><span class="tag steel">Confirmada</span></td></tr>
+                      <tr><td class="code">HR-3M9P</td><td><b>Ana Martínez</b><small>@ana.mtz</small></td><td>2 líneas · 3 pzs</td><td class="mono">Vie 20 · 10:50<small>Pedido</small></td><td class="num">$62.00<small>Pendiente</small></td><td><span class="tag crimson">Reprogramado</span></td></tr>
+                    </tbody>
+                  </table>
+                  <div style="margin-top:auto;padding:14px 20px 18px;display:flex;gap:10px;box-shadow:inset 0 1px 0 var(--seam)">
+                    <button class="btn primary">Entregar y cobrar HR-7K4Q</button>
+                    <button class="btn outline">Editar antes de cobrar</button>
+                    <button class="btn ghost">Cancelar sin strike</button>
+                  </div>
+                </div>
+                <aside class="instr plate hud" aria-label="Ventanas del día">
+                  <div class="reactor"><div class="reticle" aria-hidden="true"></div><div><h2>Ventanas del día</h2><span class="label crimson">Telemetría de cupo</span></div></div>
+                  <div class="win past"><div class="row"><b>09:50 – 10:00</b><span class="tag neutral">Cerrada</span></div><div class="meter steel"><i style="width:75%"></i></div><span class="mono">9/12 · 1 pendiente</span></div>
+                  <div class="win now"><div class="row"><b>10:50 – 11:00</b><span class="tag crimson">En curso</span></div><div class="meter"><i style="width:58%"></i></div><span class="mono">7/12 · corte 10:40 · 5 por entregar</span></div>
+                  <div class="win"><div class="row"><b>12:50 – 13:00</b><span class="tag neutral">Apartados</span></div><div class="meter steel"><i style="width:33%"></i></div><span class="mono">4/12 · corte 12:40</span></div>
+                  <div class="win"><div class="row"><b>14:50 – 15:00</b><span class="tag neutral">Última</span></div><div class="meter steel"><i style="width:17%"></i></div><span class="mono">2/12 · corte 14:40</span></div>
+                  <div class="note dark"><svg class="ico"><use href="#i-clock"/></svg><span>Expiración automática entre 16:30 y 17:30. Las órdenes no recogidas suman 1 strike; los canjes no.</span></div>
+                </aside>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- A2 Venta directa -->
+      <div>
+        <p class="board-title">A2 · Venta directa</p>
+        <div class="desk">
+          <header class="adminnav" aria-label="Navegación administrativa">
+            <div class="brand"><svg class="seal" aria-hidden="true"><use href="#i-ronin-seal"/></svg><div><div class="wordmark">Harry´S</div><small>CONSOLA // ADMIN</small></div></div>
+            <nav class="navlinks"><a href="#"><svg class="ico"><use href="#i-pulse"/></svg>Operación</a><a href="#"><svg class="ico"><use href="#i-receipt"/></svg>Órdenes</a><a class="on" aria-current="page" href="#"><svg class="ico"><use href="#i-cash"/></svg>Venta directa</a><a href="#"><svg class="ico"><use href="#i-box"/></svg>Inventario</a><a href="#"><svg class="ico"><use href="#i-tag"/></svg>Remate</a><a href="#"><svg class="ico"><use href="#i-chart"/></svg>Finanzas</a><a href="#"><svg class="ico"><use href="#i-users"/></svg>Cuentas</a><a href="#"><svg class="ico"><use href="#i-more"/></svg>Más</a></nav>
+            <div class="navright"><div class="status-pill"><span class="dot"></span>ABIERTA</div><div class="avatar" title="Administrador · sesión segura">JM</div></div>
+          </header>
+          <div class="main">
+            <div class="content" style="padding:12px 28px 20px 32px">
+              <div class="split" style="grid-template-columns:minmax(0,1fr) 430px;gap:16px">
+                <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+                  <div class="pagebar" style="padding:8px 0 4px">
+                    <div class="title"><h1>Venta directa</h1><div class="subline">Cobro en físico · sin orden previa</div></div>
+                    <div class="tools"><div class="search" style="width:280px"><svg class="ico"><use href="#i-search"/></svg>Buscar producto</div></div>
+                  </div>
+                  <div class="chips"><span class="tag crimson">Todos</span><span class="tag neutral">Del día</span><span class="tag neutral">Snacks</span><span class="tag neutral">Bebidas</span><span class="tag neutral">Dulces</span><span class="tag danger">Remate</span></div>
+                  <div class="pgrid">
+                    <div class="pcell plate sel"><div class="media"><span class="mono">P-001</span><span class="tag steel">Del día</span></div><div class="body"><span class="name">Palomitas</span><div class="row"><span class="price">$25</span><span class="stock">Libre 18</span></div></div></div>
+                    <div class="pcell plate"><div class="media"><span class="mono">P-002</span><span class="tag steel">Del día</span></div><div class="body"><span class="name">Torta de jamón</span><div class="row"><span class="price">$45</span><span class="stock">Libre 6</span></div></div></div>
+                    <div class="pcell plate sel"><div class="media"><span class="mono">P-003</span></div><div class="body"><span class="name">Agua 600 ml</span><div class="row"><span class="price">$15</span><span class="stock">Libre 32</span></div></div></div>
+                    <div class="pcell plate"><div class="media"><span class="mono">P-004</span></div><div class="body"><span class="name">Jugo de naranja</span><div class="row"><span class="price">$22</span><span class="stock">Libre 9</span></div></div></div>
+                    <div class="pcell plate"><div class="media"><span class="mono">P-005</span></div><div class="body"><span class="name">Papas sal y limón</span><div class="row"><span class="price">$20</span><span class="stock">Libre 14</span></div></div></div>
+                    <div class="pcell plate"><div class="media"><span class="mono">P-006</span></div><div class="body"><span class="name">Barra de granola</span><div class="row"><span class="price">$14</span><span class="stock low">Libre 3 · bajo</span></div></div></div>
+                    <div class="pcell plate sel"><div class="media"><span class="mono">P-007</span><span class="tag danger">Remate</span></div><div class="body"><span class="name">Galletas de avena</span><div class="row"><span class="price">$12</span><span class="stock">Remate 6</span></div></div></div>
+                    <div class="pcell plate"><div class="media"><span class="mono">P-008</span></div><div class="body"><span class="name">Gomitas surtidas</span><div class="row"><span class="price">$16</span><span class="stock">Libre 11</span></div></div></div>
+                    <div class="pcell plate"><div class="media"><span class="mono">P-009</span></div><div class="body"><span class="name">Refresco 355 ml</span><div class="row"><span class="price">$18</span><span class="stock">Libre 20</span></div></div></div>
+                    <div class="pcell plate"><div class="media"><span class="mono">P-010</span></div><div class="body"><span class="name">Cacahuates</span><div class="row"><span class="price">$12</span><span class="stock">Libre 16</span></div></div></div>
+                    <div class="pcell plate"><div class="media"><span class="mono">P-011</span></div><div class="body"><span class="name">Chocolate</span><div class="row"><span class="price">$15</span><span class="stock">Libre 8</span></div></div></div>
+                    <div class="pcell plate"><div class="media"><span class="mono">P-012</span></div><div class="body"><span class="name">Té helado</span><div class="row"><span class="price">$20</span><span class="stock">Libre 7</span></div></div></div>
+                  </div>
+                  <div class="note warn"><svg class="ico"><use href="#i-alert"/></svg><span>Stock libre real = físico − reservado en órdenes y canjes activos. La venta directa no tiene tope de 5 piezas.</span></div>
+                </div>
+                <aside class="sale plate" aria-label="Venta actual">
+                  <div style="display:flex;justify-content:space-between;align-items:center"><h2>Venta actual</h2><span class="tag iron">VD-0416</span></div>
+                  <div class="seg"><span>Público general</span><span class="on">Cuenta verificada</span></div>
+                  <div class="cust plate"><div class="avatar">LO</div><div><b>Luis Ortega · @lortega</b><span class="mono">86 pts · fiado $45 / $200 · strikes compra 3/3</span></div></div>
+                  <div class="note dark" style="padding:9px 12px"><span>Compras bloqueadas por strikes: esta venta suma 1 de 3 para rehabilitar.</span></div>
+                  <div>
+                    <div class="sline"><div><b>Palomitas</b><small>$25 c/u · del día</small></div><div class="stepper"><span>−</span><span>3</span><span>+</span></div><span class="num">$75</span></div>
+                    <div class="sline"><div><b>Agua 600 ml</b><small>$15 c/u</small></div><div class="stepper"><span>−</span><span>6</span><span>+</span></div><span class="num">$90</span></div>
+                    <div class="sline"><div><b>Galletas de avena</b><small>Remate · 2 por $20</small></div><div class="stepper"><span>−</span><span>2</span><span>+</span></div><span class="num">$20</span></div>
+                  </div>
+                  <span class="label">Método de pago</span>
+                  <div class="seg"><span class="on">Efectivo</span><span>Tarjeta</span><span>Transf.</span><span>Fiado</span></div>
+                  <div class="total-row"><div><span class="label">Total · 11 piezas</span><div class="mono" style="font-size:12px;color:var(--crimson-bright);margin-top:4px">+18 pts · sobra $5</div></div><span class="big">$185.00</span></div>
+                  <button class="btn primary block">Cobrar y registrar</button>
+                  <div style="display:flex;gap:8px"><button class="btn ghost" style="flex:1">Descartar</button><button class="btn ghost" style="flex:1">Ventas de hoy</button></div>
+                  <span class="mono" style="font-size:12px;text-align:center;color:var(--silver-dark)">Anulable solo el mismo día · queda en bitácora</span>
+                </aside>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- A3 Inventario -->
+      <div>
+        <p class="board-title">A3 · Inventario y stock</p>
+        <div class="desk">
+          <header class="adminnav" aria-label="Navegación administrativa">
+            <div class="brand"><svg class="seal" aria-hidden="true"><use href="#i-ronin-seal"/></svg><div><div class="wordmark">Harry´S</div><small>CONSOLA // ADMIN</small></div></div>
+            <nav class="navlinks"><a href="#"><svg class="ico"><use href="#i-pulse"/></svg>Operación</a><a href="#"><svg class="ico"><use href="#i-receipt"/></svg>Órdenes</a><a href="#"><svg class="ico"><use href="#i-cash"/></svg>Venta directa</a><a class="on" aria-current="page" href="#"><svg class="ico"><use href="#i-box"/></svg>Inventario</a><a href="#"><svg class="ico"><use href="#i-tag"/></svg>Remate</a><a href="#"><svg class="ico"><use href="#i-chart"/></svg>Finanzas</a><a href="#"><svg class="ico"><use href="#i-users"/></svg>Cuentas</a><a href="#"><svg class="ico"><use href="#i-more"/></svg>Más</a></nav>
+            <div class="navright"><div class="status-pill"><span class="dot"></span>ABIERTA</div><div class="avatar" title="Administrador · sesión segura">JM</div></div>
+          </header>
+          <div class="main">
+            <div class="pagebar">
+              <div class="title"><h1>Inventario y stock</h1><div class="subline">Costo promedio ponderado · historial de movimientos</div></div>
+              <div class="tools"><div class="search"><svg class="ico"><use href="#i-search"/></svg>Buscar producto o insumo</div><button class="btn primary"><svg class="ico"><use href="#i-plus"/></svg>Registrar entrada</button></div>
+            </div>
+            <div class="content">
+              <div class="split" style="grid-template-columns:minmax(0,1fr) 340px">
+                <div class="panel plate">
+                  <div class="tabs"><span class="on">Comerciales · 24</span><span>Insumos vinculados · 6</span><span>Consumibles menores · 4</span><span>Movimientos</span></div>
+                  <table>
+                    <thead><tr><th>Producto</th><th>Categoría</th><th class="num">Físico</th><th class="num">Reservado</th><th class="num">Libre</th><th class="num">Costo prom.</th><th class="num">Umbral</th><th>Estado</th></tr></thead>
+                    <tbody>
+                      <tr><td><b>Palomitas</b><small>P-001 · del día · insumos vinculados</small></td><td>Preparados</td><td class="num">26</td><td class="num">8</td><td class="num">18</td><td class="num">$9.40</td><td class="num">5</td><td><span class="tag steel">Del día</span></td></tr>
+                      <tr><td><b>Torta de jamón</b><small>P-002 · del día · bajo demanda 10/día</small></td><td>Preparados</td><td class="num">9</td><td class="num">3</td><td class="num">6</td><td class="num">$24.10</td><td class="num">3</td><td><span class="tag steel">Del día</span></td></tr>
+                      <tr><td><b>Agua 600 ml</b><small>P-003 · paquete 24 pzs</small></td><td>Bebidas</td><td class="num">35</td><td class="num">3</td><td class="num">32</td><td class="num">$6.25</td><td class="num">10</td><td><span class="tag ok">OK</span></td></tr>
+                      <tr><td><b>Jugo de naranja</b><small>P-004</small></td><td>Bebidas</td><td class="num">11</td><td class="num">2</td><td class="num">9</td><td class="num">$12.80</td><td class="num">6</td><td><span class="tag ok">OK</span></td></tr>
+                      <tr class="hl"><td><b>Barra de granola</b><small>P-006 · entrada por mix</small></td><td>Snacks</td><td class="num">5</td><td class="num">2</td><td class="num">3</td><td class="num">$7.35</td><td class="num">6</td><td><span class="tag danger">Bajo</span></td></tr>
+                      <tr><td><b>Galletas de avena</b><small>P-007 · regular 14 · remate 6</small></td><td>Snacks</td><td class="num">23</td><td class="num">3</td><td class="num">20</td><td class="num">$8.90</td><td class="num">6</td><td><span class="tag crimson">Remate</span></td></tr>
+                      <tr><td><b>Gomitas surtidas</b><small>P-008 · no genera puntos</small></td><td>Dulces</td><td class="num">11</td><td class="num">0</td><td class="num">11</td><td class="num">$9.10</td><td class="num">4</td><td><span class="tag ok">OK</span></td></tr>
+                      <tr><td><b>Refresco 355 ml</b><small>P-009 · desactivado sin borrar</small></td><td>Bebidas</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">$10.50</td><td class="num">8</td><td><span class="tag neutral">Inactivo</span></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="side">
+                  <div class="panel plate" style="padding:0 18px 8px">
+                    <div class="panel-head" style="padding:14px 0 10px"><h2>Alertas</h2><span class="tag danger">3 activas</span></div>
+                    <div class="alert-row"><div><b>Barra de granola</b><span class="mono">Libre 3 · umbral 6</span></div><span class="tag danger">Comercial</span></div>
+                    <div class="alert-row"><div><b>Vasos 12 oz</b><span class="mono">14 pzs · rinde ~14 palomitas</span></div><span class="tag crimson">Insumo</span></div>
+                    <div class="alert-row" style="border:0"><div><b>Servilletas</b><span class="mono">1 paquete · solo control</span></div><span class="tag neutral">Consumible</span></div>
+                  </div>
+                  <div class="instr plate">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Galletas de avena</h2><span class="tag crimson">Remate · 1 activa</span></div>
+                    <div class="stat3">
+                      <div><span class="label">Sub-stock</span><div class="v">6</div></div>
+                      <div><span class="label">Precio</span><div class="v">$12</div></div>
+                      <div><span class="label">Promo</span><div class="v" style="color:var(--crimson-bright)">2 × $20</div></div>
+                    </div>
+                    <span style="font-size:12px;color:var(--silver-dark)">Solo unidades aptas para consumo. Los canjes nunca toman del remate.</span>
+                  </div>
+                  <div class="panel plate" style="padding:14px 18px 18px;gap:10px">
+                    <span class="label">Movimientos rápidos</span>
+                    <div class="actions-grid">
+                      <button class="btn outline">Entrada paquete</button><button class="btn outline">Entrada mix</button>
+                      <button class="btn outline">Baja por merma</button><button class="btn outline">Autoconsumo</button>
+                    </div>
+                    <button class="btn secondary block">Ajuste por conteo físico</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- A4 Finanzas -->
+      <div>
+        <p class="board-title">A4 · Finanzas — ganancia real</p>
+        <div class="desk">
+          <header class="adminnav" aria-label="Navegación administrativa">
+            <div class="brand"><svg class="seal" aria-hidden="true"><use href="#i-ronin-seal"/></svg><div><div class="wordmark">Harry´S</div><small>CONSOLA // ADMIN</small></div></div>
+            <nav class="navlinks"><a href="#"><svg class="ico"><use href="#i-pulse"/></svg>Operación</a><a href="#"><svg class="ico"><use href="#i-receipt"/></svg>Órdenes</a><a href="#"><svg class="ico"><use href="#i-cash"/></svg>Venta directa</a><a href="#"><svg class="ico"><use href="#i-box"/></svg>Inventario</a><a href="#"><svg class="ico"><use href="#i-tag"/></svg>Remate</a><a class="on" aria-current="page" href="#"><svg class="ico"><use href="#i-chart"/></svg>Finanzas</a><a href="#"><svg class="ico"><use href="#i-users"/></svg>Cuentas</a><a href="#"><svg class="ico"><use href="#i-more"/></svg>Más</a></nav>
+            <div class="navright"><div class="status-pill"><span class="dot"></span>ABIERTA</div><div class="avatar" title="Administrador · sesión segura">JM</div></div>
+          </header>
+          <div class="main">
+            <div class="pagebar">
+              <div class="title"><h1>Recaudación real</h1><div class="subline">Semana lun 9 – vie 13 dic · cifras en MXN</div></div>
+              <div class="tools"><div class="seg" style="width:300px"><span>Hoy</span><span class="on">Semana</span><span>Mes</span></div></div>
+            </div>
+            <div class="content">
+              <div class="fin">
+                <div class="panel plate">
+                  <div class="panel-head"><h2>Ganancia del periodo</h2><span class="tag neutral">Costo congelado por línea</span></div>
+                  <div class="lrow"><div>Total recaudado<small>Ingresos efectivamente cobrados (incluye fiados liquidados)</small></div><span class="v">$6,842.00</span></div>
+                  <div class="lrow"><div>Costo de lo vendido (COGS)<small>Promedio ponderado de unidades cobradas</small></div><span class="v neg">−$3,915.40</span></div>
+                  <div class="lrow"><div>Costo de recompensas canjeadas<small>Canjes entregados en el periodo</small></div><span class="v neg">−$186.20</span></div>
+                  <div class="lrow"><div>Pérdida por incobrables<small>Fiados condonados en el periodo</small></div><span class="v neg">−$42.50</span></div>
+                  <div class="lrow net"><div><span class="label crimson">Ganancia neta real</span><small style="margin-top:4px">Recaudado − COGS − recompensas − incobrables</small></div><span class="v">$2,697.90</span></div>
+                  <div class="lrow info"><div>Pérdida por merma<small>Rubro informativo, fuera de la ganancia neta</small></div><span class="v">$118.60</span></div>
+                  <div class="lrow info" style="border:0"><div>Fiado / por cobrar<small>Se contabiliza al liquidarse</small></div><span class="v">$310.00</span></div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:14px;min-height:0">
+                  <div class="panel plate">
+                    <div class="panel-head"><h2>Métodos cobrados</h2><span class="tag neutral">Semana</span></div>
+                    <div class="method"><div class="row"><span>Efectivo</span><b class="mono">$3,986.00 · 58%</b></div><div class="meter"><i style="width:58%"></i></div></div>
+                    <div class="method"><div class="row"><span>Tarjeta en terminal</span><b class="mono">$1,712.00 · 25%</b></div><div class="meter steel"><i style="width:25%"></i></div></div>
+                    <div class="method" style="padding-bottom:16px"><div class="row"><span>Transferencia</span><b class="mono">$1,144.00 · 17%</b></div><div class="meter steel"><i style="width:17%"></i></div></div>
+                  </div>
+                  <div class="panel plate">
+                    <div class="panel-head"><h2>Rotación</h2><span class="tag neutral">Por piezas</span></div>
+                    <div class="rank">
+                      <div><span class="label" style="color:var(--ok-light)">Más vendidos</span><ol><li>Palomitas <span>142</span></li><li>Agua 600 ml <span>118</span></li><li>Torta de jamón <span>64</span></li><li>Papas sal y limón <span>58</span></li></ol></div>
+                      <div><span class="label visor">Menos vendidos</span><ol><li>Té helado <span>4</span></li><li>Chocolate <span>6</span></li><li>Cacahuates <span>9</span></li><li>Gomitas surtidas <span>11</span></li></ol></div>
+                    </div>
+                  </div>
+                  <div class="note warn"><svg class="ico"><use href="#i-alert"/></svg><span>Sin exportación a Excel/PDF ni gráficas avanzadas (fuera de alcance). Los fiados entran a recaudado y COGS el día que se liquidan.</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ================= PWA ================= -->
+  <section>
+    <p class="board-title">Admin · PWA 390</p>
+    <div class="boards">
+
+      <!-- AM1 Operación -->
+      <div>
+        <p class="board-title">AM1 · Operación</p>
+        <div class="phone">
+          <div class="sbar"><span>10:41</span><span class="mono">5G 87%</span></div>
+          <div class="phead">
+            <div class="top"><div style="display:flex;align-items:center;gap:10px"><svg class="seal sm" aria-hidden="true"><use href="#i-ronin-seal"/></svg><div><div class="title">Harry´S</div><div class="sub" style="color:var(--crimson-bright)">CONSOLA // ADMIN</div></div></div><button class="btn danger-outline" style="min-height:38px;padding:0 14px"><svg class="ico" style="width:16px;height:16px"><use href="#i-pause"/></svg>Pausa</button></div>
+            <div class="strip"><span class="dot"></span>ABIERTA <span>Ventana 10:50 · 7/12 · corte pasado</span></div>
+          </div>
+          <div class="pbody">
+            <div class="kpi2">
+              <div class="kpi plate"><span class="label">Recaudado</span><div class="v">$1,284</div></div>
+              <div class="kpi plate"><span class="label">Por entregar</span><div class="v">14</div></div>
+              <div class="kpi plate"><span class="label">Fiado</span><div class="v">$310</div></div>
+              <div class="kpi plate alert"><span class="label visor">Alertas</span><div class="v">03</div></div>
+            </div>
+            <div class="search" style="width:auto"><svg class="ico"><use href="#i-search"/></svg>Código, nombre o usuario</div>
+            <span class="label crimson">Ventana 10:50 · 5 por entregar</span>
+            <div class="ocard plate hl"><div class="row"><span class="code">HR-7K4Q</span><span class="tag steel">Confirmada</span></div><b>Ana Martínez · @ana.mtz</b><span class="meta">4 líneas · 6 piezas</span><div class="row"><span class="mono" style="font-size:12px;color:var(--muted)">Compra · 10:50</span><b class="mono">$103.00</b></div></div>
+            <div class="ocard plate"><div class="row"><span class="code">HR-9P2D</span><span class="tag steel">Confirmada</span></div><b>Luis Ortega · @lortega</b><span class="meta">2 líneas · 3 piezas</span><div class="row"><span class="mono" style="font-size:12px;color:var(--muted)">Compra · 10:50</span><b class="mono">$58.00</b></div></div>
+          </div>
+          <nav class="bnav"><a class="on" href="#"><svg class="ico"><use href="#i-pulse"/></svg>Operación</a><a href="#"><svg class="ico"><use href="#i-cash"/></svg>Venta</a><a href="#"><svg class="ico"><use href="#i-box"/></svg>Inventario</a><a href="#"><svg class="ico"><use href="#i-chart"/></svg>Finanzas</a><a href="#"><svg class="ico"><use href="#i-more"/></svg>Más</a></nav>
+        </div>
+      </div>
+
+      <!-- AM2 Cobrar y entregar -->
+      <div>
+        <p class="board-title">AM2 · Cobrar y entregar</p>
+        <div class="phone">
+          <div class="sbar"><span>10:52</span><span class="mono">5G 86%</span></div>
+          <div class="phead">
+            <div class="top" style="justify-content:flex-start;gap:14px"><svg class="ico" style="width:24px;height:24px"><use href="#i-back"/></svg><div><div class="title mono" style="font-size:28px;color:var(--white-dark);letter-spacing:.08em">HR-7K4Q</div><div class="sub">ANA MARTÍNEZ · @ANA.MTZ · COMPRA 10:50</div></div></div>
+          </div>
+          <div class="pbody" style="gap:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="label crimson">Editar antes de cobrar</span><span class="tag steel">Confirmada</span></div>
+            <div class="pline plate"><div><b>Palomitas</b><small>Del día · $25 congelado</small></div><div class="stepper"><span>−</span><span>2</span><span>+</span></div><span class="num">$50</span></div>
+            <div class="pline plate"><div><b>Agua 600 ml</b><small>$15 congelado</small></div><div class="stepper"><span>−</span><span>1</span><span>+</span></div><span class="num">$15</span></div>
+            <div class="pline plate"><div><b>Galletas · Remate</b><small>2 por $20 congelado</small></div><div class="stepper"><span>−</span><span>2</span><span>+</span></div><span class="num">$20</span></div>
+            <div class="pline plate flag"><div><b>Galletas de avena</b><small>$18 · sin equivalente de igual precio</small></div><span class="tag danger">Retirar</span><span class="num" style="text-decoration:line-through;color:var(--muted)">$18</span></div>
+            <div style="display:flex;gap:8px"><button class="btn outline" style="flex:1;min-height:40px"><svg class="ico"><use href="#i-swap"/></svg>Sustituir</button><button class="btn outline" style="flex:1;min-height:40px"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button></div>
+            <span class="label">Método de pago</span>
+            <div class="seg"><span class="on">Efectivo</span><span>Tarjeta</span><span>Transf.</span><span>Fiado</span></div>
+            <div class="note dark"><span>Fiado disponible: $200 de límite, adeudo $0. Sin abonos parciales.</span></div>
+            <button class="btn danger-outline block" style="min-height:40px">Cancelar sin strike</button>
+          </div>
+          <div class="paybar"><div><span class="label">Total recalculado</span><div class="big">$85.00</div></div><button class="btn primary"><svg class="ico"><use href="#i-check"/></svg>Entregar y cobrar</button></div>
+        </div>
+      </div>
+
+      <!-- AM3 Venta directa -->
+      <div>
+        <p class="board-title">AM3 · Venta directa</p>
+        <div class="phone">
+          <div class="sbar"><span>11:06</span><span class="mono">5G 84%</span></div>
+          <div class="phead">
+            <div class="top"><div><div class="title">Venta directa</div><div class="sub">COBRO EN FÍSICO</div></div><span class="tag iron">VD-0417</span></div>
+            <div class="seg"><span class="on">Público general</span><span>Cuenta</span></div>
+          </div>
+          <div class="pbody" style="gap:8px">
+            <div class="search" style="width:auto"><svg class="ico"><use href="#i-search"/></svg>Buscar producto</div>
+            <div class="mgrid">
+              <div class="mcell plate sel"><b>Palomitas</b><div class="row"><span class="price">$25</span><span class="stock">Libre 15</span></div></div>
+              <div class="mcell plate"><b>Torta de jamón</b><div class="row"><span class="price">$45</span><span class="stock">Libre 6</span></div></div>
+              <div class="mcell plate sel"><b>Agua 600 ml</b><div class="row"><span class="price">$15</span><span class="stock">Libre 26</span></div></div>
+              <div class="mcell plate"><b>Jugo de naranja</b><div class="row"><span class="price">$22</span><span class="stock">Libre 9</span></div></div>
+              <div class="mcell plate"><b>Galletas · Remate</b><div class="row"><span class="price">$12</span><span class="stock">Remate 4</span></div></div>
+              <div class="mcell plate"><b>Papas sal y limón</b><div class="row"><span class="price">$20</span><span class="stock">Libre 14</span></div></div>
+            </div>
+            <span class="label crimson">Venta actual · 8 piezas</span>
+            <div class="pline plate"><div><b>Palomitas</b><small>$25 c/u</small></div><div class="stepper"><span>−</span><span>2</span><span>+</span></div><span class="num">$50</span></div>
+            <div class="pline plate"><div><b>Agua 600 ml</b><small>$15 c/u · sin tope de 5</small></div><div class="stepper"><span>−</span><span>6</span><span>+</span></div><span class="num">$90</span></div>
+            <div class="seg"><span class="on">Efectivo</span><span>Tarjeta</span><span>Transf.</span><span class="off">Fiado</span></div>
+            <span style="font-size:12px;color:var(--muted);line-height:1.3">Público general: solo contado, sin puntos ni fiado.</span>
+          </div>
+          <div class="paybar"><div><span class="label">Total</span><div class="big">$140.00</div></div><button class="btn primary">Cobrar</button></div>
+          <nav class="bnav"><a href="#"><svg class="ico"><use href="#i-pulse"/></svg>Operación</a><a class="on" href="#"><svg class="ico"><use href="#i-cash"/></svg>Venta</a><a href="#"><svg class="ico"><use href="#i-box"/></svg>Inventario</a><a href="#"><svg class="ico"><use href="#i-chart"/></svg>Finanzas</a><a href="#"><svg class="ico"><use href="#i-more"/></svg>Más</a></nav>
+        </div>
+      </div>
+
+      <!-- AM4 Finanzas -->
+      <div>
+        <p class="board-title">AM4 · Finanzas</p>
+        <div class="phone">
+          <div class="sbar"><span>15:44</span><span class="mono">5G 61%</span></div>
+          <div class="phead">
+            <div class="top"><div><div class="title">Recaudación</div><div class="sub">SEMANA 9–13 DIC · MXN</div></div></div>
+            <div class="seg"><span>Hoy</span><span class="on">Semana</span><span>Mes</span></div>
+          </div>
+          <div class="pbody" style="gap:0;padding:0">
+            <div class="lrow"><div>Total recaudado</div><span class="v">$6,842.00</span></div>
+            <div class="lrow"><div>COGS</div><span class="v neg">−$3,915.40</span></div>
+            <div class="lrow"><div>Recompensas canjeadas</div><span class="v neg">−$186.20</span></div>
+            <div class="lrow"><div>Incobrables</div><span class="v neg">−$42.50</span></div>
+            <div class="lrow net"><div><span class="label crimson">Ganancia neta real</span></div><span class="v" style="font-size:38px">$2,697.90</span></div>
+            <div class="lrow info"><div>Pérdida por merma<small>Informativo</small></div><span class="v">$118.60</span></div>
+            <div class="lrow info"><div>Fiado por cobrar<small>Informativo</small></div><span class="v">$310.00</span></div>
+            <div style="padding:14px 16px;display:grid;gap:10px">
+              <span class="label">Métodos cobrados</span>
+              <div class="method" style="padding:0"><div class="row"><span>Efectivo</span><b class="mono">58%</b></div><div class="meter"><i style="width:58%"></i></div></div>
+              <div class="method" style="padding:0"><div class="row"><span>Tarjeta</span><b class="mono">25%</b></div><div class="meter steel"><i style="width:25%"></i></div></div>
+              <div class="method" style="padding:0"><div class="row"><span>Transferencia</span><b class="mono">17%</b></div><div class="meter steel"><i style="width:17%"></i></div></div>
+            </div>
+          </div>
+          <nav class="bnav"><a href="#"><svg class="ico"><use href="#i-pulse"/></svg>Operación</a><a href="#"><svg class="ico"><use href="#i-cash"/></svg>Venta</a><a href="#"><svg class="ico"><use href="#i-box"/></svg>Inventario</a><a class="on" href="#"><svg class="ico"><use href="#i-chart"/></svg>Finanzas</a><a href="#"><svg class="ico"><use href="#i-more"/></svg>Más</a></nav>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</main>
+</body>
+</html>
