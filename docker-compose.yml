@@ -1,0 +1,105 @@
+# Harry'S - local development environment (ADR-06: one container per service).
+#
+#   docker compose up -d                 -> postgres + mailpit (run api/frontend on the host)
+#   docker compose --profile app up -d   -> also api (dotnet watch) + frontend (Vite HMR)
+#
+# Every port is published on 127.0.0.1 only. Requires a .env file copied from .env.example.
+
+name: harrys
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      HARRYS_OWNER_PASSWORD: ${HARRYS_OWNER_PASSWORD:?set HARRYS_OWNER_PASSWORD in .env}
+      HARRYS_APP_PASSWORD: ${HARRYS_APP_PASSWORD:?set HARRYS_APP_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18 images keep their data under /var/lib/postgresql/<major>/docker.
+      - pgdata_dev:/var/lib/postgresql
+      - ./database/dev-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    restart: unless-stopped
+    environment:
+      TZ: America/Mexico_City
+      MP_MAX_MESSAGES: 500
+    ports:
+      - "127.0.0.1:1025:1025"   # SMTP
+      - "127.0.0.1:8025:8025"   # Web UI
+
+  api:
+    profiles: ["app"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+      DOTNET_USE_POLLING_FILE_WATCHER: "true"
+      TZ: ${TZ:-America/Mexico_City}
+      APP__TIMEZONE: ${APP__TIMEZONE:-America/Mexico_City}
+      APP__MEDIA_ROOT: /app/media
+      APP__KEYS_ROOT: /app/keys
+      AUTH__COOKIE_SECURE: ${AUTH__COOKIE_SECURE:-true}
+      CONNECTION_STRINGS__DEFAULT: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=harrys_app;Password=${HARRYS_APP_PASSWORD}"
+      CONNECTION_STRINGS__MIGRATIONS: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=harrys_owner;Password=${HARRYS_OWNER_PASSWORD}"
+      SMTP__PROVIDERS__0__NAME: mailpit
+      SMTP__PROVIDERS__0__HOST: mailpit
+      SMTP__PROVIDERS__0__PORT: "1025"
+      SMTP__PROVIDERS__0__USE_STARTTLS: "false"
+      SMTP__PROVIDERS__0__DAILY_LIMIT: "10000"
+      SMTP__PROVIDERS__0__MONTHLY_LIMIT: "100000"
+      SMTP__PROVIDERS__0__QUOTA_RESET: "00:00"
+      SMTP__P1_RESERVE: "50"
+      SMTP__FROM: ${SMTP__FROM:-no-reply@harrys.local}
+      SMTP__FROM_NAME: ${SMTP__FROM_NAME:-Harry'S}
+      ADMIN_SEED__EMAIL: ${ADMIN_SEED__EMAIL:?set ADMIN_SEED__EMAIL in .env}
+      ADMIN_SEED__USERNAME: ${ADMIN_SEED__USERNAME:?set ADMIN_SEED__USERNAME in .env}
+      ADMIN_SEED__PASSWORD: ${ADMIN_SEED__PASSWORD:?set ADMIN_SEED__PASSWORD in .env}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./backend:/src
+      - nuget_cache:/home/app/.nuget/packages
+      - media_dev:/app/media
+      - keys_dev:/app/keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  frontend:
+    profiles: ["app"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    environment:
+      VITE_API_PROXY_TARGET: http://api:8080
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    depends_on:
+      - api
+
+volumes:
+  pgdata_dev:
+  nuget_cache:
+  media_dev:
+  keys_dev:
+  frontend_node_modules:
