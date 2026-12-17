@@ -1,2 +1,44 @@
 # Local AI runtime state
 .atl/
+
+# Environment variables and local secrets (LFPDPPP / PS-30)
+.env
+.env.*
+!.env.example
+appsettings.Development.json
+
+
+# Secrets and local configuration (never commit; use .env.example)
+.env
+.env.*
+!.env.example
+**/appsettings.Development.json
+secrets/
+*.pfx
+*.pem
+*.key
+keys/
+
+# .NET build output
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Frontend
+node_modules/
+dist/
+dev-dist/
+coverage/
+playwright-report/
+test-results/
+
+# Runtime data and backups
+media/
+*.dump
+*.age
+
+# OS / editor
+.DS_Store
+Thumbs.db
