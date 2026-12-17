@@ -29,6 +29,20 @@
       "tradeoff": "3 vistas desktop (catálogo en abanico con carrito, comprobante con código corto, cuenta) y 4 PWA (catálogo en abanico ↔ tu orden, comprobante, recompensas, modo sin conexión) con el lenguaje visual depurado del admin 03. El catálogo es un abanico interactivo: imagen central y laterales en semicírculo; tocar una lateral la centra, tocar la central agrega 1 pieza y lleva al carrito, donde se ajustan cantidades (tope de 5 piezas, RN-07) y se vuelve a agregar más productos. Imágenes esperadas en img/productos/<sku>.webp; mientras no existan se muestra un placeholder. Reemplaza visualmente a la tienda clara de Figma.",
       "width": 1440,
       "height": 900
+    },
+    {
+      "file": "05-admin-gipsy-claro.html",
+      "title": "Panel de administración — Modo claro Gipsy Danger (desktop + PWA)",
+      "tradeoff": "Variante en modo claro sobre lienzo hueso (#f4f0e5) que conserva el casco naval (#11263b) en barra superior y las placas blindadas (#0f2134) / contenedores void (#060e18) para datos y controles, ajustando tintas de alto contraste WCAG AA (≥4.5:1) para elementos directos sobre hueso.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "06-tienda-gipsy-claro.html",
+      "title": "Tienda — Modo claro Gipsy Danger (desktop + PWA, catálogo en abanico)",
+      "tradeoff": "Variante en modo claro sobre lienzo hueso (#f4f0e5) de la tienda con abanico interactivo (T1 y M1), comprobante, cuenta, recompensas y modo sin conexión. Preserva el casco naval y los paneles blindados oscuros mientras adapta tipografías, chips, medidores y botones sobre hueso a contraste WCAG AA (≥4.5:1).",
+      "width": 1440,
+      "height": 900
     }
   ]
 }
