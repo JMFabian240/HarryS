@@ -15,6 +15,20 @@
       "tradeoff": "Prioriza densidad, comparación y acciones operativas en el primer viewport; sacrifica amplitud editorial para acelerar el trabajo repetido del administrador.",
       "width": 1440,
       "height": 900
+    },
+    {
+      "file": "03-admin-gipsy.html",
+      "title": "Panel de administración — pantallas desktop y PWA",
+      "tradeoff": "4 vistas desktop (topbar de navegación) y 4 PWA (topbar + bottom navigation) estáticas del admin. Conserva la paleta Gipsy, pero cambia el lenguaje visual a dieselpunk industrial + neón cyberpunk + HUD mecha/kaiju: versión depurada y minimalista: superficies planas con un solo bisel, líneas holográficas finas tipo HUD de piloto Jaeger (cian 8ee8ff con brillo sutil), retícula y corchetes de 1 px solo en paneles clave, ámbar reservado para acciones y totales, una única franja de peligro en la barra de cobro, íconos angulares y tipografías Big Shoulders Stencil / Chakra Petch / JetBrains Mono. Diverge de la tienda en Figma, que mantiene el estilo hueso claro.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-tienda-gipsy.html",
+      "title": "Tienda — pantallas desktop y PWA (estilo HUD Jaeger)",
+      "tradeoff": "3 vistas desktop (catálogo en abanico con carrito, comprobante con código corto, cuenta) y 4 PWA (catálogo en abanico ↔ tu orden, comprobante, recompensas, modo sin conexión) con el lenguaje visual depurado del admin 03. El catálogo es un abanico interactivo: imagen central y laterales en semicírculo; tocar una lateral la centra, tocar la central agrega 1 pieza y lleva al carrito, donde se ajustan cantidades (tope de 5 piezas, RN-07) y se vuelve a agregar más productos. Imágenes esperadas en img/productos/<sku>.webp; mientras no existan se muestra un placeholder. Reemplaza visualmente a la tienda clara de Figma.",
+      "width": 1440,
+      "height": 900
     }
   ]
 }
