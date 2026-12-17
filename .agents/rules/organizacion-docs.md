@@ -8,7 +8,7 @@ description: "Aplica siempre que se cree, mueva o reorganice cualquier archivo M
 Todo archivo Markdown (`.md`) o diagrama nuevo o reorganizado dentro de `docs/` en **Harry´S** debe ubicarse según su naturaleza temática y mantener enlaces válidos en el repositorio:
 
 1. **Raíz de `docs/` (solo documentos rectores únicos):**
-   * Únicamente los documentos transversales únicos permanecen en la raíz de `docs/`: `alcance-harrys.md` (congelado v2.9), `arquitectura-harrys.md`, `stack-tecnologico-harrys.md` y los futuros documentos rectores únicos como `modelo-datos.md`, `maquinas-de-estado.md`, `plan-pruebas.md` y `README.md`.
+   * Únicamente los documentos transversales únicos permanecen en la raíz de `docs/`: `alcance-harrys.md` (congelado v2.12), `arquitectura-harrys.md`, `stack-tecnologico-harrys.md`, `politica-seguridad-harrys.md` y los futuros documentos rectores únicos como `modelo-datos.md`, `maquinas-de-estado.md`, `plan-pruebas.md` y `README.md`.
    * Un documento nuevo solo debe colocarse en la raíz si es un documento rector único del sistema y no pertenece a ninguna familia temática ni es reporte/informe.
    * Los prototipos visuales y su `design.json` viven fuera de `docs/` en `design/harrys-gipsy/` (salvo que el usuario decida migrarlos).
 
@@ -28,6 +28,7 @@ Todo archivo Markdown (`.md`) o diagrama nuevo o reorganizado dentro de `docs/` 
      * `docs/reportes/codigo/` — Auditorías de calidad de código, pruebas, concurrencia o rendimiento.
      * `docs/reportes/diseno/` — Auditorías visuales y de accesibilidad.
      * `docs/reportes/informes/` — Informes de cambios, análisis técnicos y comparativas entre versiones.
+     * `docs/reportes/documentacion/` — Auditorías de sincronización y consistencia de los documentos rectores.
      * Si surge un tipo distinto, crear su subcarpeta descriptiva en minúsculas (`kebab-case`) dentro de `docs/reportes/`.
    * Para cualquier auditoría aplican además las reglas de inmutabilidad (*append-only*) y nomenclatura de [auditorias-docs.md](./auditorias-docs.md).
 

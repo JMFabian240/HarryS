@@ -10,12 +10,12 @@ Cada *skill* o regla implementa y respeta las fuentes de verdad oficiales del pr
 
 | Área | Fuentes de Verdad | Skill / Regla Encargada |
 | :--- | :--- | :--- |
-| **Alcance y Reglas de Negocio** | `docs/alcance-harrys.md` (v2.9 congelada: `RN-01`–`RN-27`, `CA-01`–`CA-09`, entregas 1–3 y exclusiones de sección 4) | Todas las *skills* deben respetarlo sin contradicciones |
+| **Alcance y Reglas de Negocio** | `docs/alcance-harrys.md` (v2.12 congelada: `RN-01`–`RN-27`, `CA-01`–`CA-09`, entregas 1–3 y exclusiones de sección 4) | Todas las *skills* deben respetarlo sin contradicciones |
 | **Diseño Visual y UI/UX** | `design/harrys-gipsy/design.json`, `01-tienda.html`, `02-admin.html`, `docs/alcance-harrys.md` | `impeccable` |
 | **Ingeniería de Requisitos (`RF` / `RNF`)** | `docs/alcance-harrys.md` → `docs/requisitos/` | `ooad-generador-requisitos` |
 | **Diagramas de Clases UML** | `docs/alcance-harrys.md`, `docs/arquitectura-harrys.md` y futuro `docs/maquinas-de-estado.md` → `docs/diagramas-uml/` | `plantuml-diagrama-clases` |
 | **Diagramas de Robustez y Secuencia** | `docs/alcance-harrys.md`, `design/harrys-gipsy/`, futuros casos de uso y `docs/api/` → `docs/diagramas-uml/` | `plantuml-diagrama-robustez`, `plantuml-diagrama-secuencia` |
-| **Seguridad** | `docs/alcance-harrys.md` (`RN-01`, `RN-02`, `RN-27`, Sec. 3.7 `LFPDPPP`/ARCO) | `security-audit` |
+| **Seguridad** | `docs/alcance-harrys.md` (`RN-01`, `RN-02`, `RN-27`, Sec. 3.7 `LFPDPPP`/ARCO) y `docs/politica-seguridad-harrys.md` (`PS-xx`, incluida la verificación en dos pasos por dispositivo) | `security-audit` |
 | **Control de Versiones** | `AGENTS.md` (autorización humana estricta para commit/push) | `git-workflow` |
 | **Auditorías** | `.agents/rules/auditorias-docs.md` → `docs/reportes/<tipo>/` | `auditorias-docs` (regla) |
 | **Flujos de Trabajo** | `.agents/rules/workflow-docs.md` → `docs/workflow/` | `workflow-docs` (regla) |
@@ -28,7 +28,7 @@ Cada *skill* o regla implementa y respeta las fuentes de verdad oficiales del pr
 Cuando dos o más guías coincidan sobre una misma pantalla, artefacto o flujo, aplica este orden de prioridad:
 
 1. **Alcance y Reglas de Negocio (`docs/alcance-harrys.md`, Máxima prioridad):**
-   - Ninguna vista, requerimiento, diagrama o prueba puede contradecir `RN-01`–`RN-27` ni introducir funcionalidades listadas en la **Sección 4 (Fuera del Alcance)** (por ejemplo: pagos en línea, códigos QR o de barras, correos promocionales, 2FA por login, push nativas, WhatsApp/SMS, OAuth, CFDI o múltiples administradores).
+   - Ninguna vista, requerimiento, diagrama o prueba puede contradecir `RN-01`–`RN-27` ni introducir funcionalidades listadas en la **Sección 4 (Fuera del Alcance)** (por ejemplo: pagos en línea, códigos QR o de barras, correos promocionales, segundo factor en cada inicio de sesión desde un dispositivo verificado, push nativas, WhatsApp/SMS, OAuth, CFDI o múltiples administradores).
 2. **Diseño Visual y Experiencia (`impeccable`):**
    - Respeta el *brief* visual establecido en `design/harrys-gipsy/design.json` y sus prototipos (`01-tienda.html` público editorial y `02-admin.html` consola operativa densa; paleta acero naval `#11263b`, medianoche `#0b1826`, hueso `#f4f0e5`, núcleo ámbar `#ffae55`, cian `#79cfd1`).
    - **Límites de dominio:** `impeccable` no puede alterar las etiquetas obligatorias de estado de tienda (**Abierta**, **Fuera de horario (Solo pedidos)**, **Cerrada / Modo consulta**), el aviso de modo offline (*"Actualizado el [fecha y hora]"*), los avisos de cancelación y gracia de 5 min previos a confirmar, el aviso de privacidad (`LFPDPPP`), ni sacrificar legibilidad operativa desde `360px` o contraste WCAG AA.
@@ -40,7 +40,7 @@ Cuando dos o más guías coincidan sobre una misma pantalla, artefacto o flujo, 
    - Secuencia UML 2.5.1 en `docs/diagramas-uml/diagramas-de-secuencia/SDNN_<tema>.puml` (`autonumber`, guardas, región `critical` atómica y correo asíncrono no bloqueante verificados con `check_sequence.py`).
    - Ningún diagrama puede inventar entidades ni incluir funcionalidades excluidas en la Sección 4 de `docs/alcance-harrys.md`.
 5. **Seguridad (`security-audit`):**
-   - Aplica en modo guía por defecto (hashing seguro, validación DNS/MX y OTP de registro, *rate limiting* para login y cuota de correo, autorización de administrador único en servidor, privacidad `LFPDPPP`/ARCO y cero exposición de credenciales SMTP/API); el flujo completo de auditoría solo corre bajo solicitud explícita y respeta `.agents/rules/auditorias-docs.md` si genera reportes en `docs/reportes/seguridad/`.
+   - Aplica en modo guía por defecto (hashing seguro, validación DNS/MX y OTP de registro, verificación en dos pasos por dispositivo con TOTP, controles `PS-xx` de `docs/politica-seguridad-harrys.md`, *rate limiting* para login y cuota de correo, autorización de administrador único en servidor, privacidad `LFPDPPP`/ARCO y cero exposición de credenciales SMTP/API); el flujo completo de auditoría solo corre bajo solicitud explícita y respeta `.agents/rules/auditorias-docs.md` si genera reportes en `docs/reportes/seguridad/`.
 6. **Control de Versiones (`git-workflow`):**
    - Aplica Conventional Commits, commits atómicos y ramas descriptivas (`feature/`, `fix/`, `docs/`, `refactor/`).
    - **PROHIBICIÓN ESTRICTA DE COMMITS AUTOMÁTICOS:** El asistente tiene terminantemente prohibido ejecutar `git commit` o `git push` sin autorización previa y explícita del usuario.
