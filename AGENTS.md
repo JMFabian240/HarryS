@@ -26,6 +26,7 @@ Este archivo define las reglas siempre activas para el repositorio **Harry´S** 
 Consulta y aplica la guía correspondiente según el área de trabajo (ver detalle en `.agents/skills/AGENT.md`):
 
 * **Ingeniería de Requisitos:** `ooad-generador-requisitos` (generación estructurada de `RF` atómicos y `RNF` bajo ISO/IEC 25010 en `docs/requisitos/`).
+* **Contratos de API:** `api-contract-design` (diseño *contract-first* de contratos REST/OpenAPI, GraphQL SDL o Eventos/AsyncAPI en `docs/api/`, con especificación formal y documento humano complementario).
 * **Diagramas de Clases UML:** `plantuml-diagrama-clases` (PlantUML en `docs/diagramas-uml/`, UML 2.5.1, cero cruces verificados con `scripts/render_puml.ps1` y `scripts/check_crossings.py`).
 * **Diagramas de Robustez y Secuencia:** `plantuml-diagrama-robustez` (ICONIX en `docs/diagramas-uml/diagramas-de-robustez/`, `check_robustness.py`) y `plantuml-diagrama-secuencia` (UML 2.5.1 en `docs/diagramas-uml/diagramas-de-secuencia/`, `check_sequence.py`), alineados a `docs/alcance-harrys.md`.
 * **Diseño Visual y UI/UX:** `impeccable` (diseño, auditoría, crítica y pulido de vistas web/PWA respetando `design/harrys-gipsy/` y los límites funcionales de `docs/alcance-harrys.md`).
