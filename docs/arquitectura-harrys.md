@@ -2,7 +2,7 @@
 
 Harry'S — Tienda Estudiantil Universitaria (Web App + PWA)
 
-> **Estado:** versión 3.3 (2026-12-16), alineada con el Documento de Alcance v2.9 (`alcance-harrys.md`), el Stack Tecnológico v1.4 (`stack-tecnologico-harrys.md`) y la metodología ICONIX Pragmático. Los cambios de las versiones 3.0 a 3.3 se detallan en el [Registro de cambios de esta versión](#registro-de-cambios-de-esta-versión-2026-12-16).
+> **Estado:** versión 3.6 (2026-12-16), alineada con el Documento de Alcance v2.12 (`alcance-harrys.md`), el Stack Tecnológico v1.7 (`stack-tecnologico-harrys.md`), la Política de Seguridad v1.2 (`politica-seguridad-harrys.md`) y la metodología ICONIX Pragmático. Los cambios de las versiones 3.0 a 3.6 se detallan en el [Registro de cambios de esta versión](#registro-de-cambios-de-esta-versión-2026-12-16).
 
 Se adopta un **monolito modular organizado en tres capas lógicas, con comunicación cliente-servidor mediante una API REST pura desplegada en un servidor único contenedorizado (Docker Compose + Nginx; PC local en etapa inicial y VPS Linux en producción). La capa de presentación es una única aplicación Web App + PWA en Vue 3 y TypeScript servida bajo el mismo origen en Nginx (`/`), utilizando *lazy-loading* para las rutas administrativas (`/admin/*`), estilizada con Tailwind CSS 4 e iconografía `lucide-vue-next`, y con caché offline de consulta gestionada por Workbox. El backend opera en ASP.NET Core 10 LTS (C# 14) con procesamiento en segundo plano nativo (`BackgroundService` + `PeriodicTimer`), envío de correos transaccionales vía Brevo SMTP (patrón Outbox) y persistencia en PostgreSQL 18 mediante EF Core 10 y Dapper (solo para reportes COGS).**
 
@@ -16,7 +16,7 @@ Esta organización está dimensionada para **1 desarrollador en 6 semanas** (3 e
 | **Negocio y Tareas de Fondo** | ASP.NET Core 10 LTS (C# 14) + FluentValidation + Argon2id + MailKit (cadena de proveedores SMTP, Brevo primario) + DnsClient + ImageSharp + `BackgroundService` | Exponer la API REST pura (`/api/v1/`), autenticar sesiones con cookies `HttpOnly` + CSRF, validar permisos RBAC y propiedad anti-IDOR, aplicar `RateLimiter` nativo, ejecutar lógica pura con `decimal` nativo de 128 bits (COGS promedio ponderado, remates $2 \times 1$, aritmética de sobrantes/puntos negativos, clasificación determinista de ventanas L–V y máquinas de estado), procesar la cola `email_outbox` hacia **Brevo SMTP** cada 15–30 s y ejecutar tareas horarias en `America/Mexico_City` (apertura/cierre, expiración 1–2 h post-cierre y depuración de cuentas no verificadas tras 24–48 h). |
 | **Datos** | PostgreSQL 18.7 + EF Core 10 (`Npgsql`) + Dapper (solo `reports`) | Fuente única de verdad mediante migraciones EF Core. Garantizar transacciones ACID, jerarquía determinista de bloqueos (`SELECT ... FOR UPDATE` con `lock_timeout` / `SKIP LOCKED`), integridad contable (`NUMERIC(10,2)`, precios/COGS congelados por línea, *soft delete* sin borrado físico), almacenamiento de sesiones persistidas, cola `email_outbox` y bitácora inmutable de auditoría (`registro_auditoria` de solo inserción para `harrys_app`). |
 
-**Nota sobre dependencias y versiones:** El catálogo exacto de librerías, versiones bloqueadas, contenedores y exclusiones tecnológicas se documenta en `stack-tecnologico-harrys.md` (v1.4), mientras que las versiones ejecutables residen en `backend/Directory.Packages.props`, `frontend/package.json` y `frontend/package-lock.json`.
+**Nota sobre dependencias y versiones:** El catálogo exacto de librerías, versiones bloqueadas, contenedores y exclusiones tecnológicas se documenta en `stack-tecnologico-harrys.md` (v1.7), mientras que las versiones ejecutables residen en `backend/Directory.Packages.props`, `frontend/package.json` y `frontend/package-lock.json`.
 
 # **Vistas Gráficas de la Arquitectura**
 
@@ -252,7 +252,7 @@ BRV -> PG : Consume email_outbox
 
 La persistencia se ejecuta en **PostgreSQL 18.7** utilizando **EF Core 10 y sus migraciones (`dotnet ef migrations`) como única fuente de verdad del esquema**. Todas las entidades y configuraciones *Fluent API* (`IEntityTypeConfiguration<T>`) definen tablas, tipos `NUMERIC(10,2)`, índices únicos, índices parciales y restricciones `CHECK`.
 
-La carga inicial (primer `ADMIN`, parámetros globales, horario base L–V, categorías iniciales y datos de demostración locales) se ejecuta mediante comandos CLI integrados en el ejecutable (`dotnet run -- seed-base` y `dotnet run -- seed-demo`). La carpeta `database/` se conserva únicamente como respaldo documental DDL generado desde las migraciones:
+La carga inicial (primer `ADMIN`, parámetros globales, horario base L–V, categorías iniciales y datos de demostración locales) se ejecuta mediante comandos CLI integrados en el ejecutable (`dotnet run -- seed-base` y `dotnet run -- seed-demo`); los comandos `admin-bootstrap` y `admin-reset-totp` gestionan el arranque y el reinicio del TOTP del `ADMIN`. La carpeta `database/` se conserva únicamente como respaldo documental DDL generado desde las migraciones:
 
 ```text
 database/
@@ -273,6 +273,8 @@ La arquitectura define **12 agregados nucleares de dominio** (~30 tablas relacio
 
 | Entidad / Agregado | Módulo | Descripción |
 | :---- | :---- | :---- |
+| **EventoSeguridad** | `Auth` | `evento_seguridad` (`usuario_id` o *hash* del identificador, `tipo`, *hash* de la IP, `creado_en`): fuente consultable de los contadores de bloqueo (PS-07), los avisos (PS-47) y el techo de correos de flujos anónimos (PS-34); se depura a los 30 días. |
+| **DispositivoVerificado y SegundoFactor** | `Auth` | `dispositivo_verificado` (`usuario_id`, *hash* del *token* del dispositivo, nombre descriptivo, `creado_en`, `ultimo_uso_en`, `expira_en`, `revocado_en`) y, en `usuario`, `totp_secreto_cifrado` (Data Protection), `totp_activo` y `totp_ultimo_paso` (evita reutilizar un código). `codigo_recuperacion_totp` guarda *hashes* de un solo uso. Los códigos de dispositivo por correo se guardan como *hash* con expiración (ADR-12). |
 | **Usuario, Sesion y SolicitudARCO** | `Auth` | Cuentas universitarias con `username`, `email` y `telefono` únicos, *hash* **Argon2id**, rol cerrado (`CLIENTE`, `ADMIN`; un único `ADMIN` garantizado en PostgreSQL por el índice único parcial `ux_usuario_admin_unico` sobre `rol` con `WHERE rol = 'ADMIN'`, creado solo mediante `ADMIN_SEED__*` y sin endpoint para asignar el rol), estado de verificación (`correo_verificado`, `verificacion_expira_en`), códigos OTP temporales con *cooldown* (`codigo_verificacion`), sesiones persistidas en PostgreSQL (`sesion_usuario`), `debe_cambiar_password`, `limite_fiado_override` (nulo = límite general), aceptación de aviso de privacidad (LFPDPPP) y tabla `solicitud_arco` (bloqueada si existen órdenes activas, canjes activos, fiados pendientes o puntos negativos). |
 | **ConfiguracionSistema** | `Configuracion` | Registro único editable por `ADMIN` que centraliza: datos bancarios para transferencia presencial, ubicación del punto fijo, corte previo a ventana (defecto 10 min), límite de cancelación (defecto 30 min), margen de expiración post-cierre (1–2 h), plazo de depuración de cuentas sin verificar (24–48 h), excepción de viernes, límite de *strikes* (defecto 3), activación y límite general en MXN de fiado, plazo de depuración del contenido de correos (30 días), y tasa de puntos (defecto $\$10\text{ MXN} = 1\text{ punto}$). |
 | **RegistroAuditoria** | `Auditoria` | Bitácora inmutable de solo inserción (`harrys_app` carece de permisos `UPDATE`/`DELETE`) que persiste toda acción administrativa crítica (ediciones, sustituciones, cancelaciones sin *strike*, rescates, reversas del mismo día, bajas por merma/autoconsumo, ajustes físicos, condonación de fiados, cambios de *strikes*/reinicio semestral, bajas ARCO y cambios de configuración) con actor, entidad, motivo y *snapshot* JSON. Solo guarda identificadores internos: nunca nombre, usuario, correo ni teléfono. |
@@ -289,23 +291,24 @@ La arquitectura define **12 agregados nucleares de dominio** (~30 tablas relacio
 ## **2. Reglas de Consistencia, Concurrencia, Integridad y Negocio**
 
 * **Zona Horaria Oficial (`America/Mexico_City`) y Reloj Determinista:** PostgreSQL almacena todos los `TIMESTAMPTZ` en **UTC** y ASP.NET Core 10 evalúa todas las reglas temporales mediante `TimeProvider` + `TimeZoneInfo.FindSystemTimeZoneById("America/Mexico_City")` (`tzdata` instalado en Alpine): apertura/cierre independiente L–V, hora de corte previa a cada ventana, periodo de gracia de 5 min acotado al inicio de ventana/entrega, límite de anulación/reversa del **mismo día calendario**, expiración 1–2 h post-cierre y semana contable lunes a viernes.
-* **Jerarquía Global de Bloqueos (`SELECT ... FOR UPDATE`):** Para garantizar $0\%$ de sobreventa (`CA-01`) y eliminar *deadlocks*, toda transacción crítica adquiere bloqueos en el orden estricto global: **`usuario` $\rightarrow$ `ventana_entrega` $\rightarrow$ `orden` / `canje` $\rightarrow$ `producto` (ordenado determinísticamente por `id ASC`) $\rightarrow$ `cupo_demanda_dia`**.
+* **Jerarquía Global de Bloqueos (`SELECT ... FOR UPDATE`):** Para garantizar $0\%$ de sobreventa (`CA-01`) y eliminar *deadlocks*, toda transacción crítica (órdenes, ventas directas, cobros, cancelaciones, expiraciones, reversas, canjes, acreditación o reversa de puntos, *strikes* y rehabilitación, y altas o liquidaciones de fiado) adquiere bloqueos en el orden estricto global: **`usuario` $\rightarrow$ `ventana_entrega` $\rightarrow$ `orden` / `canje` $\rightarrow$ `producto` (ordenado determinísticamente por `id ASC`) $\rightarrow$ `cupo_demanda_dia`**.
   * Las peticiones HTTP usan `SELECT ... FOR UPDATE` con `SET LOCAL lock_timeout = '2s'`: las solicitudes simultáneas esperan su turno y revalidan stock y cupo (el perdedor recibe `STOCK_INSUFICIENTE` o `CUPO_LLENO`). Si vence la espera, `409 OCUPADO_REINTENTAR`.
+  * Al bloquear primero la fila de `usuario`, dos operaciones simultáneas del mismo cliente sobre puntos, canjes, *strikes* o fiado se serializan; no hay doble gasto de puntos ni doble canje. Invariante del saldo: solo los movimientos de anulación o reversa pueden dejarlo negativo; `Loyalty` rechaza un canje si el saldo no alcanza (S-10).
   * Los *workers* de `BackgroundService` (`email_outbox`, expiración 1–2 h post-cierre y depuración 24–48 h) usan `SELECT ... FOR UPDATE SKIP LOCKED` para nunca bloquear peticiones de estudiantes o del administrador.
 * **Congelamiento Contable (*Snapshot*) y Correspondencia de COGS:** Ningún cambio posterior de precio, costo promedio ponderado o tasa de puntos altera órdenes o canjes ya confirmados (`RN-19`). En ventas fiadas, tanto **Total recaudado** como **COGS** se atribuyen al periodo (día/semana/mes) de `pago.pagado_en` (`RN-26`); si se condona, su costo congelado se atribuye a **Pérdida por incobrables** en la fecha de `condonado_en`.
-* **Integridad Histórica (*Soft Delete*):** Ningún producto, categoría, orden, movimiento de inventario, movimiento de puntos ni registro de auditoría con historial se elimina físicamente. Todas las FKs críticas usan `DeleteBehavior.Restrict`. La única depuración física automática permitida por diseño es la eliminación de **cuentas pendientes sin verificar** que superan 24–48 h (`RN-01`), liberando `username`, `email` y `telefono`.
+* **Integridad Histórica (*Soft Delete*):** Ningún producto, categoría, orden, movimiento de inventario, movimiento de puntos ni registro de auditoría con historial se elimina físicamente. Todas las FKs críticas usan `DeleteBehavior.Restrict`. La única depuración física automática permitida por diseño es la eliminación de **cuentas pendientes sin verificar** que superan 24–48 h (`RN-01`), liberando `username`, `email` y `telefono`, y la purga de sesiones, dispositivos verificados y códigos de un solo uso de una cuenta dada de baja por ARCO (PS-28).
 * **Pedidos bajo demanda (`RN-11`):** Al confirmarse solo consumen `cupo_demanda_dia`. Al registrar la preparación de esa fecha, las unidades se reservan para esos pedidos (movimiento `RESERVA`) antes de quedar libres para venta directa. Cancelar o expirar libera el cupo (y la reserva si existía); reprogramar lo mueve a la nueva fecha.
 * **Reprogramación (`RN-06`, `CA-08`):** La orquesta `ReprogramacionService` en `Orders` al registrar un día inhábil o una pausa (`Schedule` solo calcula fecha y ventana destino): siguiente día hábil con servicio, misma franja o la ventana más cercana, permitiendo exceder el cupo. Si el desplazamiento supera 5 días hábiles desde la fecha original, cancela como `CANCELADA_ADMIN` sin *strike*, libera stock y en canjes devuelve puntos (vía `Loyalty`). Lo reprogramado puede cancelarse sin penalización. En pausa, el administrador elige reprogramar o cancelar y la expiración queda suspendida. Siempre genera aviso *in-app* y correo.
 * **Reversas (`RN-15`):** Una orden revertida vuelve a `CONFIRMADA`/`PENDIENTE` y, si no se entrega ese día, se cierra como `CANCELADA_ADMIN` sin *strike*. Un canje revertido queda `REVERTIDO` y devuelve puntos y stock.
 * **Rehabilitación de *strikes* (`RN-17`, `RN-18`):** `Strikes` actualiza los contadores de progreso dentro de la misma transacción que liquida la venta: cada venta directa en persona liquidada en tiempo y forma suma 1 a `progreso_rehab_compras` **y** a `progreso_rehab_apartados` en paralelo; cada compra desde la app liquidada en tiempo y forma suma 1 solo a `progreso_rehab_apartados`. Una venta fiada no suma hasta liquidarse. Al llegar a 3, la modalidad se desbloquea, su contador de *strikes* y su progreso vuelven a 0, se registra el movimiento en el historial y se encola el correo de reactivación (`RN-27`). La reactivación manual del administrador produce el mismo efecto.
 * **Límite de fiado (`RN-20`):** límite vigente = `usuario.limite_fiado_override` si existe; si no, el general.
-* **Separación de Roles SQL:** La conexión de migraciones usa `harrys_owner`; el contenedor `api` en ejecución usa `harrys_app`, sin permisos DDL (`CREATE`/`ALTER`/`DROP`) y sin permisos `UPDATE`/`DELETE` sobre `registro_auditoria` ni `movimiento_inventario`.
+* **Separación de Roles SQL:** La conexión de migraciones usa `harrys_owner`; el contenedor `api` en ejecución usa `harrys_app`, sin permisos DDL (`CREATE`/`ALTER`/`DROP`) y sin permisos `UPDATE`/`DELETE` sobre `registro_auditoria` ni `movimiento_inventario`: los privilegios por defecto dan DML general a `harrys_app` y la migración que crea esas tablas ejecuta `REVOKE UPDATE, DELETE ... FROM harrys_app`.
 
 ## **3. Almacenamiento de Imágenes de Productos (Docker / Nginx)**
 
 Los activos fijos de la PWA (logo de Harry'S, iconos del manifest, *placeholder* `sin-foto.webp`) se empaquetan en `frontend/public/`. Las fotografías dinámicas de productos subidas por el administrador se almacenan en un volumen persistente Docker:
 
-* **Volumen Persistente (`/app/media/productos/`):** Al subir una imagen (`JPG`, `PNG` o `WebP`, máximo 3 MB), `SixLabors.ImageSharp` valida formato real, limita resolución máxima (mitigando bombas de descompresión), elimina metadatos EXIF, re-codifica a **WebP optimizado** con nombre aleatorio UUID y elimina el archivo previo al reemplazar.
+* **Volumen Persistente (`/app/media/productos/`):** Al subir una imagen (`JPG`, `PNG` o `WebP`, máximo 3 MB según PS-25; Nginx limita el cuerpo a 4 MB en esta ruta y a 1 MB en el resto de la API según PS-24), `SixLabors.ImageSharp` valida formato real, limita resolución máxima (mitigando bombas de descompresión), elimina metadatos EXIF, re-codifica a **WebP optimizado** con nombre aleatorio UUID y elimina el archivo previo al reemplazar.
 * **Entrega Directa por Nginx:** Nginx monta el mismo volumen en **solo lectura (`:ro`)** y sirve `/media/productos/` directamente con `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'`. La subida (`/api/v1/admin/inventario/`) define `client_max_body_size 4m;`.
 
 # **Módulos, Control de Acceso (RBAC) y Comunicación (API REST)**
@@ -314,16 +317,16 @@ El backend se organiza en **4 módulos base** (sin dependencias hacia el dominio
 
 | Capa | Módulo | Tablas Principales | Responsabilidad |
 | :---- | :---- | :---- | :---- |
-| **Base** | `Auth` | `usuario`, `codigo_verificacion`, `sesion_usuario`, `solicitud_arco` | Registro DNS/MX + OTP, depuración 24–48 h, login/sesiones, contraseñas y solicitudes ARCO. |
+| **Base** | `Auth` | `usuario`, `codigo_verificacion`, `sesion_usuario`, `dispositivo_verificado`, `codigo_recuperacion_totp`, `solicitud_arco`, `evento_seguridad` | Registro DNS/MX + OTP, depuración 24–48 h, login/sesiones, verificación en dos pasos por dispositivo (TOTP, código por correo y código de arranque del `ADMIN`), contraseñas y solicitudes ARCO. |
 | **Base** | `Configuracion` | `configuracion_sistema` | Parámetros operativos editables, datos bancarios, punto fijo y reglas globales. |
 | **Base** | `Auditoria` | `registro_auditoria` | Bitácora inmutable de acciones administrativas críticas (`IAuditoriaService`). |
-| **Base** | `Notifications` | `aviso_in_app`, `email_outbox` | Avisos *in-app* y cola transaccional de correos procesada por `OutboxWorker` hacia la cadena de proveedores SMTP. |
+| **Base** | `Notifications` | `aviso_in_app`, `email_outbox`, `email_proveedor_uso` | Avisos *in-app* y cola transaccional de correos procesada por `OutboxWorker` hacia la cadena de proveedores SMTP. |
 | **Dominio 1** | `Inventory` | `categoria`, `producto`, `insumo`, `producto_insumo`, `remate_config`, `cupo_demanda_dia`, `entrada_surtido`, `movimiento_inventario` | Catálogo, stock global por movimientos, paquetes/*mix*, COGS promedio ponderado, insumos, productos "del día", remate y bajas por merma/autoconsumo. |
 | **Dominio 2** | `Schedule` | `horario_dia`, `ventana_entrega`, `dia_inhabil`, `pausa_emergencia` | Horarios/ventanas independientes L–V, corte previo, cupos, días inhábiles, excepción de viernes y pausas de emergencia. |
 | **Dominio 3** | `Strikes` | `contador_strikes`, `movimiento_strikes` | Contadores independientes (`Compras` vs. `Apartados/Pedidos`), bloqueos, rehabilitación y reinicio semestral. |
 | **Dominio 4** | `Fiado` | `movimiento_fiado` | Validación de límite en MXN, cuentas por cobrar, liquidación íntegra, reversa mismo día y condonación/incobrables. |
 | **Dominio 5** | `Loyalty` | `saldo_puntos`, `movimiento_puntos`, `recompensa`, `canje` | Tasa de puntos, libro mayor de puntos y sobrantes, saldo negativo solo por anulación, recompensas y canjes sobre stock regular. |
-| **Dominio 6** | `Orders` | `orden`, `orden_linea`, `pago` | Orquestador central: ventas directas, compras/apartados/pedidos, precios/COGS congelados, edición previa al cobro, sustituciones, cancelaciones, expiración (órdenes y canjes), reprogramación, liquidación de fiados, rescate y reversas del mismo día. |
+| **Dominio 6** | `Orders` | `orden`, `orden_linea`, `pago`, `clave_idempotencia` | Orquestador central: ventas directas, compras/apartados/pedidos, precios/COGS congelados, edición previa al cobro, sustituciones, cancelaciones, expiración (órdenes y canjes), reprogramación, liquidación de fiados, rescate y reversas del mismo día. |
 | **Dominio 7** | `Reports` | *(Solo lectura SQL vía Dapper)* | Resumen diario por método, ganancias reales (COGS, recompensas, incobrables), pérdida por merma, rotación y consulta de bitácora. |
 
 **Regla de coordinación sin Event Bus:** Siguiendo **KISS**, los módulos se comunican mediante **llamadas directas a servicios dentro de la misma transacción SQL (`DbContextTransaction`)** respetando estrictamente el orden de capas (`Orders` llama hacia abajo a `Schedule`, `Strikes`, `Inventory`, `Fiado`, `Loyalty`, `Notifications` y `Auditoria`). Los correos nunca se envían dentro de la petición HTTP: se insertan en `email_outbox` dentro de la misma transacción y los envía `OutboxWorker` en segundo plano.
@@ -336,7 +339,7 @@ Existen **Visitantes anónimos** y **2 roles cerrados** (`CLIENTE` y `ADMIN`), a
 
 | Módulo | Visitante (Sin sesión) | Cliente Verificado (`CLIENTE`) | Administrador (`ADMIN`) |
 | :---- | :---- | :---- | :---- |
-| **Auth** | Registro (DNS/MX + OTP), corregir/cancelar registro pendiente, login, recuperar contraseña y leer aviso de privacidad. | Perfil propio, cambio voluntario de contraseña/correo, cerrar sesión y enviar solicitud ARCO propia. | Gestión de cuentas, depurar pendientes, atender solicitudes ARCO y restablecimiento manual de contraseñas como respaldo (con cambio obligatorio). |
+| **Auth** | Registro (DNS/MX + OTP), corregir/cancelar registro pendiente, login (con segundo factor en dispositivo nuevo), recuperar contraseña y leer aviso de privacidad. | Perfil propio, cambio voluntario de contraseña/correo, activar o desactivar su TOTP opcional, ver y revocar sus dispositivos verificados, cerrar sesión y enviar solicitud ARCO propia. | Gestión de cuentas, depurar pendientes, atender solicitudes ARCO, restablecimiento manual de contraseñas como respaldo (con cambio obligatorio) y reinicio auditado del TOTP de un cliente con verificación presencial. TOTP propio obligatorio: sin TOTP activo solo puede configurarlo (`403 TOTP_REQUERIDO`). |
 | **Configuracion** | Leer punto fijo y estado general de la tienda. | Leer punto fijo y datos bancarios para transferencia presencial. | CRUD completo de todos los parámetros operativos. |
 | **Inventory** | Leer catálogo público, categorías, remates y stock libre. | Leer catálogo público, categorías, remates y stock libre. | CRUD completo de catálogo, categorías, insumos, entradas paquete/*mix*, remates, merma/autoconsumo, ajustes físicos y alertas. |
 | **Schedule** | Ver horarios L–V, ventanas activas y estado de tienda. | Ver horarios L–V, ventanas disponibles y días inhábiles. | CRUD de horarios L–V, ventanas, cortes, cupos, días inhábiles, excepción de viernes y pausa de emergencia. |
@@ -349,7 +352,7 @@ Existen **Visitantes anónimos** y **2 roles cerrados** (`CLIENTE` y `ADMIN`), a
 
 ### **Reglas de implementación RBAC y Anti-IDOR**
 
-* **Backend como única fuente de verdad:** Todas las políticas (`[Authorize(Roles = "ADMIN")]`, política `ClienteVerificado`) se aplican en ASP.NET Core. Una prueba automatizada recorre todos los *endpoints* registrados y falla si alguna ruta privada queda sin política de autorización. Los *guards* de `vue-router` son exclusivamente de UX.
+* **Backend como única fuente de verdad y fallo cerrado (S-26):** Todas las políticas (`[Authorize(Roles = "ADMIN")]`, política `ClienteVerificado`) se aplican en ASP.NET Core. Una `FallbackPolicy` exige sesión autenticada en todo *endpoint* que no declare `[AllowAnonymous]` explícitamente, y el grupo de rutas `/api/v1/admin/` aplica la política `AdminOnly` en bloque. Una prueba automatizada recorre todos los *endpoints* registrados y falla si alguna ruta privada queda sin política de autorización. Los *guards* de `vue-router` son exclusivamente de UX.
 * **Protección Anti-IDOR (BOLA):** Toda consulta o cancelación de `orden`, `canje`, `fiado`, `aviso` o `perfil` filtra explícitamente por `recurso.UsuarioId == currentUserId`, devolviendo `404 Not Found` ante intentos de enumeración de IDs ajenos.
 
 ## **2. Reglas entre módulos**
@@ -365,7 +368,8 @@ Existen **Visitantes anónimos** y **2 roles cerrados** (`CLIENTE` y `ADMIN`), a
 Dado que Harry'S opera en un campus universitario donde el Wi-Fi o los datos móviles fallan con frecuencia dentro de edificios, la experiencia operativa descansa en tres mecanismos complementarios:
 
 1. **PWA Offline Exclusiva de Consulta (`vite-plugin-pwa` / Workbox):**
-   * Estrategia *NetworkFirst* con respaldo en caché para `GET /api/v1/catalogo/` y `GET /api/v1/orders/activas/` + `GET /api/v1/canjes/activo/`.
+   * Estrategia *NetworkFirst* con respaldo en caché para `GET /api/v1/catalogo/` (caché pública) y para `GET /api/v1/orders/activas/` + `GET /api/v1/canjes/activo/` (caché privada del usuario).
+   * **Aislamiento de la caché privada (S-08):** Las respuestas de órdenes y canjes activos se guardan en una caché con nombre propio del usuario y se eliminan (`caches.delete`) al cerrar sesión, al expirar o revocarse la sesión y al detectar un cambio de cuenta. El *service worker* nunca guarda `auth/*`, `orders/historial/`, `canjes/resumen-puntos/`, perfil ni `admin/*`. Toda respuesta autenticada lleva `Cache-Control: private, no-store` para que el navegador no la guarde fuera de esa caché.
    * La interfaz guarda en almacenamiento local la marca temporal del último sincronizado exitoso y muestra permanentemente la leyenda **"Actualizado el [fecha y hora]"** (`3.7`).
    * **Estrictamente solo lectura offline:** Los botones de confirmar orden, cancelar o canjear se deshabilitan visualmente sin conexión; nunca se encolan compras offline para evitar choques de inventario (`4.4`).
 2. **Código Corto Único y Respaldo Operativo (`RN-23`):**
@@ -374,7 +378,7 @@ Dado que Harry'S opera en un campus universitario donde el Wi-Fi o los datos mó
 3. **Correo Transaccional Resiliente vía `email_outbox` + Cadena de Proveedores SMTP (`RN-27`, ADR-11):**
    * Toda operación que dispara correo (OTP de registro, recuperación/cambio de contraseña, confirmación ARCO, pausas/inhábiles, reprogramaciones, *strikes*/rescates, **estatus de puntos negativos** y movimientos de fiado) inserta un registro en `email_outbox` **dentro de la misma transacción ACID**.
    * No se encolan comprobantes de orden ni de canje: el código corto y el detalle viven solo en la PWA (`RN-23`).
-   * `OutboxWorker` (`BackgroundService`) toma lotes de hasta 20 correos con `SKIP LOCKED`, en orden de prioridad (**P1:** OTP de registro y recuperación/cambio de contraseña; **P2:** confirmación ARCO, avisos operativos, *strikes*/rehabilitación, puntos negativos y movimientos de fiado), y los envía por **MailKit** a través del primer proveedor de la cadena (Brevo primero) con cuota disponible.
+   * `OutboxWorker` (`BackgroundService`) toma lotes de hasta 20 correos con `SKIP LOCKED`, en orden de prioridad (**P1:** OTP de registro, código de verificación de dispositivo, recuperación/cambio de contraseña y alertas de cambios en la verificación en dos pasos; **P2:** confirmación ARCO, avisos operativos, *strikes*/rehabilitación, puntos negativos y movimientos de fiado), y los envía por **MailKit** a través del primer proveedor de la cadena (Brevo primero) con cuota disponible.
    * Ante indisponibilidad temporal de un proveedor, aplica reintento exponencial (esperas de 1, 5 y 15 min; los intentos 4 y 5 esperan 15 min cada uno; máx. 5 intentos, luego `FALLIDO`) sin haber bloqueado jamás la venta física ni la entrega. Un error de cuota agotada (contador local en su límite diario o mensual, o respuesta del proveedor como `535 5.7.0 Monthly messages limit reached` de Mailtrap) **no consume intentos**: marca el proveedor como agotado hasta su reinicio y pasa al siguiente; si todos están agotados, reprograma el correo al reinicio de cuota más cercano.
    * Cuando la capacidad restante del día en toda la cadena llega a `SMTP__P1_RESERVE`, solo se envían correos P1. Los correos con `expira_en` (OTP y enlaces de recuperación) que vencen sin enviarse pasan a `EXPIRADO` y nunca se envían; el usuario solicita uno nuevo.
 
@@ -392,7 +396,7 @@ Dado que Harry'S opera en un campus universitario donde el Wi-Fi o los datos mó
 ```
 
 * **Códigos HTTP estándar:** `200 OK`, `201 Created`, `204 No Content`, `400 Bad Request` (validación o dominio DNS/MX inexistente), `401 Unauthorized` (sin sesión), `403 Forbidden` (rol insuficiente o cuenta no verificada), `404 Not Found` (inexistente o anti-IDOR), `409 Conflict` (`OCUPADO_REINTENTAR`, stock agotado, cupo lleno, fuera de corte, bloqueo por *strikes*, rescate bloqueado sin stock libre, reversa fuera del mismo día o baja ARCO bloqueada), `429 Too Many Requests` (con `Retry-After`).
-* **`Idempotency-Key` en operaciones críticas:** `POST /api/v1/orders/`, `POST /api/v1/admin/ventas-directas/` y `POST /api/v1/admin/orders/{id}/cobrar/` aceptan `Idempotency-Key` (UUID v4) para evitar doble descuento de stock o doble cobro si la red móvil del campus reintenta una petición.
+* **`Idempotency-Key` en operaciones críticas:** `POST /api/v1/orders/`, `POST /api/v1/admin/ventas-directas/` y `POST /api/v1/admin/orders/{id}/cobrar/` aceptan `Idempotency-Key` (UUID v4) para evitar doble descuento de stock o doble cobro si la red móvil del campus reintenta una petición. La clave es única por usuario, *endpoint* y clave (tabla `clave_idempotencia`), guarda el *hash* del cuerpo y caduca a las 24 h; reutilizarla con un cuerpo distinto devuelve `422` y nunca devuelve la respuesta de otro usuario (S-12).
 * **Fechas y moneda:** Fechas en **ISO 8601** con desplazamiento horario de `America/Mexico_City` (persistidas en UTC). Montos monetarios serializados como **enteros en centavos** (`long`, ej. `1250` = $\$12.50$ MXN; campos con sufijo `_centavos`), nunca como decimales JSON ni en punto flotante (`float`/`double`). El backend convierte entre centavos y `decimal`/`NUMERIC(10,2)` en la frontera de la API; el frontend calcula solo con enteros y divide entre 100 únicamente al formatear.
 * **Paginación estándar:** Listados históricos (órdenes, movimientos de inventario, puntos, bitácora) usan paginación uniforme (`page`, `page_size` defecto 20, máx. 100) devolviendo `{ items, total, page, page_size }`.
 
@@ -400,7 +404,7 @@ Dado que Harry'S opera en un campus universitario donde el Wi-Fi o los datos mó
 
 | Endpoint base | Descripción |
 | :---- | :---- |
-| **`/api/v1/auth/`** | CSRF, registro con validación DNS/MX y OTP, reenvío/corrección/cancelación de registro pendiente, login/logout, recuperación y cambio de contraseña, perfil propio y solicitud ARCO. |
+| **`/api/v1/auth/`** | CSRF, registro con validación DNS/MX y OTP, reenvío/corrección/cancelación de registro pendiente, login/logout con segundo factor por dispositivo (TOTP o código por correo), configuración de TOTP, gestión de dispositivos verificados, recuperación y cambio de contraseña, perfil propio y solicitud ARCO. |
 | **`/api/v1/catalogo/`** | Consulta pública de categorías, productos comerciales con stock libre en tiempo real, sección de **Remate**, estado actual de la tienda, horarios L–V, punto fijo y datos bancarios (cliente autenticado). |
 | **`/api/v1/orders/`** | Creación de compras/apartados/pedidos, consulta de órdenes activas e historial de compras del cliente (incluye ventas directas vinculadas a su cuenta) y cancelación sin *strike* dentro del límite o gracia de 5 min. |
 | **`/api/v1/canjes/`** | Consulta de catálogo de recompensas, resumen de puntos (saldo, sobrantes y faltante para el siguiente punto), historial de movimientos y creación/cancelación del canje activo propio. |
@@ -410,7 +414,7 @@ Dado que Harry'S opera en un campus universitario donde el Wi-Fi o los datos mó
 | **`/api/v1/admin/orders/`** | Búsqueda por código corto/nombre/usuario, edición previa al cobro, sustitución, entrega y cobro presencial (contado o fiado), cancelación sin *strike*, rescate de expiradas del mismo día y reversas del mismo día. |
 | **`/api/v1/admin/ventas-directas/`** | Registro de ventas presenciales sin orden previa (cuenta verificada o público general) y anulación del mismo día. |
 | **`/api/v1/admin/fiados/`** | Listado de adeudos por cliente, liquidación íntegra, reversa de liquidación del mismo día y condonación/incobrables. |
-| **`/api/v1/admin/cuentas/`** | Gestión de cuentas, depuración de no verificadas, atención de solicitudes ARCO, restablecimiento manual de contraseñas, control manual y reinicio semestral de *strikes*. |
+| **`/api/v1/admin/cuentas/`** | Gestión de cuentas, depuración de no verificadas, atención de solicitudes ARCO, restablecimiento manual de contraseñas, reinicio del TOTP de clientes, control manual y reinicio semestral de *strikes*. |
 | **`/api/v1/admin/recompensas/`** | CRUD de recompensas, entrega y sustitución de canjes (igual, mayor o menor costo devolviendo diferencia). |
 | **`/api/v1/admin/reportes/`** | Resumen diario por método + Fiado/Por cobrar, reportes semanales/mensuales (Total recaudado, COGS, recompensas, incobrables, Ganancia neta, Pérdida por merma), rotación y consulta de `registro_auditoria`. |
 | **`/api/v1/admin/configuracion/`** | Lectura y edición de datos bancarios, punto fijo, cortes, límites, plazos, *strikes*, fiado general y tasa de puntos. |
@@ -422,17 +426,21 @@ Dado que Harry'S opera en un campus universitario donde el Wi-Fi o los datos mó
 | Método y ruta | Actor y entrada | Respuesta y reglas |
 | :---- | :---- | :---- |
 | `GET auth/csrf/` | Público al iniciar PWA. | `200` entregando token antiforgery (`X-CSRF-TOKEN`). |
-| `POST auth/registro/` | Visitante; `username, nombre, email, telefono, password` ($\ge 8$ chars) y `acepta_privacidad: true`. | `201` cuenta en estado pendiente (`correo_verificado: false`). Valida unicidad de `username/email/telefono` y existencia de registros DNS/MX del dominio; si no existe devuelve `400 DOMINIO_CORREO_INVALIDO`. Encola OTP de 6 dígitos en `email_outbox`. |
+| `POST auth/registro/` | Visitante; `username, nombre, email, telefono, password` ($\ge 8$ chars) y `acepta_privacidad: true`. | `202` con respuesta uniforme (PS-13): si los datos son válidos y nuevos, crea la cuenta pendiente (`correo_verificado: false`); un correo o teléfono ya registrado no se revela en la respuesta (el dueño del correo recibe un aviso). El `username` ocupado sí se informa (`409 USUARIO_NO_DISPONIBLE`), porque los nombres de usuario no son secretos. Valida unicidad de `username/email/telefono` y existencia de registros DNS/MX del dominio; si no existe devuelve `400 DOMINIO_CORREO_INVALIDO`. Encola OTP de 6 dígitos en `email_outbox`. |
 | `POST auth/verificar-otp/` | Visitante; `email, codigo`. | `200` activa cuenta (`correo_verificado: true`) y abre sesión. Errores: `400 OTP_INVALIDO`, `400 OTP_EXPIRADO`, `400 OTP_AGOTADO`. |
 | `POST auth/registro/reenviar-otp/` | Visitante pendiente; `email`. | `200` reenvía respetando *cooldown* de 60 s (`429`). |
 | `POST auth/registro/corregir-correo/` | Visitante pendiente; `username, password, nuevo_email`. | `200` valida DNS/MX y unicidad del nuevo correo, actualiza el registro pendiente y reenvía OTP respetando *cooldown* (`429`). |
 | `DELETE auth/registro/cancelar/` | Visitante pendiente; `username, email, password`. | `204` elimina el registro pendiente no verificado liberando inmediatamente `username` y `telefono`. |
-| `POST auth/login/` / `POST auth/logout/` | `identificador` (`username` o `email`) + `password`. | `200` con identidad, rol y cookie `HttpOnly` (sin OTP en login). Cuenta sin verificar: `403 CUENTA_NO_VERIFICADA`. Incluye `requiere_cambio_password`; mientras sea verdadero, todo salvo cambiar contraseña y cerrar sesión responde `403 CAMBIO_PASSWORD_REQUERIDO`. |
+| `POST auth/segundo-factor/` | Sesión parcial del login (de un solo uso y de corta duración, ver política); `codigo` (TOTP o de recuperación si el usuario tiene TOTP activo; de correo si no lo tiene) y `recordar_dispositivo` (siempre verdadero salvo que el usuario lo desmarque). | `200` crea la sesión completa y emite la cookie `__Host-harrys_device` (*token* aleatorio guardado como *hash* en `dispositivo_verificado`). Código inválido: `400`; intentos agotados: invalida el desafío (ver política). |
+| `POST auth/totp/configurar/` / `activar/` / `desactivar/` | Autenticado. `configurar` y `activar` exigen la contraseña actual; `configurar` se rechaza con `409 TOTP_YA_ACTIVO` si ya hay uno activo y devuelve la clave Base32 y el enlace `otpauth://` (sin QR); `activar` exige un código válido y devuelve 10 códigos de recuperación una sola vez; `desactivar` exige contraseña y código, y no está disponible para `ADMIN`. | `200`. El `ADMIN` sin TOTP activo inicia sesión con su contraseña más un código de arranque de un solo uso generado en el servidor (`admin-bootstrap`); con esa sesión solo puede configurar y activar TOTP (`403 TOTP_REQUERIDO` en todo lo demás). |
+| `GET auth/dispositivos/` / `DELETE auth/dispositivos/{id}/` | Autenticado; propietario. | Lista y revoca dispositivos verificados (anti-IDOR por `UsuarioId`). |
+| `POST auth/login/` / `POST auth/logout/` | `identificador` (`username` o `email`) + `password`; `codigo_arranque` solo para el `ADMIN` sin TOTP activo (PS-39). | Desde un dispositivo verificado (cookie `__Host-harrys_device` válida): `200` con identidad, rol y cookie de sesión. Desde un dispositivo nuevo: `200` con `requiere_segundo_factor: true` y `metodo` (`TOTP` o `CORREO`), sin sesión completa hasta superar el segundo factor; con `CORREO` encola el código (P1). Cuenta sin verificar: `403 CUENTA_NO_VERIFICADA`. Incluye `requiere_cambio_password`; mientras sea verdadero, todo salvo cambiar contraseña y cerrar sesión responde `403 CAMBIO_PASSWORD_REQUERIDO`. |
 | `POST auth/recuperar-password/` | Visitante; `email`. | `200` respuesta genérica anti-enumeración; si existe, encola enlace/código temporal de un solo uso (prioridad P1, con `expira_en`). |
 | `POST auth/restablecer-password/` | Visitante; código o enlace temporal + contraseña nueva. | `200` un solo uso; revoca sesiones y encola alerta. |
 | `POST auth/cambiar-password/` | Autenticado; contraseña actual y nueva. | `200` apaga `debe_cambiar_password` y encola alerta. |
-| `POST auth/cambiar-correo/` y `confirmar-correo/` | Autenticado; nuevo correo y luego OTP. | `200` el correo cambia solo al validar el código. |
+| `POST auth/cambiar-correo/` y `confirmar-correo/` | Autenticado; contraseña actual y nuevo correo, luego OTP enviado al correo nuevo. | `200` el correo cambia solo al validar el código; se envía una alerta al correo anterior (PS-51). |
 | `POST admin/cuentas/{id}/restablecer-password/` | `ADMIN` tras verificar identidad en persona. | `200` contraseña temporal, `debe_cambiar_password = true` y revoca sesiones. |
+| `POST admin/cuentas/{id}/reiniciar-totp/` | `ADMIN` tras verificar identidad en persona. | `204`: desactiva el TOTP del cliente, borra sus códigos de recuperación, revoca dispositivos y sesiones y lo registra en `registro_auditoria`. |
 | `POST auth/arco/solicitar/` | `CLIENTE` autenticado. | `201` crea `solicitud_arco` para atención del `ADMIN`. Bloqueada (`409 BAJA_BLOQUEADA`) si tiene órdenes activas, canjes activos, fiados pendientes o saldo negativo de puntos. |
 
 ### **5.2. Órdenes del Cliente, Cancelación y Canjes**
@@ -462,21 +470,26 @@ Dado que Harry'S opera en un campus universitario donde el Wi-Fi o los datos mó
 | `POST admin/horarios/dias-inhabiles/` y `POST admin/horarios/pausa-emergencia/` | `ADMIN`; fecha o acción (reprogramar / cancelar). | `200` registra en `Schedule` y ejecuta la reprogramación. |
 | `POST admin/inventario/preparaciones/` | `ADMIN`; producto, cantidad y costo opcional. | `201` sugiere costo, devuelve advertencia no bloqueante si faltan insumos y reserva pedidos bajo demanda del día. |
 | `POST admin/inventario/ajustes/` y `bajas/` | `ADMIN`; cantidad y motivo. | `201` incluye alerta si afecta unidades reservadas. |
+| `PUT admin/inventario/productos/{id}/imagen/` | `ADMIN`; `multipart/form-data` (JPG, PNG o WebP, máximo 3 MB). | `200` con la URL de la imagen WebP nueva; reemplaza y elimina la anterior (límites en la política, sección 9.1). |
 
 # **Seguridad Aplicada**
 
 1. **Autenticación y Sesiones Bajo un Mismo Origen (Sin CORS):**
-   * Sesiones basadas en cookies firmadas/cifradas de ASP.NET Core respaldadas en PostgreSQL (`ITicketStore`) con `HttpOnly`, `Secure` (en producción), `SameSite=Lax` y protección nativa contra **CSRF** (`IAntiforgery` / `X-CSRF-TOKEN`).
+   * Sesiones basadas en cookies firmadas/cifradas de ASP.NET Core respaldadas en PostgreSQL (`ITicketStore`) con `HttpOnly`, `Secure` y `SameSite`, y protección nativa contra **CSRF** (`IAntiforgery` / `X-CSRF-TOKEN`). Atributos de cookie, expiración, rotación y límites de sesión: `politica-seguridad-harrys.md`.
    * Se descartan JWT en `localStorage` (prevención de robo por XSS) y CORS abierto, ya que Nginx sirve la PWA y `/api/v1/` bajo el mismo dominio.
-   * Al aprobar una baja ARCO, o cambiar o restablecer una contraseña, las sesiones asociadas en `sesion_usuario` se revocan inmediatamente en PostgreSQL.
+   * Al aprobar una baja ARCO, o cambiar o restablecer una contraseña, las sesiones asociadas en `sesion_usuario` y los dispositivos de `dispositivo_verificado` se revocan inmediatamente en PostgreSQL; la baja ARCO además los purga físicamente (PS-28).
+   * **Verificación en dos pasos por dispositivo (ADR-12):** El primer inicio de sesión desde un dispositivo exige TOTP (`Otp.NET`, obligatorio para `ADMIN`, opcional para `CLIENTE`) o, para clientes sin TOTP, un código por correo. Superado el paso, la cookie `__Host-harrys_device` marca el dispositivo como verificado hasta su expiración o revocación. Las llaves de ASP.NET Core Data Protection se persisten en el volumen `/app/keys` y cifran cookies y secretos TOTP. Duraciones, intentos y códigos de recuperación: `politica-seguridad-harrys.md`.
+   * **Arranque y recuperación del TOTP del `ADMIN` (N-01, N-05):** Los comandos CLI `admin-bootstrap` (emite un código de arranque de un solo uso, guardado como *hash* en `codigo_verificacion`) y `admin-reset-totp` (desactiva el TOTP del `ADMIN`, revoca sus dispositivos y sesiones y exige un nuevo arranque) solo se ejecutan con acceso al servidor (`docker compose exec api`), nunca por HTTP, y dejan rastro en `registro_auditoria`. Conocer la contraseña del `ADMIN` no basta para registrar un TOTP propio. El TOTP de un cliente lo reinicia el `ADMIN` desde el panel tras verificar su identidad en persona.
+   * **Eventos de seguridad (N-03):** Inicios de sesión fallidos, fallos de segundo factor, dispositivos verificados o revocados, cambios de TOTP, uso de códigos de recuperación y de arranque, y bloqueos de cuenta se registran en `evento_seguridad` (contadores y avisos consultables) y en los logs estructurados con identificadores internos; los avisos al usuario y al `ADMIN` siguen `politica-seguridad-harrys.md`.
 2. **Contraseñas, Registro OTP y Protección de Cuota de Correo:**
-   * Hashing mediante **Argon2id** (`Isopoh.Cryptography.Argon2`), longitud mínima de 8 caracteres obligatoria tanto en registro como en cambio/restablecimiento.
-   * Validación DNS/MX previa al alta + OTP de 6 dígitos con expiración corta (15 min), máximo 5 intentos, *cooldown* de 60 s para reenvío y depuración automática tras 24–48 h.
-   * Enlaces/códigos de recuperación de contraseña de un solo uso con expiración de 30 min.
+   * Hashing mediante **Argon2id** (`Isopoh.Cryptography.Argon2`) con la longitud mínima del alcance (`RN-02`) tanto en registro como en cambio/restablecimiento. Parámetros de Argon2id y reglas de contraseña: `politica-seguridad-harrys.md`.
+   * Validación DNS/MX previa al alta + OTP numérico con expiración, límite de intentos que invalida el código, *cooldown* y tope de reenvíos por cuenta, y depuración automática tras 24–48 h (`RN-01`). Valores: `politica-seguridad-harrys.md`.
+   * Enlaces/códigos de recuperación de contraseña aleatorios (CSPRNG), de un solo uso, guardados como *hash* y con expiración corta. Valores: `politica-seguridad-harrys.md`.
 3. **Protección Perimetral y OWASP Top 10:**
-   * **Rate Limiting en dos capas:** Nginx aplica límites por IP sobre rutas anónimas sensibles (`/auth/login/`, `/auth/registro/`, `/auth/verificar-otp/`, `/auth/recuperar-password/`); ASP.NET Core `RateLimiter` aplica cuotas finas por IP y correo/usuario para impedir ataques de fuerza bruta y **proteger la cuota diaria de los proveedores de correo** (300 correos de Brevo más la de cada proveedor secundario).
-   * **Cabeceras HTTP en Nginx:** `Strict-Transport-Security` (HSTS), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` y `Content-Security-Policy` restrictiva.
-   * **Prevención de inyección y carga insegura:** Consultas 100% parametrizadas en EF Core y Dapper; validación de imágenes con `ImageSharp` (límite 3 MB, re-codificación WebP sin EXIF y límites de dimensiones).
+   * **IP real del cliente detrás del proxy (S-01):** Nginx sobrescribe `X-Forwarded-For` con `$remote_addr` (no lo concatena) y la API usa `ForwardedHeaders` aceptando solo a `nginx` dentro de `harrys_net` como proxy conocido (`ForwardLimit = 1`). Como `api` no publica puertos, ningún cliente puede saltarse a Nginx para inyectar la cabecera, y los límites por IP usan la IP real.
+   * **Rate Limiting en dos capas:** Nginx aplica topes altos por IP contra inundaciones (compatibles con la IP compartida del Wi-Fi del campus) sobre todo `/api/v1/auth/` sin sesión (login, segundo factor, registro, reenvío y corrección de OTP, verificación y recuperación); ASP.NET Core `RateLimiter` aplica las cuotas finas por cuenta, identificador, correo o teléfono como control principal para impedir ataques de fuerza bruta y **proteger la cuota diaria de los proveedores de correo** (300 correos de Brevo más la de cada proveedor secundario). Límites concretos por grupo de endpoints: `politica-seguridad-harrys.md`, sección 9.1.
+   * **Cabeceras HTTP en Nginx:** `Strict-Transport-Security` (HSTS), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` y `Content-Security-Policy` restrictiva. Directivas exactas: `politica-seguridad-harrys.md`.
+   * **Prevención de inyección y carga insegura:** Consultas 100% parametrizadas en EF Core y Dapper; validación de imágenes con `ImageSharp` (re-codificación WebP sin EXIF; límites de tamaño y dimensiones en `politica-seguridad-harrys.md`).
 
 # **Atributos de Calidad, Dimensionamiento y Contingencia**
 
@@ -499,14 +512,14 @@ Para ejecutar los 3 contenedores (`nginx`, `api`, `postgres`) sin Node.js reside
 
 ## **3. Respaldos (RPO / RTO) y Contingencia Operativa**
 
-* **Respaldos automatizados:** Volcado diario comprimido de PostgreSQL mediante `pg_dump --format=custom` ejecutado por cron del host sobre el contenedor `postgres` + sincronización de `/app/media/` hacia almacenamiento externo cifrado, buscando **RPO $\le 24\text{ h}$** y **RTO $\le 2\text{ h}$**, con prueba periódica de restauración (`pg_restore`).
-* **Protocolo de contingencia ante caída de internet en el campus (`3.7`):** Si se pierde la conectividad móvil en la universidad, los estudiantes pueden mostrar sus **códigos cortos desde la caché offline de la PWA** (o su correo), y el administrador registra las entregas/ventas en libreta u hoja auxiliar para capturarlas posteriormente al restablecer la señal, de preferencia el mismo día: entrega y cobro de las órdenes existentes y **ventas directas** para lo demás.
+* **Respaldos automatizados:** Volcado diario comprimido de PostgreSQL mediante `pg_dump --format=custom` ejecutado por cron del host sobre el contenedor `postgres` + sincronización de `/app/media/` hacia almacenamiento externo cifrado, buscando **RPO $\le 24\text{ h}$** y **RTO $\le 2\text{ h}$**, con prueba mensual de restauración (`pg_restore`). Los volcados se cifran con `age` y se retienen según `politica-seguridad-harrys.md` (PS-29); el volumen `/app/keys` de Data Protection se respalda por separado (PS-45).
+* **Protocolo de contingencia ante caída de internet en el campus (`3.7`):** Si se pierde la conectividad móvil en la universidad, los estudiantes pueden mostrar sus **códigos cortos desde la caché offline de la PWA**, y el administrador registra las entregas/ventas en libreta u hoja auxiliar para capturarlas posteriormente al restablecer la señal, de preferencia el mismo día: entrega y cobro de las órdenes existentes y **ventas directas** para lo demás.
 
 # **Observabilidad y Auditoría**
 
 * **Logs estructurados (Serilog JSON):** El contenedor `api` emite logs estructurados en JSON hacia `stdout` (timestamp UTC, nivel, `request_id`, `user_id`, módulo, duración y errores), capturados por el driver de logs de Docker con rotación (`max-size: "10m"`, `max-file: "5"`). Incluye trazabilidad de cada ejecución de `OutboxWorker` (envíos por proveedor, uso diario de cuota y errores SMTP) y del *scheduler* horario.
 * **Monitoreo de salud (*Healthchecks*):** `GET /api/v1/health/` ejecuta `AspNetCore.HealthChecks.NpgSql` devolviendo `200` (`healthy`) o `503` (`unhealthy`) si PostgreSQL no responde, integrado directamente al `HEALTHCHECK` del `Dockerfile` y de Docker Compose.
-* **Auditoría funcional (`registro_auditoria`):** Toda mutación administrativa sensible (edición/sustitución/cancelación/rescate/reversa de órdenes, anulación de ventas directas, bajas por merma/autoconsumo, ajustes físicos, condonación de fiados, cambios manuales o reinicio semestral de *strikes*, aprobación de bajas ARCO y cambios de configuración) persiste su rastro inmutable dentro de la misma transacción SQL.
+* **Auditoría funcional (`registro_auditoria`):** Toda mutación administrativa sensible (edición/sustitución/cancelación/rescate/reversa de órdenes, anulación de ventas directas, bajas por merma/autoconsumo, ajustes físicos, condonación de fiados, cambios manuales o reinicio semestral de *strikes*, aprobación de bajas ARCO, restablecimiento manual de contraseñas, reinicio de TOTP y cambios de configuración) persiste su rastro inmutable dentro de la misma transacción SQL.
 
 # **Estructura del Repositorio**
 
@@ -518,7 +531,7 @@ El proyecto reside en **un solo repositorio unificado** (`HarryS/`) para simplif
 HarryS/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                       Pipeline CI (dotnet format, build, xUnit, NetArchTest, vue-tsc, eslint, vitest, docker build)
+│       └── ci.yml                       Pipeline CI (dotnet format, build, xUnit, NetArchTest, vue-tsc, eslint, vitest, docker build, auditoría de dependencias, Trivy)
 ├── frontend/
 │   ├── public/                          Iconos PWA, manifest assets y sin-foto.webp
 │   ├── src/
@@ -543,13 +556,15 @@ HarryS/
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── vite.config.ts                   Vite 8 + Tailwind 4 + vite-plugin-pwa (Workbox) + proxy local
-│   └── tsconfig.json
+│   ├── tsconfig.json
+│   ├── Dockerfile.dev                   Desarrollo: node:24-alpine + Vite HMR (perfil app)
+│   └── .dockerignore
 ├── backend/
 │   ├── Directory.Packages.props         Control centralizado de versiones NuGet
 │   ├── Harrys.sln
 │   ├── src/
 │   │   └── Harrys.Api/
-│   │       ├── Program.cs               DI, Auth Cookies, CSRF, RateLimiter, Serilog, Healthchecks, Seed CLI
+│   │       ├── Program.cs               DI, Auth Cookies, CSRF, RateLimiter, Serilog, Healthchecks, CLI (seed, admin-bootstrap, admin-reset-totp)
 │   │       ├── Common/                  Errores (Problem/Sobre uniforme), IEmailSender, IDnsMxValidator,
 │   │       │                            Politicas RBAC, Extensions de zona horaria America/Mexico_City
 │   │       ├── Data/                    HarrysDbContext.cs, Configurations/, Migrations/, Seeds/
@@ -571,21 +586,25 @@ HarryS/
 │   ├── tests/
 │   │   └── Harrys.Tests/                Unit/ (fórmulas puras), Integration/ (WebApplicationFactory + PG18),
 │   │                                    Concurrency/ (CA-01), Architecture/ (NetArchTest ADP)
+│   ├── Dockerfile.dev                   Desarrollo: dotnet/sdk:10.0 + dotnet-ef con dotnet watch (perfil app)
+│   ├── .dockerignore
 │   └── Dockerfile                       Multi-stage: dotnet/sdk:10.0 -> dotnet/aspnet:10.0-alpine (+ tzdata)
 ├── nginx/
 │   ├── Dockerfile                       Multi-stage: node:24-alpine (build Vue) -> nginx:1.28-alpine
 │   └── nginx.conf                       TLS 1.2/1.3, /, /api/v1/, /media/, rate limit y cabeceras seguridad
 ├── database/
 │   ├── 01_esquema.sql                   Respaldo documental DDL
-│   └── 02_seed_referencia.sql           Respaldo documental de semillas
-├── docs/                                Alcance v2.9, Stack v1.4, Arquitectura v3.3, reportes/
+│   ├── 02_seed_referencia.sql           Respaldo documental de semillas
+│   └── dev-init/01-roles.sh             Desarrollo: crea harrys_owner y harrys_app en el primer arranque
+├── docs/                                Alcance v2.12, Stack v1.7, Arquitectura v3.6, Política de Seguridad v1.2, reportes/
 ├── design/                              Briefs visuales y prototipos HTML (harrys-gipsy y propuestas)
 ├── .agents/                             Reglas (rules/) y skills del proyecto para agentes
 ├── AGENTS.md                            Reglas globales y orquestación del proyecto
-├── docker-compose.yml                   Desarrollo local (postgres:18-alpine + mailpit + api opcional)
+├── docker-compose.yml                   Desarrollo local (postgres + mailpit; api + frontend con perfil app)
 ├── docker-compose.prod.yml              Producción (nginx + api + postgres en red privada harrys_net)
 ├── .env.example                         Plantilla de variables de entorno (sin secretos)
 ├── .gitignore
+├── .gitattributes                   Finales de línea LF para scripts y Dockerfiles
 └── README.md
 ```
 
@@ -603,7 +622,7 @@ HarryS/
 
 | Ruta / Archivo | Contenido y Responsabilidad |
 | :---- | :---- |
-| `Program.cs` | Registro de servicios, cookies + `PostgresTicketStore`, CSRF, `RateLimiter`, Serilog, Healthchecks, Scalar (solo `Development`) y ejecución CLI de `seed-base` / `seed-demo`. |
+| `Program.cs` | Registro de servicios, cookies + `PostgresTicketStore`, CSRF, `RateLimiter`, Serilog, Healthchecks, Scalar (solo `Development`) y ejecución CLI de `seed-base` / `seed-demo` / `admin-bootstrap` / `admin-reset-totp`. |
 | `Common/` | Sobre uniforme de errores `{code, message, details}`, interfaces de fronteras externas (`IEmailSender`, `IDnsMxValidator`) y políticas RBAC. |
 | `Data/` | `HarrysDbContext`, configuraciones *Fluent API* (`NUMERIC(10,2)`, índices únicos parciales, `Restrict`), migraciones EF Core y clases de sembrado. |
 | `Infrastructure/` | Implementaciones concretas (*Adapters*) de la cadena de proveedores SMTP vía MailKit, validación MX vía DnsClient, saneamiento de imágenes con ImageSharp y los dos `BackgroundService` (`OutboxWorker` y `ScheduleCronWorker`). |
@@ -628,6 +647,7 @@ Pipeline ligero en `.github/workflows/ci.yml` ejecutado en cada *push* o *pull r
 * **Backend:** `dotnet format --verify-no-changes`, `dotnet build`, `dotnet test` (unitarias, integración con servicio `postgres:18-alpine`, concurrencia y `NetArchTest`).
 * **Frontend:** `npm ci`, `vue-tsc --noEmit`, `eslint`, `vitest run` y `npm run build`.
 * **Contenedores:** `docker build` de `backend/Dockerfile` y `nginx/Dockerfile` para validar el empaquetado multi-etapa.
+* **Seguridad (PS-50, S-23):** `dotnet list package --vulnerable --include-transitive`, `npm audit --audit-level=high`, `Trivy` sobre las imágenes construidas y verificación de `docker-compose.prod.yml` (sin `ports:` en `api` ni `postgres`, `read_only`, `cap_drop`, `no-new-privileges` y sin `mailpit`).
 
 ## **4. Trazabilidad de Reglas y Criterios sin Cita Directa**
 
@@ -678,6 +698,7 @@ node "Servidor Único Linux (Docker Compose)" <<device>> as SRV {
 
     folder "Volumen Persistente\nmedia_data (/app/media/productos/)" as Media
     folder "Volumen Persistente\npgdata_prod" as PGVol
+    folder "Volumen Persistente\nkeys_data (/app/keys)" as Keys
 }
 
 node "Respaldo Externo Cifrado" <<device>> as Backup
@@ -690,32 +711,37 @@ Nginx --> Api : Proxy /api/v1/
 
 DotNetApp --> PG : TCP :5432 (harrys_app)
 DotNetApp --> Media : Escribe WebP (:rw)
+DotNetApp --> Keys : Llaves Data Protection (:rw)
 DotNetApp --> Brevo : STARTTLS :587
 PG --> PGVol
-PG ..> Backup : pg_dump diario (cron)
+PG ..> Backup : pg_dump diario cifrado con age (cron)
+Keys ..> Backup : respaldo separado (age)
 @enduml
 ```
 
 ## **2. Arquitectura de Producción: Servidor Único (Docker + Nginx)**
 
-* **Topología de 3 Contenedores (`docker-compose.prod.yml`):** `nginx` (construido con *multi-stage build* desde `node:24-alpine` hacia `nginx:1.28-alpine`, sin Node.js residente), `api` (`dotnet/aspnet:10.0-alpine` con `tzdata` y usuario no-root) y `postgres` (`postgres:18-alpine`).
+* **Topología de 3 Contenedores (`docker-compose.prod.yml`):** `nginx` (construido con *multi-stage build* desde `node:24-alpine` hacia `nginx:1.28-alpine`, sin Node.js residente), `api` (`dotnet/aspnet:10.0-alpine` con `tzdata`, usuario no-root y volúmenes `media_data` y `keys_data`) y `postgres` (`postgres:18-alpine`).
 * **Políticas HTTPS y Enrutamiento en Nginx:** Certificados TLS 1.2/1.3 automatizados vía Let's Encrypt / Certbot (redirección permanente `80 -> 443`).
   * `/` $\rightarrow$ Sirve la PWA compilada con `try_files $uri /index.html` y cabeceras `no-cache` para `sw.js` / `manifest.webmanifest`.
   * `/media/productos/` $\rightarrow$ Sirve imágenes WebP desde el volumen compartido en solo lectura con `nosniff` y `CSP: default-src 'none'`.
   * `/api/v1/` $\rightarrow$ Proxy inverso hacia `http://api:8080` reenviando `X-Forwarded-For` y `X-Forwarded-Proto`.
 * **Seguridad de Red y Continuidad:** Firewall UFW exponiendo únicamente `80` y `443`; `postgres` y `api` aislados en `harrys_net`; política `restart: unless-stopped` y `mem_limit` por contenedor.
+* **Endurecimiento de contenedores (S-23):** Solo `nginx` publica puertos (`80`/`443`); `api` y `postgres` no declaran `ports:` en `docker-compose.prod.yml`, porque Docker publica puertos saltándose UFW. Todos los contenedores usan `cap_drop: [ALL]` (Nginx solo recupera `NET_BIND_SERVICE`), `security_opt: no-new-privileges:true` y sistema de archivos `read_only` con `tmpfs` para temporales en `nginx` y `api` (`postgres` solo escribe en su volumen de datos). El volumen de imágenes se monta `noexec`. `mailpit` nunca forma parte del *compose* de producción; una verificación de CI falla si aparece, si `api` o `postgres` declaran `ports:` o si falta `read_only`, `cap_drop` o `no-new-privileges` donde corresponde.
+* **Secretos y migraciones (S-19):** Las contraseñas de base de datos, SMTP y semilla del administrador, y el certificado que protege las llaves de Data Protection, se montan como *secrets* de Docker en `/run/secrets/` (solo lectura). Las migraciones corren en un servicio efímero `migrator` que es el único que recibe la credencial de `harrys_owner`; el contenedor `api` permanente solo conoce `harrys_app`.
 
 ## **3. Entorno de Desarrollo Local**
 
-* **Docker Compose (`docker-compose.yml`):** Levanta **`postgres:18-alpine`** (`5432`) y **`axllent/mailpit:v1.34.0`** (`1025` SMTP / `8025` Web UI) para probar códigos OTP, correos de recuperación, avisos de puntos negativos y movimientos de fiado sin gastar la cuota diaria de los proveedores.
-* **Ejecución rápida:** El backend puede correr en contenedor o localmente con `dotnet watch` (`http://localhost:8080`) y el frontend con Vite HMR (`http://localhost:5173`) haciendo proxy de `/api/v1/` y `/media/` hacia el backend bajo el mismo origen.
+* **Docker Compose (`docker-compose.yml`):** Levanta **`postgres:18-alpine`** (`5432`) y **`axllent/mailpit:v1.34.0`** (`1025` SMTP / `8025` Web UI), publicados solo en `127.0.0.1`, para probar códigos OTP, correos de recuperación, avisos de puntos negativos y movimientos de fiado sin gastar la cuota diaria de los proveedores.
+* **Contenedores de aplicación (perfil `app`):** `docker compose --profile app up -d` agrega `api` (`backend/Dockerfile.dev`: SDK de .NET 10 con `dotnet watch` y `dotnet-ef`, usuario no-root) y `frontend` (`frontend/Dockerfile.dev`: `node:24-alpine` con Vite HMR, usuario `node`), también publicados solo en `127.0.0.1` (`8080` y `5173`). Sin el perfil, el backend corre en el host con `dotnet watch` y el frontend con Vite, con el mismo proxy de `/api/v1/` y `/media/` bajo un mismo origen (destino configurable con `VITE_API_PROXY_TARGET`).
+* **Roles de base de datos en desarrollo:** En el primer arranque, `database/dev-init/01-roles.sh` crea `harrys_owner` (dueño del esquema, solo migraciones) y `harrys_app` (solo datos, con los tiempos límite de PS-37); las migraciones revocan `UPDATE`/`DELETE` sobre tablas inmutables igual que en producción. Excepción de desarrollo: el contenedor `api` también recibe `CONNECTION_STRINGS__MIGRATIONS` para aplicar migraciones con `dotnet ef`; en producción solo la recibe `migrator`.
 
 ## **4. Gestión de Configuración y Variables de Entorno**
 
-Todas las credenciales se inyectan mediante variables de entorno documentadas en `.env.example` (excluyendo `.env` en `.gitignore`):
-* **PostgreSQL:** `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `CONNECTION_STRINGS__DEFAULT` (`harrys_app`) y `CONNECTION_STRINGS__MIGRATIONS` (`harrys_owner`).
+La configuración no secreta se inyecta mediante variables de entorno documentadas en `.env.example` (excluyendo `.env` en `.gitignore`); en producción los valores secretos marcados abajo se montan como *secrets* de Docker en `/run/secrets/`:
+* **PostgreSQL:** `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `HARRYS_OWNER_PASSWORD`, `HARRYS_APP_PASSWORD`, `CONNECTION_STRINGS__DEFAULT` (`harrys_app`) y `CONNECTION_STRINGS__MIGRATIONS` (`harrys_owner`).
 * **Cadena de proveedores SMTP / Mailpit:** por cada proveedor `N` en orden (`0` = Brevo; en dev un único proveedor `mailpit`), `SMTP__PROVIDERS__N__NAME`, `SMTP__PROVIDERS__N__HOST`, `SMTP__PROVIDERS__N__PORT` (`1025` / `587`), `SMTP__PROVIDERS__N__USE_STARTTLS`, `SMTP__PROVIDERS__N__USER`, `SMTP__PROVIDERS__N__PASS`, `SMTP__PROVIDERS__N__DAILY_LIMIT`, `SMTP__PROVIDERS__N__MONTHLY_LIMIT` y `SMTP__PROVIDERS__N__QUOTA_RESET` (cadena de producción: Brevo, Mailjet, Mailtrap, Mailgun y Resend); globales `SMTP__P1_RESERVE`, `SMTP__FROM` (`no-reply@<dominio>` tras verificar SPF/DKIM/DMARC en cada proveedor, o remitente dedicado verificado en etapa inicial) y `SMTP__FROM_NAME=Harry'S` (ADR-11).
-* **Aplicación:** `TZ=America/Mexico_City`, `APP__TIMEZONE=America/Mexico_City`, `APP__MEDIA_ROOT=/app/media`, `AUTH__COOKIE_SECURE`, `ADMIN_SEED__EMAIL`, `ADMIN_SEED__USERNAME`, `ADMIN_SEED__PASSWORD`.
+* **Aplicación:** `TZ=America/Mexico_City`, `APP__TIMEZONE=America/Mexico_City`, `APP__MEDIA_ROOT=/app/media`, `APP__KEYS_ROOT=/app/keys`, `AUTH__COOKIE_SECURE`, `ADMIN_SEED__EMAIL`, `ADMIN_SEED__USERNAME`, `ADMIN_SEED__PASSWORD`; frontend: `VITE_API_PROXY_TARGET`.
 
 # **Patrones de Diseño y Principios de Desarrollo**
 
@@ -771,8 +797,27 @@ Solo se aplican los principios que reducen deuda técnica real en un desarrollo 
 | **ADR-09** | **PWA Offline estrictamente de solo lectura** con marca de tiempo y respaldo por búsqueda administrativa por nombre o usuario. | Sincronización bidireccional offline con IndexedDB o códigos QR. | Evita conflictos irreversibles de stock al reconectar y respeta el alcance (`RN-23`, `4.4`), cubriendo caídas de señal en campus con caché de códigos cortos y protocolo manual de contingencia. |
 | **ADR-10** | **Congelamiento por línea (*snapshot*) y correspondencia de COGS al liquidar fiados** (`RN-19`, `RN-26`). | Recalcular reportes usando precios/costos actuales del catálogo. | Garantiza exactitud histórica ante cambios de precio/costo promedio, sustituciones y liquidación posterior de fiados. |
 | **ADR-11** | **Política ante cuota de correo agotada** (`RN-27`): (1) prioridad P1/P2 en `email_outbox` con reserva configurable para P1, reprogramación sin consumir intentos al agotarse la cuota y expiración de OTP/recuperación; (2) cadena ordenada de proveedores SMTP sin costo (Brevo (300/día) → Mailjet (200/día, 6,000/mes) → Mailtrap (150/día, 4,000/mes) → Mailgun (100/día, 3,000/mes) → Resend (100/día, 3,000/mes)) que se activan en cascada al agotarse la cuota diaria o mensual del anterior, con contadores por proveedor; Resend se habilita al contar con dominio verificado; (3) sin comprobantes de orden ni de canje por correo (`RN-23`). | Plan de pago de Brevo (descartado por falta de presupuesto); reintentos sin distinguir cuota agotada, que marcaban correos como `FALLIDO` antes del reinicio de cuota. | Mantiene el correo para lo importante sin costo, suma hasta 850 correos/día (750 sin dominio propio, porque Resend lo exige) y nunca bloquea ventas ni entregas. Costo aceptado: verificar remitente y DNS (SPF/DKIM) en cada proveedor. El orden y las cuotas quedan como configuración, porque los planes gratuitos pueden cambiar. |
+| **ADR-12** | **Verificación en dos pasos en el primer inicio de sesión de cada dispositivo** (`RN-01`): TOTP con `Otp.NET` obligatorio para `ADMIN` y opcional para `CLIENTE`; código por correo para clientes sin TOTP; dispositivo verificado mediante cookie `__Host-harrys_device` con *token* aleatorio guardado como *hash*. | Segundo factor en cada inicio de sesión; código por correo para todos; SMS o WhatsApp (excluidos por el alcance); alta de TOTP con código QR (librerías de QR excluidas). | Protege la cuenta del administrador único y las cuentas robadas por contraseña sin gastar cuota de correo en cada inicio de sesión: el correo solo se usa al entrar desde un dispositivo nuevo. El enlace `otpauth://` abre la app autenticadora directamente en el celular. |
 
 # **Registro de cambios de esta versión (2026-12-16)**
+
+## **Cambios 3.6 (re-auditoría de seguridad y sincronización)**
+
+* Hallazgos de `reportes/seguridad/auditoria-diseno-seguridad-2026-12-16-v2.md`: código de arranque del `ADMIN` (N-01), sesión parcial del segundo factor (N-02), eventos de seguridad (N-03), reinicio de TOTP (N-05), auditoría ampliada (N-10) y verificación de endurecimiento en CI (N-11).
+* Contenedores de desarrollo `api` y `frontend` (perfil `app`), roles de base de datos en desarrollo y nuevas variables `HARRYS_OWNER_PASSWORD`, `HARRYS_APP_PASSWORD`, `APP__KEYS_ROOT` y `VITE_API_PROXY_TARGET`.
+* Límites de peticiones con control principal por cuenta y topes por IP altos por la IP compartida del campus (política, sección 9.1).
+* Re-auditorías `auditoria-diseno-seguridad-2026-12-16-v3.md` y `auditoria-docs-harrys-2026-12-16-v4.md`: registro con respuesta uniforme, reautenticación en cambio de correo y TOTP, `codigo_arranque` en el login, entidad `EventoSeguridad`, *endpoint* de imagen de producto, comandos CLI del `ADMIN`, purga ARCO, revocación de `UPDATE`/`DELETE` en tablas inmutables, seguridad en CI y certificado de Data Protection como *secret*.
+* Hallazgos de `reportes/documentacion/auditoria-docs-harrys-2026-12-16-v3.md`: módulos, matriz RBAC y resumen de *endpoints* con la verificación en dos pasos; volumen `/app/keys`; respaldos con `age`; límite de Nginx para `/auth/segundo-factor/`; *endpoint* `admin/cuentas/{id}/reiniciar-totp/`; contingencia sin correo (`RN-23`).
+
+## **Cambios 3.5 (sincronización con Alcance v2.11)**
+
+* ADR-12: verificación en dos pasos por dispositivo con TOTP (`Otp.NET`) y código por correo.
+* Entidad `DispositivoVerificado y SegundoFactor`, *endpoints* `auth/segundo-factor/`, `auth/totp/*` y `auth/dispositivos/`, y persistencia de llaves de Data Protection.
+
+## **Cambios 3.4 (auditoría de seguridad del diseño)**
+
+* Hallazgos de arquitectura de `reportes/seguridad/auditoria-diseno-seguridad-2026-12-16.md`: IP real detrás del proxy (S-01), caché privada de la PWA (S-08), transacciones críticas de puntos (S-10), alcance de `Idempotency-Key` (S-12), secretos como archivos y servicio `migrator` (S-19), endurecimiento de contenedores (S-23) y autorización con fallo cerrado (S-26).
+* Los parámetros de seguridad (sesión, OTP, recuperación, Argon2id, límites y CSP) pasan a la política de seguridad.
 
 ## **Cambios 3.3 (sincronización con Alcance v2.9)**
 
@@ -819,5 +864,6 @@ La versión **3.0** evolucionó la arquitectura conceptual v2.0 para alinearla c
 
 ## **Documentos relacionados**
 
-* `alcance-harrys.md`: Documento de Alcance v2.9 (congelado).
-* `stack-tecnologico-harrys.md`: Stack Tecnológico, Dependencias y Servicios v1.4 (congelado).
+* `alcance-harrys.md`: Documento de Alcance v2.12 (congelado).
+* `stack-tecnologico-harrys.md`: Stack Tecnológico, Dependencias y Servicios v1.7 (congelado).
+* `politica-seguridad-harrys.md`: Política de Seguridad v1.2.

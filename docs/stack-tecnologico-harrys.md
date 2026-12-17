@@ -3,7 +3,7 @@
 | Campo | Detalle | 
 | ----- | ----- | 
 | **Proyecto** | Harry'S — Tienda Estudiantil Universitaria (Web App + PWA) | 
-| **Versión del Documento** | 1.4 (Alineado con Alcance v2.9, Arquitectura v3.3, Contenedores Docker y cadena de proveedores SMTP) | 
+| **Versión del Documento** | 1.7 (Alineado con Alcance v2.12, Arquitectura v3.6, Política de Seguridad v1.2, Contenedores Docker y cadena de proveedores SMTP) | 
 | **Fecha de Congelación** | 16 de diciembre de 2026 | 
 | **Propuesta Seleccionada** | ASP.NET Core (C#) + EF Core + PostgreSQL + Vue 3 PWA | 
 | **Servicio de Correo Prod.** | Cadena ordenada de proveedores SMTP sin costo: **Brevo SMTP** como primario (`smtp-relay.brevo.com`, hasta 300 correos/día) seguido de Mailjet, Mailtrap, Mailgun y Resend en su capa gratuita (ADR-11 de la arquitectura) | 
@@ -42,10 +42,12 @@ Se utilizará **Administración Centralizada de Paquetes de NuGet (`Directory.Pa
 | Categoría | Paquete NuGet | Versión Fija | Propósito Exacto en Harry'S | 
 | ----- | ----- | ----- | ----- | 
 | **ORM y Driver PostgreSQL** | `Npgsql.EntityFrameworkCore.PostgreSQL` | `10.0.4` | Proveedor EF Core 10 para PostgreSQL (migraciones, transacciones ACID, `NUMERIC(10,2)`, `TIMESTAMPTZ` y `FromSqlInterpolated` para `FOR UPDATE`). | 
-| **Herramientas de Migración** | `Microsoft.EntityFrameworkCore.Design` | `10.0.0` | Generación de migraciones versionadas en diseño (`PrivateAssets="all"`, no se incluye en el binario final). | 
+| **Herramientas de Migración** | `Microsoft.EntityFrameworkCore.Design` | `10.0.0` | Generación de migraciones versionadas en diseño (`PrivateAssets="all"`, no se incluye en el binario final). |
+| **CLI de Migraciones** | `dotnet-ef` (herramienta global) | `10.0.0` | Ejecuta `dotnet ef migrations` y `dotnet ef database update`; se instala en `backend/Dockerfile.dev` con la misma versión que `Microsoft.EntityFrameworkCore.Design`. | 
 | **SQL Directo (Reportes)** | `Dapper` | `2.1.100` | Consultas SQL parametrizadas puras exclusivamente para el módulo `reports` (Total recaudado, COGS, recompensas, incobrables, merma y rotación en `RN-26`) sin sobrecarga ni LINQ complejo. | 
 | **Validación de Contratos** | `FluentValidation` | `12.2.0` | Validación tipada de DTOs de entrada con mensajes en español (reglas de contraseñas $\ge 8$ caracteres, límites de 5 unidades, montos positivos en MXN). | 
 | **Registro DI Validación** | `FluentValidation.DependencyInjectionExtensions` | `12.2.0` | Registro automático de validadores en el contenedor nativo de ASP.NET Core. | 
+| **Segundo Factor (TOTP)** | `Otp.NET` | `1.4.1` | Generación y validación de códigos TOTP (RFC 6238) para la verificación en dos pasos por dispositivo; sin dependencias transitivas. El alta se hace con la clave en texto y un enlace `otpauth://`, sin generar códigos QR (librerías de QR excluidas). |
 | **Hashing de Contraseñas** | `Isopoh.Cryptography.Argon2` | `2.0.0` | Cifrado seguro **Argon2id** recomendado por OWASP para contraseñas y códigos temporales (`RN-01`, `3.7`). | 
 | **Correo Transaccional (SMTP)** | `MailKit` | `5.1.0` | Cliente SMTP asíncrono estándar en .NET (encapsulado tras `IEmailSender`) conectado a **Mailpit** en desarrollo y, en producción, a la cadena ordenada de proveedores SMTP con **Brevo SMTP** (`smtp-relay.brevo.com:587` con STARTTLS) como primario (`RN-27`). | 
 | **Validación DNS / MX** | `DnsClient` | `1.8.0` | Consulta asíncrona de registros DNS/MX en el registro de cuentas (encapsulada tras `IDnsMxValidator`) para rechazar dominios inexistentes (`RN-01`, `CA-02`). | 
@@ -62,7 +64,9 @@ Para mantener el stack ligero (**KISS / YAGNI**), las siguientes piezas se imple
 
 * **Protección CSRF:** `IAntiforgery` nativo (`X-CSRF-TOKEN` entregado al arrancar la PWA).
 
-* **Limitación de Peticiones (*Rate Limiting*):** `Microsoft.AspNetCore.RateLimiting` nativo (cuotas diferenciadas para login, registro/OTP, recuperación de contraseña y creación de órdenes, protegiendo además la cuota diaria gratuita de los proveedores de correo).
+* **Cifrado de cookies y secretos TOTP:** ASP.NET Core Data Protection nativo, con el anillo de llaves persistido en un volumen dedicado (`/app/keys`) para que las sesiones sobrevivan reinicios del contenedor; cifra las cookies de sesión y de dispositivo verificado y los secretos TOTP guardados en PostgreSQL.
+
+* **Limitación de Peticiones (*Rate Limiting*):** `Microsoft.AspNetCore.RateLimiting` nativo (cuotas diferenciadas para login, segundo factor, registro/OTP, recuperación de contraseña, creación de órdenes y canjes, con valores en `politica-seguridad-harrys.md`, protegiendo además la cuota diaria gratuita de los proveedores de correo).
 
 * **Tareas Programadas y Outbox:** `BackgroundService` (`IHostedService`) + `PeriodicTimer` nativo para:
 
@@ -82,23 +86,24 @@ Para mantener el stack ligero (**KISS / YAGNI**), las siguientes piezas se imple
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Persistencia -->
+    <!-- Persistence -->
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0" />
     <PackageVersion Include="Dapper" Version="2.1.100" />
-    <!-- Validación, Seguridad, Correo e Imágenes -->
+    <!-- Validation, security, email and images -->
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
+    <PackageVersion Include="Otp.NET" Version="1.4.1" />
     <PackageVersion Include="Isopoh.Cryptography.Argon2" Version="2.0.0" />
     <PackageVersion Include="MailKit" Version="5.1.0" />
     <PackageVersion Include="DnsClient" Version="1.8.0" />
     <PackageVersion Include="SixLabors.ImageSharp" Version="4.1.4" />
-    <!-- Observabilidad y OpenAPI Dev -->
+    <!-- Observability and development OpenAPI -->
     <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
     <PackageVersion Include="AspNetCore.HealthChecks.NpgSql" Version="9.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0" />
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.3" />
-    <!-- Pruebas -->
+    <!-- Tests -->
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.0" />
@@ -141,8 +146,8 @@ El frontend es una **única aplicación SPA + PWA en Vue 3** compilada a archivo
 | **Fuente Única de Verdad** | **Migraciones de EF Core** (`dotnet ef migrations`) | Evita desincronización entre código C# y BD; scripts en `database/` solo como respaldo documental. | 
 | **Separación de Roles SQL** | `harrys_owner` (migraciones/DDL) y `harrys_app` (runtime DML) | Principio de menor privilegio: `harrys_app` no puede alterar tablas ni ejecutar `UPDATE`/`DELETE` sobre `registro_auditoria` ni `movimiento_inventario` (`3.6`, `RN-09`). | 
 | **Concurrencia Crítica** | `SELECT ... FOR UPDATE` con `lock_timeout` de 2 s (HTTP) y `SKIP LOCKED` (*workers*) | Garantiza 0% de sobreventa en la última unidad (`CA-01`) y evita bloqueos en el procesamiento de `email_outbox` y expiraciones. | 
-| **Sembrado Inicial (*Seeds*)** | Comando CLI integrado (`dotnet run -- seed-base`, `seed-demo`) | Crea el primer `ADMIN`, configuración inicial L–V, categorías base y datos de prueba reproducibles. | 
-| **Respaldos** | `pg_dump --format=custom` ejecutado sobre el contenedor `postgres` (cron diario) | Cumple objetivo de recuperación (`3.7`) con verificación periódica de restauración (`pg_restore`). | 
+| **Sembrado Inicial (*Seeds*)** | Comando CLI integrado (`dotnet run -- seed-base`, `seed-demo`, `admin-bootstrap`, `admin-reset-totp`) | Crea el primer `ADMIN`, configuración inicial L–V, categorías base y datos de prueba reproducibles; `admin-bootstrap` y `admin-reset-totp` emiten el código de arranque y reinician el TOTP del `ADMIN` (PS-39, PS-46). | 
+| **Respaldos** | `pg_dump --format=custom` ejecutado sobre el contenedor `postgres` (cron diario) y cifrado en el host con **`age`** (clave pública en el servidor, clave privada fuera de él) | Cumple objetivo de recuperación (`3.7`) con prueba mensual de restauración (`pg_restore`); retención y respaldo separado de las llaves de Data Protection según `politica-seguridad-harrys.md` (PS-29, PS-45). | 
 
 ## 6. Arquitectura de Contenedores y Servicios Externos
 
@@ -150,10 +155,10 @@ El frontend es una **única aplicación SPA + PWA en Vue 3** compilada a archivo
 
 | Contenedor / Servicio | Imagen / Base | Puertos Locales | Propósito | 
 | ----- | ----- | ----- | ----- | 
-| **`postgres`** | `postgres:18-alpine` | `5432:5432` | Base de datos principal de desarrollo y pruebas de integración (volumen `pgdata_dev`). | 
-| **`mailpit`** | `axllent/mailpit:v1.34.0` | `1025` (SMTP) / `8025` (Web UI) | Capturador SMTP local que reemplaza a Brevo en desarrollo para inspeccionar códigos OTP, correos de recuperación, avisos de puntos negativos y movimientos de fiado sin consumir cuota real. | 
-| **`api`** *(opcional en dev o local con `dotnet watch`)* | `mcr.microsoft.com/dotnet/sdk:10.0` | `8080:8080` | Permite correr el backend contenedorizado o nativo con *hot reload* apuntando a `postgres` y `mailpit`. | 
-| **Frontend Vite (local)** | Node.js `24 LTS` (HMR) | `5173` | Servidor Vite en desarrollo con proxy de `/api/v1/` y `/media/` hacia `http://localhost:8080` bajo el mismo origen. | 
+| **`postgres`** | `postgres:18-alpine` | `127.0.0.1:5432` | Base de datos principal de desarrollo y pruebas de integración (volumen `pgdata_dev`); en el primer arranque, `database/dev-init/01-roles.sh` crea los roles `harrys_owner` y `harrys_app`. | 
+| **`mailpit`** | `axllent/mailpit:v1.34.0` | `127.0.0.1:1025` (SMTP) / `127.0.0.1:8025` (Web UI) | Capturador SMTP local que reemplaza a Brevo en desarrollo para inspeccionar códigos OTP, correos de recuperación, avisos de puntos negativos y movimientos de fiado sin consumir cuota real. | 
+| **`api`** *(perfil `app`; alternativa: `dotnet watch` en el host)* | `backend/Dockerfile.dev` sobre `mcr.microsoft.com/dotnet/sdk:10.0` (+ `dotnet-ef 10.0.0`, usuario no-root) | `127.0.0.1:8080` | Backend con `dotnet watch` apuntando a `postgres` y `mailpit`; volúmenes de caché NuGet, `/app/media` y `/app/keys`. | 
+| **`frontend`** *(perfil `app`; alternativa: Vite en el host)* | `frontend/Dockerfile.dev` sobre `node:24-alpine` (usuario `node`) | `127.0.0.1:5173` | Servidor Vite con HMR y proxy de `/api/v1/` y `/media/` hacia `VITE_API_PROXY_TARGET` (`http://api:8080` en contenedor, `http://localhost:8080` en el host) bajo el mismo origen. | 
 
 ### 6.2 Contenedores y Servicios en Producción (`docker-compose.prod.yml`)
 
@@ -162,7 +167,7 @@ En producción se despliega una **topología de 3 contenedores** conectados medi
 | Contenedor / Servicio | Imagen / Proveedor | Detalle Operativo y Seguridad | 
 | ----- | ----- | ----- | 
 | **Contenedor `nginx`** | *Multi-stage build*: `node:24-alpine` (compila Vue PWA) $\rightarrow$ `nginx:1.28-alpine` | Sirve el *build* estático de la PWA (`/`), entrega `/media/productos/` (volumen solo lectura) con `nosniff` + `CSP`, aplica *rate limiting* perimetral, termina **TLS 1.2/1.3** (Certbot) y hace proxy de `/api/v1/` hacia `api:8080`. **Sin Node.js en ejecución.** | 
-| **Contenedor `api`** | *Multi-stage build*: `dotnet/sdk:10.0` $\rightarrow$ `dotnet/aspnet:10.0-alpine` (+ `tzdata`) | Corre como usuario **no-root**, ejecuta ASP.NET Core 10 (API REST + `BackgroundService` de `email_outbox` y tareas horarias en `America/Mexico_City`), monta volumen persistente `/app/media` en escritura y expone `HEALTHCHECK` en `/api/v1/health/`. | 
+| **Contenedor `api`** | *Multi-stage build*: `dotnet/sdk:10.0` $\rightarrow$ `dotnet/aspnet:10.0-alpine` (+ `tzdata`) | Corre como usuario **no-root**, ejecuta ASP.NET Core 10 (API REST + `BackgroundService` de `email_outbox` y tareas horarias en `America/Mexico_City`), monta los volúmenes persistentes `/app/media` y `/app/keys` (llaves de Data Protection) en escritura y expone `HEALTHCHECK` en `/api/v1/health/`. | 
 | **Contenedor `postgres`** | `postgres:18-alpine` | Accesible **solo en `harrys_net`** (sin puerto `5432` expuesto al exterior), con volumen persistente `pgdata_prod` y respaldos automáticos diarios vía `pg_dump`. | 
 | **Servicio de Correo: Brevo** | **Brevo SMTP Relay** (`smtp-relay.brevo.com`, puerto `587` STARTTLS) | **Proveedor primario de producción** (capa gratuita de hasta **300 correos/día**). Encapsulado tras `IEmailSender` + tabla `email_outbox` para garantizar envío no bloqueante (`RN-27`). |
 | **Proveedores secundarios de correo** | Capa gratuita con SMTP, en este orden tras Brevo: **Mailjet** (200/día, 6,000/mes; agrega su logo), **Mailtrap** (150/día, 4,000/mes; 1 dominio de envío), **Mailgun** (100/día, 3,000/mes; 1 dominio de envío) y **Resend** (`smtp.resend.com`; 100/día, 3,000/mes; exige dominio verificado, por lo que se habilita al contar con dominio propio). Límites tomados de las páginas oficiales de precios el 2026-12-16. | Se activan en cascada cuando el proveedor anterior agota su cuota diaria o mensual (ADR-11). Sin planes de pago. Cada proveedor requiere verificar el remitente y, con dominio propio, sus registros **SPF y DKIM**. | 
@@ -189,7 +194,8 @@ En producción se despliega una **topología de 3 contenedores** conectados medi
 | **ESLint + Prettier** | `eslint ^9.x`, `eslint-plugin-vue`, `prettier ^3.x`, `eslint-config-prettier ^10.2.0` | Linting y formato consistente en `frontend/src/`. | 
 | **Chequeo de Tipos Frontend** | `vue-tsc --noEmit` (`3.4.1`) | Bloquea el *merge* ante cualquier error de tipos en TypeScript o plantillas Vue. | 
 | **Validación de Imágenes Docker** | `docker build` (backend y nginx/frontend) | Verifica que los `Dockerfile` multi-etapa compilen sin errores antes de fusionar a `main`. | 
-| **Auditoría de Vulnerabilidades** | `dotnet list package --vulnerable` + `npm audit --audit-level=high` | Control de seguridad de dependencias en CI. | 
+| **Auditoría de Vulnerabilidades** | `dotnet list package --vulnerable --include-transitive` + `npm audit --audit-level=high` | Control de seguridad de dependencias en CI. |
+| **Escaneo de Imágenes Docker** | `Trivy` (acción oficial en CI, sin instalación en el servidor) | Analiza las imágenes `nginx`, `api` y `postgres` construidas y falla el *pipeline* ante vulnerabilidades altas o críticas con corrección disponible. | 
 
 ## 8. Incorporación Progresiva de Dependencias por Entrega
 
@@ -197,7 +203,7 @@ Para evitar instalar o configurar paquetes antes de necesitarlos (**YAGNI**):
 
 | Entrega | Semanas | Paquetes y Servicios que se Activan | 
 | ----- | ----- | ----- | 
-| **Entrega 1: Operar** | Sem 1–2 | `.NET 10`, `EF Core 10 / Npgsql 10.0.4`, `Dapper 2.1.100`, `FluentValidation 12.2.0`, `Argon2 2.0.0`, `MailKit 5.1.0`, `DnsClient 1.8.0`, `ImageSharp 4.1.4`, `Serilog 10.0.0`, contenedores `postgres` + `mailpit` (y `Brevo` configurado para pruebas de staging), `Vue 3`, `Pinia`, `Vue Router`, `Tailwind 4`, `Lucide`, `xUnit v3`, `NetArchTest`, `BackgroundService` (`OutboxWorker`, depuración de cuentas y correos), despliegue `docker-compose.prod.yml` (Nginx + API + Postgres) con HTTPS y respaldos. |
+| **Entrega 1: Operar** | Sem 1–2 | `.NET 10`, `EF Core 10 / Npgsql 10.0.4`, `Dapper 2.1.100`, `FluentValidation 12.2.0`, `Argon2 2.0.0`, `Otp.NET 1.4.1`, `MailKit 5.1.0`, `DnsClient 1.8.0`, `ImageSharp 4.1.4`, `Serilog 10.0.0`, contenedores `postgres` + `mailpit` + `api` y `frontend` de desarrollo (perfil `app`), `Trivy` en CI (y `Brevo` configurado para pruebas de staging), `Vue 3`, `Pinia`, `Vue Router`, `Tailwind 4`, `Lucide`, `xUnit v3`, `NetArchTest`, `BackgroundService` (`OutboxWorker`, depuración de cuentas y correos), despliegue `docker-compose.prod.yml` (Nginx + API + Postgres) con HTTPS y respaldos. |
 | **Entrega 2: Ordenar** | Sem 3–4 | `vite-plugin-pwa 2.0.0` (Workbox offline con marca de tiempo), tareas horarias en `BackgroundService` (`America/Mexico_City`) para apertura/cierre y expiración post-cierre, y pruebas de concurrencia `CA-01` / `CA-04`. | 
 | **Entrega 3: Fidelizar** | Sem 5–6 | Sin nuevas dependencias de infraestructura: se reutilizan EF Core, `decimal` nativo, Dapper, `email_outbox` (cadena de proveedores SMTP), el despliegue productivo de la Entrega 1 y `Playwright 1.66.0` para validación E2E de cierre del proyecto. | 
 
@@ -225,16 +231,25 @@ Las siguientes tecnologías quedan **explícitamente excluidas** del proyecto pa
 
    * En `frontend/`, se comitea siempre `package-lock.json` y se ejecuta `npm ci` en CI y en el `Dockerfile` multi-etapa.
 
-   * En contenedores, se fijan versiones menores de imágenes base (`postgres:18-alpine`, `nginx:1.28-alpine`, `axllent/mailpit:v1.34.0`, `dotnet/aspnet:10.0-alpine`).
+   * En contenedores, se fijan la versión mayor o menor de las imágenes base (`postgres:18-alpine`, `nginx:1.28-alpine`, `axllent/mailpit:v1.34.0`, `dotnet/aspnet:10.0-alpine`) y, en producción, también su *digest* (`@sha256:`). En desarrollo se aceptan etiquetas que reciben parches (`postgres:18-alpine`, `node:24-alpine`, `dotnet/sdk:10.0`).
 
 2. **Aislamiento de secretos (`.env.example`):**
 
    * El repositorio incluirá únicamente `.env.example` documentando las claves requeridas sin valores reales:
 
-     * Base de datos: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `CONNECTION_STRINGS__DEFAULT` (con rol `harrys_app`) y `CONNECTION_STRINGS__MIGRATIONS` (con rol `harrys_owner`).
+     * Base de datos: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `HARRYS_OWNER_PASSWORD`, `HARRYS_APP_PASSWORD` (roles creados por `database/dev-init/01-roles.sh` en desarrollo), `CONNECTION_STRINGS__DEFAULT` (con rol `harrys_app`) y `CONNECTION_STRINGS__MIGRATIONS` (con rol `harrys_owner`).
 
      * Correo (cadena de proveedores; en local un único proveedor Mailpit): por cada proveedor `N` en orden de prioridad (`0` = Brevo), `SMTP__PROVIDERS__N__NAME`, `SMTP__PROVIDERS__N__HOST` (`mailpit` en dev / `smtp-relay.brevo.com` en prod para `0`), `SMTP__PROVIDERS__N__PORT` (`1025` en dev / `587` en prod), `SMTP__PROVIDERS__N__USE_STARTTLS`, `SMTP__PROVIDERS__N__USER`, `SMTP__PROVIDERS__N__PASS`, `SMTP__PROVIDERS__N__DAILY_LIMIT` (`300` Brevo, `200` Mailjet, `150` Mailtrap, `100` Mailgun, `100` Resend), `SMTP__PROVIDERS__N__MONTHLY_LIMIT` (vacío en Brevo; `6000`, `4000`, `3000` y `3000` en los secundarios) y `SMTP__PROVIDERS__N__QUOTA_RESET` (hora y zona de reinicio de cuota); globales: `SMTP__P1_RESERVE` (correos reservados para prioridad 1), `SMTP__FROM` (`no-reply@<dominio>` o remitente verificado en cada proveedor) y `SMTP__FROM_NAME` (`Harry'S`).
 
-     * Aplicación: `TZ=America/Mexico_City`, `APP__TIMEZONE=America/Mexico_City`, `APP__MEDIA_ROOT=/app/media`, `AUTH__COOKIE_SECURE`, `ADMIN_SEED__EMAIL`, `ADMIN_SEED__USERNAME` y `ADMIN_SEED__PASSWORD`.
+     * Aplicación: `TZ=America/Mexico_City`, `APP__TIMEZONE=America/Mexico_City`, `APP__MEDIA_ROOT=/app/media`, `APP__KEYS_ROOT=/app/keys`, `AUTH__COOKIE_SECURE`, `ADMIN_SEED__EMAIL`, `ADMIN_SEED__USERNAME` y `ADMIN_SEED__PASSWORD`; frontend: `VITE_API_PROXY_TARGET`.
 
    * Los archivos `.env` reales y `appsettings.Development.json` con secretos locales quedarán excluidos en `.gitignore`.
+
+   * **Secretos como archivos (S-19):** En producción, los valores secretos (`POSTGRES_PASSWORD`, contraseñas de `harrys_owner` y `harrys_app`, `SMTP__PROVIDERS__N__PASS`, `ADMIN_SEED__PASSWORD` y el certificado que protege las llaves de Data Protection) no viajan como variables de entorno: se montan como *secrets* de Docker Compose en `/run/secrets/` (solo lectura) y ASP.NET Core los lee con el proveedor de configuración *key-per-file* incluido en el *framework*. Las variables de entorno quedan para configuración no secreta. La política de seguridad (`politica-seguridad-harrys.md`) define permisos y rotación.
+
+## 11. Historial de Cambios
+
+* **1.7:** cifrado de respaldos con `age`, volumen `/app/keys`, escaneo de imágenes con `Trivy`, `Otp.NET` en la Entrega 1, límites del segundo factor (auditorías del 2026-12-16) y contenedores de desarrollo `api` y `frontend` con perfil `app`; fila de `dotnet-ef`, comandos `admin-bootstrap` y `admin-reset-totp`, certificado de Data Protection como *secret* y *digest* de imágenes en producción (re-auditorías v3 y v4).
+* **1.6:** `Otp.NET 1.4.1` para la verificación en dos pasos y llaves de Data Protection persistidas.
+* **1.5:** secretos de producción como archivos montados (*secrets* de Docker).
+* **1.4 y anteriores:** cadena de proveedores de correo, importes en centavos y alineación de versiones de paquetes.
