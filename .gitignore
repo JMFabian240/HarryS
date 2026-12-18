@@ -42,3 +42,4 @@ media/
 # OS / editor
 .DS_Store
 Thumbs.db
+*.drawio.bkp
