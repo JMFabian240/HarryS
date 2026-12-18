@@ -25,16 +25,16 @@ description: Crea y evoluciona el diagrama Entidad-Relación (notación Chen) en
 1. **Entidades**: tablas de la arquitectura + las que RF/RN exigen y la arquitectura omite − las que sobran (atributos o derivadas de movimientos).
 2. **Relaciones binarias con cardinalidad**, desde las RN (límites, exclusividades, opcionales).
 3. **Orden**: una entidad rectora por dominio (p. ej. cuenta, cliente, orden, producto), satélites alineados en columnas, relaciones horizontales o verticales; si no se puede recto, 1–2 codos con puntos de paso.
-4. **Generar con `scripts/er_drawio.py`** (ver `ejemplos/ejemplo_spec.py`): `ent()`, `hor()`, `ver()` y `rel()` con puntos de paso.
+4. **Generar con `er_drawio.py`** (ver `ejemplo_spec.py` en esta misma carpeta de skill): `ent()`, `hor()`, `ver()` y `rel()` con puntos de paso.
 5. **Validar** con `er.validar()` antes de entregar: sin DIAGONAL, SUELTA, CRUCE, ENCIMA ni ATRAVIESA. Debe devolver vacío.
 6. **Revisar la vista previa** (`er.vista_previa()`) abriendo el PNG; corregir líneas sueltas o encimados hasta que quede limpio.
 7. **Contrastar con la arquitectura**: nombres iguales a las tablas; listar altas, bajas y diferencias.
 
-## Control de versiones y estructura de carpetas (`docs/er/`)
-- **Versión vigente:** cada nueva versión del diagrama (`<proyecto>-er-vX.Y.drawio`) se guarda directamente en `docs/er/`. Nunca sobrescribir una versión anterior.
-- **Histórico de versiones:** al generar una versión nueva, la versión previa se archiva en `docs/er/versiones/<proyecto>-er-vX.Y.drawio`.
-- **Plan de correcciones:** antes o al realizar cada modificación del ER, se crea su plan de correcciones en `docs/er/plan-correcciones/plan-correcciones-er-vX.Y.md` (con los cambios a aplicar y criterios de verificación).
-- **Changelog:** al crear cada nueva versión, el registro de cambios se guarda y actualiza en `docs/er/changelog/changelog-er-<proyecto>.md` con tabla (versión, fecha, base, cambios) y secciones: criterios, pendientes, restricciones que las líneas no muestran (exclusividad entre relaciones, p. ej. "pertenece a un producto o a un insumo, nunca a ambos") y diferencias con los documentos.
+## Control de versiones y estructura de carpetas (`docs/modelado-de-datos/er/`)
+- **Versión vigente:** cada nueva versión del diagrama (`<proyecto>-er-vX.Y.drawio`) se guarda directamente en `docs/modelado-de-datos/er/`. Nunca sobrescribir una versión anterior.
+- **Histórico de versiones:** al generar una versión nueva, la versión previa se archiva en `docs/modelado-de-datos/er/versiones/<proyecto>-er-vX.Y.drawio`.
+- **Plan de correcciones:** antes o al realizar cada modificación del ER, se crea su plan de correcciones en `docs/modelado-de-datos/er/plan-correcciones/plan-correcciones-er-vX.Y.md` (con los cambios a aplicar y criterios de verificación).
+- **Changelog:** al crear cada nueva versión, el registro de cambios se guarda y actualiza en `docs/modelado-de-datos/er/changelog/changelog-er-<proyecto>.md` con tabla (versión, fecha, base, cambios) y secciones: criterios, pendientes, restricciones que las líneas no muestran (exclusividad entre relaciones, p. ej. "pertenece a un producto o a un insumo, nunca a ambos") y diferencias con los documentos.
 - Subir versión menor por cada cambio pedido. Entregar el `.drawio` vigente, su plan de correcciones y el changelog actualizados juntos.
 
 ## Criterios de diseño aprendidos (Harry'S)

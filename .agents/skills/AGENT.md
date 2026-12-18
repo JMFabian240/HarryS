@@ -13,7 +13,7 @@ Cada *skill* o regla implementa y respeta las fuentes de verdad oficiales del pr
 | **Alcance y Reglas de Negocio** | `docs/alcance-harrys.md` (v2.12 congelada: `RN-01`–`RN-27`, `CA-01`–`CA-09`, entregas 1–3 y exclusiones de sección 4) | Todas las *skills* deben respetarlo sin contradicciones |
 | **Diseño Visual y UI/UX** | `design/harrys-gipsy/design.json`, `01-tienda.html`, `02-admin.html`, `docs/alcance-harrys.md` | `impeccable` |
 | **Ingeniería de Requisitos (`RF` / `RNF`)** | `docs/alcance-harrys.md` → `docs/requisitos/` | `ooad-generador-requisitos` |
-| **Modelado Entidad-Relación (ER)** | `docs/alcance-harrys.md`, `docs/requisitos/`, `docs/arquitectura-harrys.md`, `docs/politica-seguridad-harrys.md` → `docs/er/` | `er-drawio-iterativo` |
+| **Modelado Entidad-Relación (ER)** | `docs/alcance-harrys.md`, `docs/requisitos/`, `docs/arquitectura-harrys.md`, `docs/politica-seguridad-harrys.md` → `docs/modelado-de-datos/er/` | `er-drawio-iterativo` |
 | **Contratos de API (REST / GraphQL / Eventos)** | `docs/alcance-harrys.md`, `docs/requisitos/`, `docs/arquitectura-harrys.md`, `docs/politica-seguridad-harrys.md` → `docs/api/` | `api-contract-design` |
 | **Diagramas de Clases UML** | `docs/alcance-harrys.md`, `docs/arquitectura-harrys.md` y futuro `docs/maquinas-de-estado.md` → `docs/diagramas-uml/` | `plantuml-diagrama-clases` |
 | **Diagramas de Robustez y Secuencia** | `docs/alcance-harrys.md`, `design/harrys-gipsy/`, futuros casos de uso y `docs/api/` → `docs/diagramas-uml/` | `plantuml-diagrama-robustez`, `plantuml-diagrama-secuencia` |
@@ -37,7 +37,7 @@ Cuando dos o más guías coincidan sobre una misma pantalla, artefacto o flujo, 
 3. **Ingeniería de Requisitos (`ooad-generador-requisitos`):**
    - Genera documentos independientes en `./docs/requisitos/requisitos-funcionales.md` (`RF`) y `./docs/requisitos/requisitos-no-funcionales.md` (`RNF` bajo ISO/IEC 25010), aplicando desambiguación previa si el usuario no especificó el modo.
 4. **Modelado Entidad-Relación (`er-drawio-iterativo`):**
-   - Crea y evoluciona el diagrama ER (notación Chen) en `docs/er/` (versión vigente en `docs/er/`, anteriores en `docs/er/versiones/`, plan de correcciones en `docs/er/plan-correcciones/` y changelog en `docs/er/changelog/`), solo entidades y relaciones binarias ortogonales sin cruces validadas con `er.validar()` y vista previa PNG, sin modificar los documentos rectores.
+   - Crea y evoluciona el diagrama ER (notación Chen) en `docs/modelado-de-datos/er/` (versión vigente en `docs/modelado-de-datos/er/`, anteriores en `versiones/`, plan de correcciones en `plan-correcciones/` y changelog en `changelog/`), solo entidades y relaciones binarias ortogonales sin cruces validadas con `er.validar()` y vista previa PNG, sin modificar los documentos rectores.
 5. **Contratos de API (`api-contract-design`):**
    - Aplica flujo *contract-first* en 7 pasos tras verificar artefactos previos, generando la especificación formal (`openapi.yaml`, `schema.graphql` o `asyncapi.yaml`) y el documento complementario (`docs/api/contrato-api.md`) con los 11 elementos obligatorios.
 6. **Diagramas UML y de Análisis (`plantuml-diagrama-clases`, `plantuml-diagrama-robustez`, `plantuml-diagrama-secuencia`):**
