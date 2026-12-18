@@ -13,6 +13,7 @@ Cada *skill* o regla implementa y respeta las fuentes de verdad oficiales del pr
 | **Alcance y Reglas de Negocio** | `docs/alcance-harrys.md` (v2.12 congelada: `RN-01`–`RN-27`, `CA-01`–`CA-09`, entregas 1–3 y exclusiones de sección 4) | Todas las *skills* deben respetarlo sin contradicciones |
 | **Diseño Visual y UI/UX** | `design/harrys-gipsy/design.json`, `01-tienda.html`, `02-admin.html`, `docs/alcance-harrys.md` | `impeccable` |
 | **Ingeniería de Requisitos (`RF` / `RNF`)** | `docs/alcance-harrys.md` → `docs/requisitos/` | `ooad-generador-requisitos` |
+| **Modelado Entidad-Relación (ER)** | `docs/alcance-harrys.md`, `docs/requisitos/`, `docs/arquitectura-harrys.md`, `docs/politica-seguridad-harrys.md` → `docs/modelado-datos/` | `er-drawio-iterativo` |
 | **Contratos de API (REST / GraphQL / Eventos)** | `docs/alcance-harrys.md`, `docs/requisitos/`, `docs/arquitectura-harrys.md`, `docs/politica-seguridad-harrys.md` → `docs/api/` | `api-contract-design` |
 | **Diagramas de Clases UML** | `docs/alcance-harrys.md`, `docs/arquitectura-harrys.md` y futuro `docs/maquinas-de-estado.md` → `docs/diagramas-uml/` | `plantuml-diagrama-clases` |
 | **Diagramas de Robustez y Secuencia** | `docs/alcance-harrys.md`, `design/harrys-gipsy/`, futuros casos de uso y `docs/api/` → `docs/diagramas-uml/` | `plantuml-diagrama-robustez`, `plantuml-diagrama-secuencia` |
@@ -35,19 +36,21 @@ Cuando dos o más guías coincidan sobre una misma pantalla, artefacto o flujo, 
    - **Límites de dominio:** `impeccable` no puede alterar las etiquetas obligatorias de estado de tienda (**Abierta**, **Fuera de horario (Solo pedidos)**, **Cerrada / Modo consulta**), el aviso de modo offline (*"Actualizado el [fecha y hora]"*), los avisos de cancelación y gracia de 5 min previos a confirmar, el aviso de privacidad (`LFPDPPP`), ni sacrificar legibilidad operativa desde `360px` o contraste WCAG AA.
 3. **Ingeniería de Requisitos (`ooad-generador-requisitos`):**
    - Genera documentos independientes en `./docs/requisitos/requisitos-funcionales.md` (`RF`) y `./docs/requisitos/requisitos-no-funcionales.md` (`RNF` bajo ISO/IEC 25010), aplicando desambiguación previa si el usuario no especificó el modo.
-4. **Contratos de API (`api-contract-design`):**
+4. **Modelado Entidad-Relación (`er-drawio-iterativo`):**
+   - Crea y evoluciona el diagrama ER (notación Chen) en draw.io por iteraciones versionadas (`<proyecto>-er-vX.Y.drawio` + `CHANGELOG-er-<proyecto>.md`), solo entidades y relaciones binarias ortogonales sin cruces validadas con `er.validar()` y vista previa PNG, sin modificar los documentos rectores.
+5. **Contratos de API (`api-contract-design`):**
    - Aplica flujo *contract-first* en 7 pasos tras verificar artefactos previos, generando la especificación formal (`openapi.yaml`, `schema.graphql` o `asyncapi.yaml`) y el documento complementario (`docs/api/contrato-api.md`) con los 11 elementos obligatorios.
-5. **Diagramas UML y de Análisis (`plantuml-diagrama-clases`, `plantuml-diagrama-robustez`, `plantuml-diagrama-secuencia`):**
+6. **Diagramas UML y de Análisis (`plantuml-diagrama-clases`, `plantuml-diagrama-robustez`, `plantuml-diagrama-secuencia`):**
    - Clases en `docs/diagramas-uml/diagrama-clases-<tema>.puml` (UML 2.5.1, cero cruces verificados con `render_puml.ps1 -Format svg -Check`).
    - Robustez ICONIX en `docs/diagramas-uml/diagramas-de-robustez/RBNN_<tema>.puml` (reglas sustantivo–verbo verificadas con `check_robustness.py`).
    - Secuencia UML 2.5.1 en `docs/diagramas-uml/diagramas-de-secuencia/SDNN_<tema>.puml` (`autonumber`, guardas, región `critical` atómica y correo asíncrono no bloqueante verificados con `check_sequence.py`).
    - Ningún diagrama puede inventar entidades ni incluir funcionalidades excluidas en la Sección 4 de `docs/alcance-harrys.md`.
-6. **Seguridad (`security-audit`):**
+7. **Seguridad (`security-audit`):**
    - Aplica en modo guía por defecto (hashing seguro, validación DNS/MX y OTP de registro, verificación en dos pasos por dispositivo con TOTP, controles `PS-xx` de `docs/politica-seguridad-harrys.md`, *rate limiting* para login y cuota de correo, autorización de administrador único en servidor, privacidad `LFPDPPP`/ARCO y cero exposición de credenciales SMTP/API); el flujo completo de auditoría solo corre bajo solicitud explícita y respeta `.agents/rules/auditorias-docs.md` si genera reportes en `docs/reportes/seguridad/`.
-7. **Control de Versiones (`git-workflow`):**
+8. **Control de Versiones (`git-workflow`):**
    - Aplica Conventional Commits, commits atómicos y ramas descriptivas (`feature/`, `fix/`, `docs/`, `refactor/`).
    - **PROHIBICIÓN ESTRICTA DE COMMITS AUTOMÁTICOS:** El asistente tiene terminantemente prohibido ejecutar `git commit` o `git push` sin autorización previa y explícita del usuario.
-8. **Reglas Documentales (`.agents/rules/`):**
+9. **Reglas Documentales (`.agents/rules/`):**
    - Toda auditoría nueva sigue inmutabilidad *append-only* en `docs/reportes/<tipo>/` (`auditorias-docs.md`).
    - Todo documento nuevo en `docs/` sigue la taxonomía temática de `organizacion-docs.md`.
    - Planes, checklists, tareas *ODD Large* y walkthroughs formales se vinculan por `Flujo ID` en `docs/workflow/` (`workflow-docs.md`).
