@@ -8,7 +8,7 @@ description: "Aplica siempre que se cree, mueva o reorganice cualquier archivo M
 Todo archivo Markdown (`.md`) o diagrama nuevo o reorganizado dentro de `docs/` en **Harry´S** debe ubicarse según su naturaleza temática y mantener enlaces válidos en el repositorio:
 
 1. **Raíz de `docs/` (solo documentos rectores únicos):**
-   * Únicamente los documentos transversales únicos permanecen en la raíz de `docs/`: `alcance-harrys.md` (congelado v2.12), `arquitectura-harrys.md`, `stack-tecnologico-harrys.md`, `politica-seguridad-harrys.md` y los futuros documentos rectores únicos como `modelo-datos.md`, `maquinas-de-estado.md`, `plan-pruebas.md` y `README.md`.
+   * Únicamente los documentos transversales únicos permanecen en la raíz de `docs/`: `alcance-harrys.md` (congelado v2.12), `arquitectura-harrys.md`, `stack-tecnologico-harrys.md`, `politica-seguridad-harrys.md` y los futuros documentos rectores únicos como `maquinas-de-estado.md`, `plan-pruebas.md` y `README.md`.
    * Un documento nuevo solo debe colocarse en la raíz si es un documento rector único del sistema y no pertenece a ninguna familia temática ni es reporte/informe.
    * Los prototipos visuales y su `design.json` viven fuera de `docs/` en `design/harrys-gipsy/` (salvo que el usuario decida migrarlos).
 
@@ -17,7 +17,7 @@ Todo archivo Markdown (`.md`) o diagrama nuevo o reorganizado dentro de `docs/` 
      * `docs/requisitos/` — Requisitos Funcionales (`requisitos-funcionales.md`) y No Funcionales ISO/IEC 25010 (`requisitos-no-funcionales.md`).
      * `docs/diagramas-uml/` — Diagramas UML PlantUML (`.puml`) y documentación UML relacionada.
      * `docs/maquinas-de-estado/` — Diagramas PlantUML de máquinas de estado (órdenes, canjes, pagos, cuentas/strikes).
-     * `docs/modelado-de-datos/` — Modelado de base de datos, incluyendo `docs/modelado-de-datos/er/` (diagrama ER vigente, histórico en `versiones/`, planes en `plan-correcciones/` y registro en `changelog/`) y futuros diagramas relacionales (MR).
+     * `docs/modelado-de-datos/` — Modelado de base de datos, incluyendo `modelo-datos.md` (diccionario de datos), `esquema-referencia-postgresql.sql` (DDL de referencia), `docs/modelado-de-datos/er/` (diagrama ER vigente, histórico en `versiones/`, planes en `plan-correcciones/` y registro en `changelog/`) y `docs/modelado-de-datos/mr/` (diagramas relacionales MR).
      * `docs/api/` — Contratos de endpoints e integración frontend-backend.
    * Si surge una nueva familia con múltiples documentos (ej. guías de despliegue, *runbooks*, correo transaccional), crear su subcarpeta temática bajo `docs/`.
 

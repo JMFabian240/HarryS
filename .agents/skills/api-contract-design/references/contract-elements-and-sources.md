@@ -12,7 +12,7 @@ Antes de redactar el contrato de API, verifica estos 5 artefactos del proyecto. 
 | **2. Requisitos (`RF` y `RNF`)** | Operaciones exactas, latencias, disponibilidad, concurrencia, paginación y cuotas (en Harry´S: `docs/requisitos/`). | `docs/requisitos/requisitos-funcionales.md` y `requisitos-no-funcionales.md` (delegar a `ooad-generador-requisitos`) | Derivar estrictamente del alcance y arquitectura sin mezclar `RF` y `RNF`. |
 | **3. Arquitectura de software** | Paradigma (REST, GraphQL, Eventos), protocolos/brokers, caché, trazabilidad y multitenancy (en Harry´S: `docs/arquitectura-harrys.md`). | `docs/arquitectura-<proyecto>.md` | Definir capas, transporte y convenciones transversales antes de formalizar esquemas. |
 | **4. Política de seguridad y RBAC** | Autenticación, matriz de roles/permisos, anti-IDOR, *rate limiting* y privacidad/cumplimiento (en Harry´S: `docs/politica-seguridad-harrys.md`). | `docs/politica-seguridad-<proyecto>.md` (apoyar en `security-audit`) | Fijar esquemas de credenciales, TTL, cuotas y controles verificables antes del contrato. |
-| **5. Modelo de dominio / datos** | Entidades y relaciones conceptuales/lógicas desacopladas de tablas físicas de BD. | `docs/modelo-datos.md` o `docs/diagramas-uml/` (delegar a `plantuml-diagrama-clases`) | Modelar agregados, estados y relaciones de negocio sin exponer claves físicas internas. |
+| **5. Modelo de dominio / datos** | Entidades y relaciones conceptuales/lógicas desacopladas de tablas físicas de BD. | `docs/modelado-de-datos/modelo-datos.md` o `docs/diagramas-uml/` (delegar a `plantuml-diagrama-clases`) | Modelar agregados, estados y relaciones de negocio sin exponer claves físicas internas. |
 
 ## 2. Los 11 Elementos Obligatorios del Contrato
 

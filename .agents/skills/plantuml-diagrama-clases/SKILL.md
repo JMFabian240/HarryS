@@ -11,7 +11,7 @@ Guía para producir diagramas de clases **legibles a simple vista**: relaciones 
 
 | Qué | Dónde |
 | :-- | :-- |
-| Entidades, atributos y reglas | `docs/alcance-harrys.md` (`RN-01`–`RN-27`, `CA-01`–`CA-09`), `docs/arquitectura-harrys.md` y `docs/modelo-datos.md` (cuando exista) |
+| Entidades, atributos y reglas | `docs/alcance-harrys.md` (`RN-01`–`RN-27`, `CA-01`–`CA-09`), `docs/arquitectura-harrys.md` y `docs/modelado-de-datos/modelo-datos.md` (cuando exista) |
 | Estados y literales de enumeraciones | `docs/alcance-harrys.md` (`RN-25` y reglas operativas), y `docs/maquinas-de-estado.md` / `docs/maquinas-de-estado/*.puml` cuando existan |
 | Archivos de salida | `docs/diagramas-uml/diagrama-clases-<tema>.puml` (solo el fuente `.puml`; los PNG/SVG de verificación no se versionan) |
 

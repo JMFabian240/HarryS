@@ -15,8 +15,10 @@ Cada *skill* o regla implementa y respeta las fuentes de verdad oficiales del pr
 | **Ingeniería de Requisitos (`RF` / `RNF`)** | `docs/alcance-harrys.md` → `docs/requisitos/` | `ooad-generador-requisitos` |
 | **Modelado Entidad-Relación (ER)** | `docs/alcance-harrys.md`, `docs/requisitos/`, `docs/arquitectura-harrys.md`, `docs/politica-seguridad-harrys.md` → `docs/modelado-de-datos/er/` | `er-drawio-iterativo` |
 | **Contratos de API (REST / GraphQL / Eventos)** | `docs/alcance-harrys.md`, `docs/requisitos/`, `docs/arquitectura-harrys.md`, `docs/politica-seguridad-harrys.md` → `docs/api/` | `api-contract-design` |
-| **Diagramas de Clases UML** | `docs/alcance-harrys.md`, `docs/arquitectura-harrys.md` y futuro `docs/maquinas-de-estado.md` → `docs/diagramas-uml/` | `plantuml-diagrama-clases` |
-| **Diagramas de Robustez y Secuencia** | `docs/alcance-harrys.md`, `design/harrys-gipsy/`, futuros casos de uso y `docs/api/` → `docs/diagramas-uml/` | `plantuml-diagrama-robustez`, `plantuml-diagrama-secuencia` |
+| **Máquinas de Estado UML** | `docs/alcance-harrys.md` (`RN-25`), `docs/requisitos/`, `docs/modelado-de-datos/modelo-datos.md` → `docs/maquinas-de-estado.md` y `docs/maquinas-de-estado/` | `plantuml-maquinas-estado` |
+| **Diagramas de Casos de Uso UML** | `docs/alcance-harrys.md`, `docs/requisitos/requisitos-funcionales.md` → `docs/diagramas-uml/diagramas-de-caso-uso/` | `plantuml-casos-de-uso` |
+| **Diagramas de Clases UML** | `docs/alcance-harrys.md`, `docs/arquitectura-harrys.md`, `docs/modelado-de-datos/modelo-datos.md` y `docs/maquinas-de-estado.md` → `docs/diagramas-uml/` | `plantuml-diagrama-clases` |
+| **Diagramas de Robustez y Secuencia** | `docs/alcance-harrys.md`, `design/harrys-gipsy/`, casos de uso (`NN_`), `docs/maquinas-de-estado.md` y `docs/api/` → `docs/diagramas-uml/` | `plantuml-diagrama-robustez`, `plantuml-diagrama-secuencia` |
 | **Seguridad** | `docs/alcance-harrys.md` (`RN-01`, `RN-02`, `RN-27`, Sec. 3.7 `LFPDPPP`/ARCO) y `docs/politica-seguridad-harrys.md` (`PS-xx`, incluida la verificación en dos pasos por dispositivo) | `security-audit` |
 | **Control de Versiones** | `AGENTS.md` (autorización humana estricta para commit/push) | `git-workflow` |
 | **Auditorías** | `.agents/rules/auditorias-docs.md` → `docs/reportes/<tipo>/` | `auditorias-docs` (regla) |
@@ -40,7 +42,9 @@ Cuando dos o más guías coincidan sobre una misma pantalla, artefacto o flujo, 
    - Crea y evoluciona el diagrama ER (notación Chen) en `docs/modelado-de-datos/er/` (versión vigente en `docs/modelado-de-datos/er/`, anteriores en `versiones/`, plan de correcciones en `plan-correcciones/` y changelog en `changelog/`), solo entidades y relaciones binarias ortogonales sin cruces validadas con `er.validar()` y vista previa PNG, sin modificar los documentos rectores.
 5. **Contratos de API (`api-contract-design`):**
    - Aplica flujo *contract-first* en 7 pasos tras verificar artefactos previos, generando la especificación formal (`openapi.yaml`, `schema.graphql` o `asyncapi.yaml`) y el documento complementario (`docs/api/contrato-api.md`) con los 11 elementos obligatorios.
-6. **Diagramas UML y de Análisis (`plantuml-diagrama-clases`, `plantuml-diagrama-robustez`, `plantuml-diagrama-secuencia`):**
+6. **Diagramas UML y de Análisis (`plantuml-maquinas-estado`, `plantuml-casos-de-uso`, `plantuml-diagrama-clases`, `plantuml-diagrama-robustez`, `plantuml-diagrama-secuencia`):**
+   - Máquinas de Estado en `docs/maquinas-de-estado.md` y `docs/maquinas-de-estado/*.puml` (UML 2.5.1, `trigger [guard] / effect`, solo líneas rectas o a 90° verificadas con `check_state_ortho.py`).
+   - Casos de Uso en `docs/diagramas-uml/diagramas-de-caso-uso/` en dos niveles: `00_sistema_general.puml` (agrupadores sin `include`/`extend` innecesarios) y `NN_<modulo>.puml` (con `<<include>>`, `<<extend>>` y generalización en orden `Actor -> Padre -> Hijo`), verificados con `check_usecases.py`.
    - Clases en `docs/diagramas-uml/diagrama-clases-<tema>.puml` (UML 2.5.1, cero cruces verificados con `render_puml.ps1 -Format svg -Check`).
    - Robustez ICONIX en `docs/diagramas-uml/diagramas-de-robustez/RBNN_<tema>.puml` (reglas sustantivo–verbo verificadas con `check_robustness.py`).
    - Secuencia UML 2.5.1 en `docs/diagramas-uml/diagramas-de-secuencia/SDNN_<tema>.puml` (`autonumber`, guardas, región `critical` atómica y correo asíncrono no bloqueante verificados con `check_sequence.py`).
