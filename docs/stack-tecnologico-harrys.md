@@ -183,7 +183,7 @@ En producción se despliega una **topología de 3 contenedores** conectados medi
 | **Unitarias y Dominio (Backend)** | `xunit.v3` + `xunit.runner.visualstudio` | `4.0.4` / `4.0.2` | Fórmulas puras: costo promedio ponderado (`RN-10`), estrategias de Remate $2 \times 1$ (`RN-13`), aritmética de sobrantes y puntos negativos (`RN-15`, `RN-21`), clasificación de ventanas (`RN-03`) y máquinas de estado (`RN-25`). | 
 | **Integración y Concurrencia (Backend)** | `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory`) + PostgreSQL 18 en Docker | `10.0.0` | Pruebas reales de endpoints `/api/v1/`, permisos RBAC/anti-IDOR y simulación de concurrencia real (`Task.WhenAll`) validando `CA-01` a `CA-09`. | 
 | **Reglas Arquitectónicas (ADP)** | `NetArchTest.Rules` | `1.3.2` | Equivalente en .NET a `import-linter`: falla el build si un módulo base importa un módulo de dominio o si se viola el orden acíclico de capas. | 
-| **Componentes y Stores (Frontend)** | `vitest` + `@vue/test-utils` + `jsdom` | `^5.1.x` / `^2.6.0` | Pruebas de carrito (mezcla Regular + Remate y tope de 5 unidades), visualización de avisos *in-app* y manejo de caché offline. | 
+| **Componentes y Stores (Frontend)** | `vitest` + `@vue/test-utils` + `jsdom` | `^5.1.x` / `^2.6.0` | Pruebas de carrito (mezcla Regular + Remate y tope configurable por producto, 5 por defecto), visualización de avisos *in-app* y manejo de caché offline. | 
 | **Extremo a Extremo (E2E)** | `@playwright/test` | `^1.66.0` | Flujos críticos puntuales en navegador móvil/escritorio (registro OTP capturado en Mailpit, orden anticipada, venta directa y anulación del mismo día). | 
 
 ### 7.2 Calidad Estática y CI/CD
