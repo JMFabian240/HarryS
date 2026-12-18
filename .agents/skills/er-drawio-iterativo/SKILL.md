@@ -30,10 +30,12 @@ description: Crea y evoluciona el diagrama Entidad-Relación (notación Chen) en
 6. **Revisar la vista previa** (`er.vista_previa()`) abriendo el PNG; corregir líneas sueltas o encimados hasta que quede limpio.
 7. **Contrastar con la arquitectura**: nombres iguales a las tablas; listar altas, bajas y diferencias.
 
-## Control de versiones
-- Un archivo por iteración: `<proyecto>-er-vX.Y.drawio`. Nunca sobrescribir uno anterior.
-- `CHANGELOG-er-<proyecto>.md` con tabla (versión, fecha, base, cambios) y secciones: criterios, pendientes, restricciones que las líneas no muestran (exclusividad entre relaciones, p. ej. "pertenece a un producto o a un insumo, nunca a ambos") y diferencias con los documentos.
-- Subir versión menor por cada cambio pedido. Entregar el `.drawio` y el changelog juntos.
+## Control de versiones y estructura de carpetas (`docs/er/`)
+- **Versión vigente:** cada nueva versión del diagrama (`<proyecto>-er-vX.Y.drawio`) se guarda directamente en `docs/er/`. Nunca sobrescribir una versión anterior.
+- **Histórico de versiones:** al generar una versión nueva, la versión previa se archiva en `docs/er/versiones/<proyecto>-er-vX.Y.drawio`.
+- **Plan de correcciones:** antes o al realizar cada modificación del ER, se crea su plan de correcciones en `docs/er/plan-correcciones/plan-correcciones-er-vX.Y.md` (con los cambios a aplicar y criterios de verificación).
+- **Changelog:** al crear cada nueva versión, el registro de cambios se guarda y actualiza en `docs/er/changelog/changelog-er-<proyecto>.md` con tabla (versión, fecha, base, cambios) y secciones: criterios, pendientes, restricciones que las líneas no muestran (exclusividad entre relaciones, p. ej. "pertenece a un producto o a un insumo, nunca a ambos") y diferencias con los documentos.
+- Subir versión menor por cada cambio pedido. Entregar el `.drawio` vigente, su plan de correcciones y el changelog actualizados juntos.
 
 ## Criterios de diseño aprendidos (Harry'S)
 - Entidad central con demasiadas relaciones: separarla en identidad (`Usuario`), acceso (`Cuenta_Acceso`) y rol de negocio (`Cliente`) con relaciones 1:1; auditoría, correos, avisos e idempotencia quedan en `Usuario`.

@@ -17,7 +17,8 @@ Todo archivo Markdown (`.md`) o diagrama nuevo o reorganizado dentro de `docs/` 
      * `docs/requisitos/` — Requisitos Funcionales (`requisitos-funcionales.md`) y No Funcionales ISO/IEC 25010 (`requisitos-no-funcionales.md`).
      * `docs/diagramas-uml/` — Diagramas UML PlantUML (`.puml`) y documentación UML relacionada.
      * `docs/maquinas-de-estado/` — Diagramas PlantUML de máquinas de estado (órdenes, canjes, pagos, cuentas/strikes).
-     * `docs/modelado-datos/` — Diagramas ER/MR (`.drawio`, `.svg`) y guías de evolución del modelado de base de datos.
+     * `docs/er/` — Diagrama ER vigente (`<proyecto>-er-vX.Y.drawio`), histórico en `docs/er/versiones/`, planes de corrección en `docs/er/plan-correcciones/` y registro de cambios en `docs/er/changelog/`.
+     * `docs/modelado-datos/` — Diagramas relacionales (MR) y guías complementarias de modelado de base de datos.
      * `docs/api/` — Contratos de endpoints e integración frontend-backend.
    * Si surge una nueva familia con múltiples documentos (ej. guías de despliegue, *runbooks*, correo transaccional), crear su subcarpeta temática bajo `docs/`.
 
