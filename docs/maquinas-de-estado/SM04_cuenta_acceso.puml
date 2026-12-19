@@ -8,17 +8,19 @@ hide empty description
 title Harry'S — Máquina de Estados: Cuenta de Acceso y Baja ARCO
 
 state "PENDIENTE_VERIFICACION" as PENDIENTE
+PENDIENTE : entry / crear_usuario_cuenta_y_otp [dns_mx_ok, pwd >= 8, acepta_privacidad]
+PENDIENTE : reenviar_otp / corregir_correo (RF-04, RF-05)
 state "ELIMINADA_PENDIENTE" as ELIMINADA
 state "ACTIVA" as ACTIVA
 state "BAJA_ARCO" as ARCO
 
-[*] --> PENDIENTE : registrar_cuenta\n[dns_mx_ok]\n/ crear_usuario_cuenta_y_otp
+[*] -down-> PENDIENTE
 
-PENDIENTE --> ELIMINADA : cancelar_o_depurar_cron\n[cancelada or ahora > verif_expira_en]\n/ borrado_fisico_y_liberar_datos
-PENDIENTE --> ACTIVA : verificar_otp\n[otp_valido and intentos_fallidos < 5\nand usado_en == null and ahora <= otp_expira]\n/ correo_verificado_true
+PENDIENTE -left-> ELIMINADA : cancelar_o_depurar\n[cancelada or depuracion_manual_RF25\nor ahora > verif_expira_en]\n/ borrado_fisico_y_liberar_datos
+PENDIENTE -right-> ACTIVA : verificar_otp\n[otp_valido and intentos_fallidos < 5\nand usado_en == null and ahora <= otp_expira]\n/ correo_verificado_true
 
-ACTIVA --> ARCO : aprobar_baja_arco\n[solicitud_arco == 'PENDIENTE' and\nsin_ordenes_canjes_fiado_ni_puntos_neg]\n/ purgar_outbox_previo, desvincular_evento_seg,\npurgar_cred_y_anonimizar, encolar_conf_arco
+ACTIVA -down-> ARCO : aprobar_baja_arco\n[solicitud_arco == 'PENDIENTE' and\nsin_ordenes_canjes_fiado_ni_puntos_neg]\n/ purgar_outbox_previo, desvincular_evento_seg,\npurgar_cred_y_anonimizar, encolar_conf_arco
 
-ELIMINADA --> [*]
-ARCO --> [*]
+ELIMINADA -down-> [*]
+ARCO -down-> [*]
 @enduml

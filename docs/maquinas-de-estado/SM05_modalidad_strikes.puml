@@ -8,11 +8,17 @@ hide empty description
 title Harry'S — Máquina de Estados: Modalidad por Strikes (contador_strikes)
 
 state "HABILITADA" as HABILITADA
+HABILITADA : entry / strikes = 0, progreso = 0, bloqueo = FALSE
+HABILITADA : sumar_strike [nuevo < limite] / strikes += 1
+HABILITADA : rescate_o_ajuste [nuevo >= 0] / actualizar_strikes
 state "BLOQUEADA" as BLOQUEADA
+BLOQUEADA : op_elegible_liquidada [progreso+1 < meta] / progreso += 1
+BLOQUEADA : reversa_mismo_dia [progreso > 0] / progreso -= 1
 
-[*] -down-> HABILITADA : crear_cliente\n/ strikes_0, progreso_0
+[*] -down-> HABILITADA
 
-HABILITADA -down-> BLOQUEADA : sumar_strike\n[strikes >= limite_strikes]\n/ activar_bloqueo, encolar_correo
-BLOQUEADA -up-> HABILITADA : completar_rehab\n[progreso >= meta_rehab]\n/ strikes_0, quitar_bloqueo, encolar_correo
-BLOQUEADA -right-> HABILITADA : reactivar_admin_o_semestral\n[motivo]\n/ strikes_0, quitar_bloqueo, auditar
+HABILITADA -down-> BLOQUEADA : sumar_strike\n[strikes >= configuracion_sistema.limite_strikes]\n/ activar_bloqueo, encolar_correo
+BLOQUEADA -up-> HABILITADA : completar_rehab\n[progreso >= configuracion_sistema.meta_rehabilitacion_strikes]\n/ strikes_0, progreso_0, quitar_bloqueo, encolar_correo
+BLOQUEADA -right-> HABILITADA : reactivar_admin_o_semestral\n[motivo or reinicio_semestral]\n/ strikes_0, progreso_0, quitar_bloqueo, auditar, encolar_correo
+BLOQUEADA -left-> HABILITADA : rescatar_o_ajustar_debajo_limite\n[nuevo_strikes < limite_strikes]\n/ quitar_bloqueo, encolar_correo
 @enduml

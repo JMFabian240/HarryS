@@ -7,11 +7,17 @@ hide empty description
 
 title Harry'S — Máquina de Estados: Pago (estado_pago)
 
+state init_pago <<choice>>
 state "PENDIENTE" as PENDIENTE
 state "REVERTIDO" as REVERTIDO
 state "FIADO" as FIADO
 state "PAGADO" as PAGADO
 state "CONDONADO_INCOBRABLE" as CONDONADO
+
+[*] -down-> init_pago
+init_pago -up-> PENDIENTE : T2
+init_pago -right-> FIADO : T1
+init_pago -down-> PAGADO : T3
 
 PENDIENTE -right-> REVERTIDO : T11
 
@@ -29,10 +35,6 @@ PAGADO -left-> PENDIENTE : T7
 
 REVERTIDO -down-> PAGADO : T14
 PAGADO -right-> REVERTIDO : T13
-
-[*] -up-> PENDIENTE : T2
-[*] -right-> FIADO : T1
-[*] -down-> PAGADO : T3
 
 FIADO -right-> CONDONADO : T10
 CONDONADO -right-> [*]

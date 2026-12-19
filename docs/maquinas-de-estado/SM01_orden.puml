@@ -1,32 +1,37 @@
 @startuml SM01_orden
 !pragma layout smetana
 skinparam linetype ortho
-skinparam nodesep 90
+skinparam nodesep 85
 skinparam ranksep 75
 hide empty description
 
 title Harry'S — Máquina de Estados: Orden (estado_orden)
 
+state init_orden <<choice>>
 state "CANCELADA_CLIENTE" as CANCELADA_CLIENTE
 state "CONFIRMADA" as CONFIRMADA
-CONFIRMADA : reprogramar [(dia_inhabil or pausa_activa) and not (pausa_activa and pausa_elige_cancelar) and desplaz <= max_dias_reprog]
-CONFIRMADA : / orig_id_y_fecha (si null), reprogramada = TRUE, avisar, correo
+CONFIRMADA : editar_o_sustituir_pre_cobro [antes_de_cobro] / actualizar_lineas_y_pago (RF-71, 72)
+CONFIRMADA : reprogramar [(dia_inhabil or pausa_activa) and not (pausa_activa and pausa_elige_cancelar)
+CONFIRMADA :   and desplaz <= max_dias_reprog] / orig_id_y_fecha (si null), reprogramada = TRUE, avisar, correo
 state "ENTREGADA" as ENTREGADA
 state "CANCELADA_ADMIN" as CANCELADA_ADMIN
 state "EXPIRADA" as EXPIRADA
 state "ANULADA" as ANULADA
 
-[*] -down-> CONFIRMADA : confirmar_orden_app\n[valido]\n/ reservar_stock_y_cupo
-[*] -down-> ENTREGADA : registrar_venta_directa\n[stock_libre]\n/ descontar_stock
+[*] -down-> init_orden
+init_orden -down-> CONFIRMADA : confirmar_orden_app\n[orden_app_valida]\n/ reservar_stock_y_cupo,\npago = PENDIENTE
+init_orden -down-> ENTREGADA : registrar_venta_directa\n[stock_libre and pago_ok]\n/ descontar_stock, crear_pago
 
-CONFIRMADA -left-> CANCELADA_CLIENTE : cancelar_cliente\n[en_plazo or en_gracia\nor reprogramada]\n/ liberar_stock_y_cupo
-CONFIRMADA -right-> ENTREGADA : entregar_y_cobrar\n/ registrar_pago_o_fiado
-ENTREGADA -left-> CONFIRMADA : revertir_admin\n[mismo_dia and not venta_directa\nand motivo] / pago_a_pendiente
+CONFIRMADA -left-> CANCELADA_CLIENTE : cancelar_cliente\n[en_plazo or en_gracia\nor reprogramada]\n/ liberar_stock_y_cupo, pago_rev
+CONFIRMADA -right-> ENTREGADA : entregar_y_cobrar\n[stock_valido and fiado_ok]\n/ registrar_pago_o_fiado
+ENTREGADA -left-> CONFIRMADA : revertir_admin\n[mismo_dia and not venta_directa\nand motivo] / revertida = TRUE,\npago = PENDIENTE, re_reservar
 
-CONFIRMADA -down-> CANCELADA_ADMIN : cancelar_admin [motivo]\no cerrar_revertida [revertida]\no cancelar_por_reprog_o_pausa\n[((dia_inhabil or pausa_activa) and desplaz > max_dias_reprog)\nor (pausa_activa and pausa_elige_cancelar)]\n/ liberar_stock_y_cupo, avisar, correo
-CONFIRMADA -down-> EXPIRADA : expirar_cron\n[fecha_entrega == hoy and\nahora >= cierre + exp_h\nand not pausa and not revertida]\n/ liberar_stock, sumar_strike
-EXPIRADA -up-> ENTREGADA : rescatar_admin\n[mismo_dia and stock_libre]\n/ descontar_stock, revertir_strike
-ENTREGADA -down-> ANULADA : anular_venta_directa\n[mismo_dia and venta_directa and motivo]\n/ revertir_stock_y_pago
+CONFIRMADA -down-> CANCELADA_ADMIN : cancelar_admin [motivo]\n/ liberar_stock_y_cupo, pago_rev, avisar
+CONFIRMADA -down-> CANCELADA_ADMIN : cerrar_revertida_fin_dia\n[revertida and fin_del_dia]\n/ liberar_stock_y_cupo, pago_rev
+CONFIRMADA -down-> CANCELADA_ADMIN : cancelar_por_reprog_o_pausa\n[((dia_inhabil or pausa_activa) and desplaz > max_dias_reprog)\nor (pausa_activa and pausa_elige_cancelar)]\n/ liberar_stock_y_cupo, pago_rev, avisar, correo
+CONFIRMADA -down-> EXPIRADA : expirar_cron\n[fecha_entrega == hoy and\nahora >= cierre + exp_h\nand not pausa and not revertida]\n/ liberar_stock_y_cupo, pago_rev, strike+1
+EXPIRADA -up-> ENTREGADA : rescatar_admin\n[mismo_dia and stock_libre and pago_ok]\n/ descontar_stock, revertir_strike,\npago_ok, puntos_si_contado, correo
+ENTREGADA -down-> ANULADA : anular_venta_directa\n[mismo_dia and venta_directa and motivo]\n/ revertir_stock, pago = REVERTIDO
 
 CANCELADA_CLIENTE -down-> [*]
 CANCELADA_ADMIN -down-> [*]

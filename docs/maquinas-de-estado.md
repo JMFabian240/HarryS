@@ -14,6 +14,8 @@
 * **Ciclos independientes:** El estado operativo de una **Orden** (`estado_orden`), el de un **Canje** (`estado_canje`) y el estado financiero del **Pago** (`estado_pago`) son máquinas independientes para permitir ventas fiadas, rescates de órdenes expiradas y reversas contables del mismo día sin estados inconsistentes (`RN-25`).
 * **Reloj determinista:** Toda guarda temporal (`ahora >= ...`, `mismo_dia`, `mismo_dia_pago`) se evalúa en **`America/Mexico_City`** sobre `TimeProvider` (`RNF-16`).
 * **Atomicidad:** Todas las transiciones que modifican stock, saldos o estados críticos se ejecutan dentro de transacciones ACID con la jerarquía global `SELECT ... FOR UPDATE` (`cliente` → `ventana_entrega` → `orden`/`canje` → `producto id ASC` → `cupo_demanda_dia`).
+* **Nota UML 2.5.1 sobre `[*]`:** en los diagramas `.puml` la flecha saliente del pseudostate inicial `[*]` no lleva *trigger* ni guarda (`UML 2.5.1 §14.2.3.4.3`); las precondiciones de creación se documentan en las tablas de este documento.
+* **Nota de cierre contable:** `ENTREGADA` (`SM01`), `ENTREGADO` (`SM02`) y `PAGADO` (`SM03`) permanecen persistidos como registros históricos auditables y no pasan al pseudoestado final `[*]`.
 
 ---
 
@@ -23,16 +25,17 @@ Diagrama: [SM01_orden.puml](./maquinas-de-estado/SM01_orden.puml)
 
 | Origen | Evento (`trigger`) | Guarda (`[guard]`) | Efecto (`/ effect`) | Destino | Regla |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[*]` | `confirmar_orden_app` | `[cliente_verificado and <= max_ordenes_activas and <= max_uds_app and corte_ok and cupo_ok and sin_bloqueo_modalidad and stock_o_demanda_ok]` | Congelar precios/COGS/puntos, reservar stock o `cupo_demanda_dia`, fijar `gracia_hasta` | `CONFIRMADA` | `RN-03`–`RN-08`, `RN-19` |
-| `[*]` | `registrar_venta_directa` | `[stock_libre >= solicitado]` | Descontar stock al instante, congelar precios/COGS, crear `pago` | `ENTREGADA` | `RN-09`, `RN-19` |
+| `[*]` *(creación)* | `confirmar_orden_app` | `[cliente_verificado and dia_habil and not pausa_activa and (no_viernes or excepcion_viernes) and <= max_ordenes_activas and <= max_uds_app and corte_ok and cupo_ok and sin_bloqueo_modalidad and stock_o_demanda_ok]` | Congelar precios/COGS/puntos, reservar stock o `cupo_demanda_dia`, fijar `gracia_hasta`, crear `pago = PENDIENTE` | `CONFIRMADA` | `RN-03`–`RN-08`, `RN-19` |
+| `[*]` *(creación)* | `registrar_venta_directa` | `[stock_libre >= solicitado and (contado or (cliente_verificado and fiado_activo and adeudo + monto <= limite_vigente))]` | Descontar stock al instante, congelar precios/COGS, crear `pago` (`PAGADO`/`FIADO`), acreditar puntos/rehab si contado y con cuenta | `ENTREGADA` | `RN-09`, `RN-19`, `RN-20` |
+| `CONFIRMADA` | `editar_o_sustituir_pre_cobro` *(interna)* | `[antes_de_cobro and (agregar_quitar_reducir or igual_precio_y_aceptacion_presencial)]` | Actualizar `orden_linea`, congelar precios/COGS/puntos de ítems nuevos o sustituidos, recalcular promociones de remate y `pago.monto_centavos`, auditar | `CONFIRMADA` | `RF-71`, `RF-72` |
 | `CONFIRMADA` | `reprogramar` *(transición interna/auto)* | `[(dia_inhabil or pausa_activa) and not (pausa_activa and pausa_elige_cancelar) and desplazamiento <= max_dias_reprog]` | Actualizar fecha/ventana (`ventana_original_id`, `fecha_original` si null), `reprogramada = TRUE`, avisar y encolar correo | `CONFIRMADA` | `RN-06`, `RF-106` |
-| `CONFIRMADA` | `entregar_y_cobrar` | `[stock_valido and limite_fiado_si_aplica]` | Registrar `pago` (`PAGADO` o `FIADO`), acreditar puntos/rehab si contado | `ENTREGADA` | `RN-19`, `RN-20` |
+| `CONFIRMADA` | `entregar_y_cobrar` | `[stock_valido and limite_fiado_si_aplica]` | Registrar `pago` (`PAGADO` o `FIADO`), acreditar puntos/rehab si contado (`COMPRA` en app suma solo en `Apartados/Pedidos`) | `ENTREGADA` | `RN-18`–`RN-20` |
 | `CONFIRMADA` | `cancelar_cliente` | `[antes_de_limite_cancelacion or ahora <= gracia_hasta or reprogramada]` | Liberar stock/`cupo_demanda_dia`, cerrar `pago` como `REVERTIDO` | `CANCELADA_CLIENTE` | `RN-06`, `RN-15` |
-| `CONFIRMADA` | `cancelar_admin` | `[motivo != null]` | Liberar stock/`cupo_demanda_dia` (sin *strike*), aviso *in-app* y correo, auditar | `CANCELADA_ADMIN` | `RN-06`, `RN-15` |
-| `CONFIRMADA` | `cancelar_por_reprogramacion_o_pausa` | `[((dia_inhabil or pausa_activa) and desplazamiento > max_dias_reprog) or (pausa_activa and pausa_elige_cancelar)]` | Liberar stock/`cupo_demanda_dia` (sin *strike*), aviso *in-app* y correo | `CANCELADA_ADMIN` | `RN-06`, `RF-36`, `RF-106` |
-| `CONFIRMADA` | `expirar_cron` | `[fecha_entrega == hoy and ahora >= cierre(fecha_entrega) + expiracion_horas and not pausa_activa and not revertida]` | Liberar stock/cupo, sumar 1 *strike* en modalidad, encolar correo | `EXPIRADA` | `RN-16`, `RF-83` |
-| `CONFIRMADA` | `cerrar_revertida_fin_dia` | `[revertida and fin_del_dia]` | Liberar stock sin generar *strike* | `CANCELADA_ADMIN` | `RN-15` |
-| `EXPIRADA` | `rescatar_admin` | `[mismo_dia and stock_libre >= requerido]` | Descontar stock, revertir 1 *strike*, registrar pago, encolar corrección | `ENTREGADA` | `RN-16` |
+| `CONFIRMADA` | `cancelar_admin` | `[motivo != null]` | Liberar stock/`cupo_demanda_dia` (sin *strike*), cerrar `pago = REVERTIDO`, aviso *in-app* y correo, auditar | `CANCELADA_ADMIN` | `RN-06`, `RN-15` |
+| `CONFIRMADA` | `cancelar_por_reprogramacion_o_pausa` | `[((dia_inhabil or pausa_activa) and desplazamiento > max_dias_reprog) or (pausa_activa and pausa_elige_cancelar)]` | Liberar stock/`cupo_demanda_dia` (sin *strike*), cerrar `pago = REVERTIDO`, aviso *in-app* y correo | `CANCELADA_ADMIN` | `RN-06`, `RF-36`, `RF-106` |
+| `CONFIRMADA` | `expirar_cron` | `[fecha_entrega == hoy and ahora >= cierre(fecha_entrega) + expiracion_horas and not pausa_activa and not revertida]` | Liberar stock/`cupo_demanda_dia`, cerrar `pago = REVERTIDO`, sumar 1 *strike* en modalidad, encolar correo | `EXPIRADA` | `RN-16`, `RF-83` |
+| `CONFIRMADA` | `cerrar_revertida_fin_dia` | `[revertida and fin_del_dia]` | Liberar stock/`cupo_demanda_dia` sin generar *strike*, cerrar `pago = REVERTIDO` | `CANCELADA_ADMIN` | `RN-15` |
+| `EXPIRADA` | `rescatar_admin` | `[mismo_dia and stock_libre >= requerido and (contado or (cliente_verificado and fiado_activo and adeudo + monto <= limite_vigente))]` | Descontar stock, revertir 1 *strike*, actualizar `pago` (`PAGADO`/`FIADO`), acreditar puntos/rehab si contado, encolar corrección | `ENTREGADA` | `RN-16`, `RF-84` |
 | `ENTREGADA` | `revertir_admin` | `[mismo_dia and modalidad != 'VENTA_DIRECTA' and motivo != null]` | Marcar `revertida = TRUE`, volver `pago` a `PENDIENTE`, reservar stock, revertir puntos/rehab | `CONFIRMADA` | `RN-15` |
 | `ENTREGADA` | `anular_venta_directa` | `[mismo_dia and modalidad == 'VENTA_DIRECTA' and motivo != null]` | Restablecer stock, marcar `pago = REVERTIDO`, revertir fiado/puntos/rehab | `ANULADA` | `RN-15` |
 
@@ -48,10 +51,10 @@ Diagrama: [SM02_canje.puml](./maquinas-de-estado/SM02_canje.puml)
 
 | Origen | Evento (`trigger`) | Guarda (`[guard]`) | Efecto (`/ effect`) | Destino | Regla |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[*]` | `crear_canje` | `[cliente_verificado and saldo_puntos >= costo and sin_canje_confirmado and stock_regular_libre]` | Descontar puntos, reservar stock regular (sin consumir cupo de ventana) | `CONFIRMADO` | `RN-08`, `RN-22` |
+| `[*]` *(creación)* | `crear_canje` | `[cliente_verificado and recompensa.activa and cantidad <= max_unidades_por_producto_app and saldo_puntos >= costo and sin_canje_confirmado and stock_regular_libre]` | Descontar puntos, reservar stock regular (sin consumir cupo de ventana) | `CONFIRMADO` | `RN-07`, `RN-08`, `RN-22`, `RF-96` |
 | `CONFIRMADO` | `reprogramar` *(transición interna/auto)* | `[(dia_inhabil or pausa_activa) and not (pausa_activa and pausa_elige_cancelar) and desplazamiento <= max_dias_reprog]` | Fijar `ventana_original_id` y `fecha_original` (si null), `reprogramado = TRUE`, avisar y encolar correo | `CONFIRMADO` | `RN-06`, `RF-106` |
-| `CONFIRMADO` | `entregar_canje` | `[sustitucion_valida_si_aplica]` | Congelar `cogs_unitario_congelado` del entregado, ajustar diferencia de puntos si hubo sustitución | `ENTREGADO` | `RN-24` |
-| `CONFIRMADO` | `cancelar_cliente` | `[antes_de_limite_cancelacion or reprogramado]` | Devolver puntos, liberar stock regular (sin *strike*) | `CANCELADO_CLIENTE` | `RN-15`, `RN-22` |
+| `CONFIRMADO` | `entregar_canje` | `[not sustitucion or (stock_regular_libre and (costo_nuevo <= costo_original or saldo_puntos >= costo_nuevo - costo_original))]` | Congelar `cogs_unitario_congelado` del entregado, ajustar diferencia de puntos si hubo sustitución | `ENTREGADO` | `RN-24`, `RF-100` |
+| `CONFIRMADO` | `cancelar_cliente` | `[antes_de_la_entrega or reprogramado]` | Devolver puntos, liberar stock regular (sin *strike*) | `CANCELADO_CLIENTE` | `RN-15`, `RN-22`, `RF-98` |
 | `CONFIRMADO` | `cancelar_admin` | `[motivo != null]` | Devolver puntos, liberar stock regular, avisar *in-app* y correo | `CANCELADO_ADMIN` | `RN-06`, `RN-22` |
 | `CONFIRMADO` | `cancelar_por_reprogramacion_o_pausa` | `[((dia_inhabil or pausa_activa) and desplazamiento > max_dias_reprog) or (pausa_activa and pausa_elige_cancelar)]` | Devolver puntos, liberar stock regular (sin *strike*), avisar *in-app* y correo | `CANCELADO_ADMIN` | `RN-06`, `RF-36`, `RF-106` |
 | `CONFIRMADO` | `expirar_cron` | `[fecha_entrega == hoy and ahora >= cierre(fecha_entrega) + expiracion_horas and not pausa_activa]` | Devolver puntos, liberar stock regular (nunca suma *strike*), encolar correo | `EXPIRADO` | `RN-16`, `RN-22`, `RF-83` |
@@ -93,7 +96,7 @@ Diagrama: [SM04_cuenta_acceso.puml](./maquinas-de-estado/SM04_cuenta_acceso.puml
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `[*]` | `registrar_cuenta` | `[dominio_dns_mx_ok and campos_unicos_disponibles]` | Crear `usuario`, `cuenta_acceso` (`correo_verificado = FALSE`), `cliente`, encolar OTP | `PENDIENTE_VERIFICACION` | `RN-01` |
 | `PENDIENTE_VERIFICACION` | `verificar_otp` | `[otp_valido and intentos_fallidos < 5 and usado_en == null and ahora <= otp_expira]` | Marcar `correo_verificado = TRUE` (no abre sesión ni verifica dispositivo) | `ACTIVA` | `RN-01`, `PS-09`, `PS-10`, `PS-13`, `PS-52` |
-| `PENDIENTE_VERIFICACION` | `cancelar_o_depurar_cron` | `[cancelado_por_usuario or ahora > verificacion_expira_en]` | Eliminar físicamente registros liberando `username`, `email` y `telefono` | `ELIMINADA_PENDIENTE` | `RN-01` |
+| `PENDIENTE_VERIFICACION` | `cancelar_o_depurar` | `[cancelado_por_usuario or depuracion_manual_admin or ahora > verificacion_expira_en]` | Eliminar físicamente registros liberando `username`, `email` y `telefono` | `ELIMINADA_PENDIENTE` | `RN-01`, `RF-06`, `RF-07`, `RF-25` |
 | `ACTIVA` | `aprobar_baja_arco` | `[solicitud_arco == 'PENDIENTE' and sin_ordenes_activas and sin_canjes_activos and adeudo_fiado == 0 and saldo_puntos >= 0]` | Alerta visual si existen *strikes* activos; **primero** purgar contenido y destinatario de correos previos en `email_outbox` del cliente, desvincular `evento_seguridad.cuenta_acceso_id = NULL`, purgar `cuenta_acceso`/`credencial_totp`/`sesion_2fa`/sesiones/dispositivos/códigos, fijar `usuario.activo = FALSE`, anonimizar `cliente` (`nombre_completo = 'baja-<id>'`, `identificador_escolar = NULL`) y **después** encolar el correo de confirmación ARCO | `BAJA_ARCO` | `RN-01`, `PS-28`, `RF-29` |
 
 ---
@@ -106,12 +109,15 @@ Aplica de forma independiente a **`Compras`** (`strikes_compras`, `bloqueo_compr
 
 | Origen | Evento (`trigger`) | Guarda (`[guard]`) | Efecto (`/ effect`) | Destino | Regla |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[*]` | `crear_cliente` | — | Inicializar `strikes = 0`, `progreso = 0`, `bloqueo = FALSE` | `HABILITADA` | `RN-17` |
-| `HABILITADA` | `sumar_strike` | `[nuevo_strikes >= configuracion.limite_strikes]` | Activar `bloqueo = TRUE`, `movimiento_strikes`, encolar correo de bloqueo | `BLOQUEADA` | `RN-17` |
-| `BLOQUEADA` | `completar_rehab` | `[progreso >= configuracion.meta_rehabilitacion_strikes]` | Reiniciar `strikes = 0` y `progreso = 0`, `bloqueo = FALSE`, encolar correo de reactivación | `HABILITADA` | `RN-18` |
-| `BLOQUEADA` | `reactivar_admin_o_semestral` | `[motivo != null]` | Reiniciar `strikes = 0` y `progreso = 0`, `bloqueo = FALSE`, registrar `movimiento_strikes`, auditar | `HABILITADA` | `RN-17` |
+| `[*]` *(creación)* | `crear_cliente` | — | Inicializar `strikes = 0`, `progreso = 0`, `bloqueo = FALSE` | `HABILITADA` | `RN-17` |
+| `HABILITADA` | `sumar_strike` | `[nuevo_strikes >= configuracion_sistema.limite_strikes]` | Activar `bloqueo = TRUE`, `movimiento_strikes`, encolar correo de bloqueo | `BLOQUEADA` | `RN-17` |
+| `BLOQUEADA` | `completar_rehab` | `[progreso >= configuracion_sistema.meta_rehabilitacion_strikes]` | Reiniciar `strikes = 0` y `progreso = 0`, `bloqueo = FALSE`, encolar correo de reactivación | `HABILITADA` | `RN-18` |
+| `BLOQUEADA` | `reactivar_admin_o_semestral` | `[motivo != null or reinicio_semestral]` | Reiniciar `strikes = 0` y `progreso = 0`, `bloqueo = FALSE`, registrar `movimiento_strikes`, auditar y encolar correo de reactivación | `HABILITADA` | `RN-17`, `RN-18`, `RF-87`, `RF-88` |
+| `BLOQUEADA` | `rescatar_o_ajustar_debajo_limite` | `[nuevo_strikes < configuracion_sistema.limite_strikes]` | Quitar `bloqueo = FALSE`, `movimiento_strikes`, encolar correo de corrección/reactivación | `HABILITADA` | `RN-16`, `RF-84`, `RF-87` |
 
-**Nota de transición interna:** Con `BLOQUEADA` activa, cada operación elegible liquidada sin completar la meta incrementa `progreso` en `+1` sin cambiar de estado (`VENTA_DIRECTA` suma en ambas modalidades en paralelo; `COMPRA` en app suma solo en `Apartados/Pedidos`). Con `HABILITADA`, la reversión por rescate resta `-1` al contador de *strikes* (`>= 0`).
+**Notas de transiciones internas:**
+* Con **`HABILITADA`**, un *strike* que no alcanza `limite_strikes`, un rescate (`-1`) o un ajuste/reinicio semestral (`strikes = 0, progreso = 0`) permanece en `HABILITADA`.
+* Con **`BLOQUEADA`**, cada operación elegible liquidada sin completar la meta incrementa `progreso` en `+1` (`VENTA_DIRECTA` suma en ambas modalidades en paralelo; `COMPRA` en app suma solo en `Apartados/Pedidos`); una reversa o anulación del mismo día revierte `-1` al `progreso` acumulado (`>= 0`, `RN-15`).
 
 ---
 
@@ -123,8 +129,8 @@ Diagrama: [SM06_email_outbox.puml](./maquinas-de-estado/SM06_email_outbox.puml)
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `[*]` | `encolar_en_tx` | — | Insertar fila en la misma transacción de negocio | `PENDIENTE` | `RN-27` |
 | `PENDIENTE` | `evaluar_vigencia` | `[expira_en != null and ahora >= expira_en]` | Limpiar cuerpo `P1`, marcar vencido sin enviar | `EXPIRADO` | `RN-27`, `PS-49` |
-| `PENDIENTE` | `enviar_smtp` | `[cuota_disponible and envio_smtp_ok]` | Fijar `email_proveedor_uso_id`, `enviado_en`, incrementar contadores; purgar cuerpo inmediatamente si `P1`, y purgar **contenido y destinatario** inmediatamente tras enviarse si es confirmación ARCO (`P2`) | `ENVIADO` | `RN-01`, `RN-27`, `PS-49`, `RF-110` |
-| `PENDIENTE` | `agotar_reintentos` | `[fallo_temporal and intentos + 1 >= 5]` | Registrar último error sin destinatario, purgar cuerpo si `P1` | `FALLIDO` | `RN-27`, `PS-49` |
+| `PENDIENTE` | `enviar_smtp` | `[cuota_disponible (reservando SMTP__P1_RESERVE para P1 si es P2) and envio_smtp_ok]` | Fijar `email_proveedor_uso_id`, `enviado_en`, incrementar contadores; purgar cuerpo inmediatamente si `P1`, y purgar **contenido y destinatario** inmediatamente tras enviarse si es confirmación ARCO (`P2`) | `ENVIADO` | `RN-01`, `RN-27`, `PS-49`, `RF-108`, `RF-110` |
+| `PENDIENTE` | `agotar_reintentos` | `[fallo_temporal and intentos + 1 >= 5]` | Registrar `ultimo_error` sin destinatario (`PS-26`), purgar cuerpo si `P1` | `FALLIDO` | `RN-27`, `PS-26`, `PS-49` |
 
 **Transiciones internas sobre `PENDIENTE`:**
 * **Fallo temporal con reintentos disponibles (`intentos + 1 < 5`):** `intentos += 1`, recalcular `proximo_intento_en` (`1, 5, 15, 15 min`), permanece `PENDIENTE`.

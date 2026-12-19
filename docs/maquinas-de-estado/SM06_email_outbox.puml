@@ -8,15 +8,18 @@ hide empty description
 title Harry'S — Máquina de Estados: Cola de Correo (email_outbox.estado)
 
 state "PENDIENTE" as PENDIENTE
+PENDIENTE : entry / insertar_en_tx_negocio (RN-27)
+PENDIENTE : fallo_temporal [intentos + 1 < 5] / intentos += 1, backoff (1,5,15,15 min)
+PENDIENTE : cuota_agotada / diferir_proximo_intento (sin consumir intentos)
 state "EXPIRADO" as EXPIRADO
 state "ENVIADO" as ENVIADO
 state "FALLIDO" as FALLIDO
 
-[*] -down-> PENDIENTE : encolar_en_tx\n/ guardar_outbox_acotado
+[*] -down-> PENDIENTE
 
 PENDIENTE -down-> EXPIRADO : evaluar_vigencia\n[expira_en != null\nand ahora >= expira_en]\n/ limpiar_cuerpo_p1
-PENDIENTE -down-> ENVIADO : enviar_smtp\n[smtp_ok]\n/ registrar_proveedor, enviado_en,\nuso+1, limpiar_cuerpo_p1;\nsi_arco_limpiar_dest_y_cuerpo
-PENDIENTE -down-> FALLIDO : agotar_reintentos\n[intentos + 1 >= 5\nand fallo_temporal]\n/ limpiar_cuerpo_p1
+PENDIENTE -down-> ENVIADO : enviar_smtp\n[cuota_disponible (SMTP__P1_RESERVE)\nand smtp_ok]\n/ proveedor, enviado_en, uso+1,\nlimpiar_p1; si_arco_dest_y_cuerpo
+PENDIENTE -down-> FALLIDO : agotar_reintentos\n[intentos + 1 >= 5\nand fallo_temporal]\n/ ultimo_error (sin dest), limpiar_cuerpo_p1
 
 EXPIRADO -down-> [*] : depurar_30d
 ENVIADO -down-> [*] : depurar_30d
