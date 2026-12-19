@@ -11,7 +11,7 @@ Un diagrama de secuencia muestra **quién envía qué mensaje a quién y en qué
 
 | Qué | Dónde |
 | :-- | :-- |
-| Casos de uso / flujos a modelar | `docs/diagramas-uml/diagramas-de-caso-uso/NN_*.puml` (si existen) o flujos de `docs/alcance-harrys.md` |
+| Casos de uso / flujos a modelar | `docs/diagramas-uml/casos-de-uso/NN_*.puml` (si existen) o flujos de `docs/alcance-harrys.md` |
 | Objetos participantes | `docs/diagramas-uml/diagramas-de-robustez/RBNN_*.puml` (mismo `NN`) |
 | Contratos API (cuando existan) | `docs/api/` |
 | Arquitectura y stack | `docs/arquitectura-harrys.md`, `docs/stack-tecnologico-harrys.md` |
