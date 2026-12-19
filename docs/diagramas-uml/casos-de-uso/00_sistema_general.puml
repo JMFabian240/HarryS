@@ -34,9 +34,23 @@ rectangle "Sistema Harry'S (Web App + PWA)" {
 
   usecase "Reiniciar TOTP\nadministrativo por CLI\n(RF-28)" as UC_CLI_OP
 
-  usecase "Ejecutar automatizaciones,\nreglas y alertas\n(RF-07, 38, 61, 83, 85-86,\n89-90, 106, 115, 117-118)" as UC_AUTO
+  usecase "Ejecutar tareas programadas\npor reloj\n(RF-07, 38, 83, 85*)" as UC_AUTO_CRON
+  usecase "Ejecutar reglas automáticas\ny auditoría en transacción\n(RF-61, 86, 89-90, 106,\n115, 117-118)" as UC_REGLAS_TX
   usecase "Despachar y depurar\ncorreos transaccionales\n(RF-107-108, 110-111)" as UC_MAIL
 }
+
+note right of UC_REGLAS_TX
+  Disparadas síncronamente dentro de
+  transacciones de negocio o eventos
+  Admin/Auth (no por Cron).
+  *RF-85 también se evalúa tras RF-87.
+end note
+
+note right of UC_REG
+  La herencia Visitante <|- Cliente
+  aplica solo a consultas públicas;
+  UC_REG (RF-01..06) es pre-registro.
+end note
 
 actor "Reloj / Cron" as Cron
 actor "Servicio SMTP" as SMTP
@@ -64,7 +78,7 @@ Admin -- UC_REP_A
 
 Operador -- UC_CLI_OP
 
-UC_AUTO -- Cron
+UC_AUTO_CRON -- Cron
 UC_MAIL -- Cron
 UC_MAIL -- SMTP
 

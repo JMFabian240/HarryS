@@ -8,7 +8,7 @@ skinparam ranksep 65
 title Harry'S — Módulo 1: Acceso, Registro OTP, 2FA, Cuentas y Privacidad (ARCO)
 
 actor "Visitante" as Visitante
-actor "Usuario\nautenticado" as Usuario
+actor "Usuario" as Usuario
 actor "Cliente" as Cliente
 actor "Administrador" as Admin
 actor "Operador del servidor" as Operador
@@ -17,7 +17,7 @@ rectangle "Módulo 1: Acceso, Cuentas y ARCO" {
   usecase "Consultar aviso de\nprivacidad (RF-01)" as UC_PRIV
   usecase "Registrar cuenta\nuniversitaria (RF-02)" as UC_REG
   usecase "Aceptar aviso de\nprivacidad (RF-01, 02)" as UC_PRIV_OK
-  usecase "Validar dominio\nDNS/MX (RF-02, 05)" as UC_VAL_MX
+  usecase "Validar dominio\nDNS/MX (RF-02, 05, 21)" as UC_VAL_MX
   usecase "Verificar código\nOTP (RF-03)" as UC_OTP
   usecase "Reenviar código\nOTP (RF-04)" as UC_OTP_RE
   usecase "Corregir correo\npendiente (RF-05)" as UC_CORR_REG
@@ -67,6 +67,8 @@ UC_REG <.. UC_OTP : <<extend>>
 UC_REG <.. UC_OTP_RE : <<extend>>
 UC_REG <.. UC_CORR_REG : <<extend>>
 UC_REG <.. UC_CANC_REG : <<extend>>
+UC_CORR_REG ..> UC_VAL_MX : <<include>>
+UC_MAIL_CHG ..> UC_VAL_MX : <<include>>
 
 UC_REC <.. UC_RESET_PWD : <<extend>>
 

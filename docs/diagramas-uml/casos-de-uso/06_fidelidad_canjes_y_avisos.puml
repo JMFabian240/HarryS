@@ -56,6 +56,18 @@ note left of UC_OUT_ENC
   ni enviar comprobantes de órdenes/canjes.
 end note
 
+note left of UC_REPROG
+  Disparado síncronamente por el Admin
+  al registrar día inhábil (RF-35) o
+  pausa de emergencia (RF-36).
+end note
+
+note left of UC_AVI_L
+  Exclusivo de Cliente (arquitectura-harrys.md:351).
+  Alertas de seguridad/cuota Admin (PS-07, 34, 39,
+  47, RF-118) se muestran en el panel admin.
+end note
+
 actor "Reloj / Cron" as Cron
 actor "Servicio SMTP" as SMTP
 
@@ -87,9 +99,8 @@ UC_CNJ_A <|-- UC_CNJ_SUB
 UC_CNJ_A <|-- UC_CNJ_REV
 
 UC_OUT_ENC -[hidden]down- UC_OUT_PROC
-UC_OUT_DEP -[hidden]right- UC_REPROG
-UC_REPROG -- Cron
 UC_OUT_DEP -- Cron
+UC_OUT_PROC -- Cron
 UC_OUT_PROC -- SMTP
 
 @enduml

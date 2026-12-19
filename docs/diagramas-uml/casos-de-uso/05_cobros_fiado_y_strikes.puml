@@ -46,7 +46,10 @@ Cliente -- UC_FIA_C
 
 Admin -- UC_ORD_PRE
 Admin -- UC_COBRO
+Admin -- UC_REV_COB
+Admin -- UC_RESC
 Admin -- UC_FIA_A
+Admin -- UC_REV_LIQ
 Admin -- UC_STR_A
 
 UC_ORD_PRE <|-- UC_ORD_ED
@@ -55,20 +58,27 @@ UC_ORD_PRE <|-- UC_ORD_CA
 
 UC_COBRO <|-- UC_CONT
 UC_COBRO <|-- UC_FIAR
-UC_COBRO <.. UC_REV_COB : <<extend>>
-UC_COBRO <.. UC_RESC : <<extend>>
 
 UC_FIA_A <|-- UC_FIA_LIST
 UC_FIA_A <|-- UC_FIA_EXC
 UC_FIA_A <|-- UC_FIA_LIQ
 UC_FIA_A <|-- UC_FIA_COND
-UC_FIA_LIQ <.. UC_REV_LIQ : <<extend>>
 
 UC_STR_A <|-- UC_STR_MAN
 UC_STR_A <|-- UC_STR_SEM
 
 UC_EXP -- Cron
 UC_BLK -- Cron
-UC_REHAB -- Cron
+
+note left of UC_BLK
+  Evaluado tras cada incremento de
+  strikes (RF-83 por Cron o RF-87 Admin).
+end note
+
+note left of UC_REHAB
+  Evaluado síncronamente dentro de la
+  transacción de liquidación de pagos
+  elegibles (RF-68, 74, 80, 84).
+end note
 
 @enduml

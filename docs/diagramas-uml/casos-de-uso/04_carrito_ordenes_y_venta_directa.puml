@@ -39,8 +39,8 @@ UC_CONF ..> UC_COD : <<include>>
 
 Admin -- UC_BUSC
 Admin -- UC_VD
+Admin -- UC_VD_ANUL
 
 UC_VD <.. UC_VD_DESC : <<extend>>
-UC_VD <.. UC_VD_ANUL : <<extend>>
 
 @enduml
