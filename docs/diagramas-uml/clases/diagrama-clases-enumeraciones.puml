@@ -1,0 +1,202 @@
+@startuml diagrama-clases-enumeraciones
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 60
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide circle
+hide empty members
+
+title Harry'S — Diagrama de Clases: Enumeraciones del Dominio (PostgreSQL 18 / UML 2.5.1)
+
+skinparam class {
+  BackgroundColor<<auth>> #EEF4FA
+  BorderColor<<auth>> #1F4E78
+  BackgroundColor<<notificaciones>> #FFF6E8
+  BorderColor<<notificaciones>> #9C6500
+  BackgroundColor<<inventario>> #EDF7F1
+  BorderColor<<inventario>> #1E6B43
+  BackgroundColor<<ordenes>> #F5EFFA
+  BorderColor<<ordenes>> #5B3A8C
+  BackgroundColor<<fidelidad>> #FDEFF3
+  BorderColor<<fidelidad>> #992B52
+  BackgroundColor<<fiado>> #F2F4F7
+  BorderColor<<fiado>> #3A4D63
+  BackgroundColor<<strikes>> #FFF0EB
+  BorderColor<<strikes>> #A33A1B
+}
+
+class RolUsuario <<enumeration>> <<auth>> {
+  CLIENTE
+  ADMIN
+}
+
+class PropositoCodigoVerificacion <<enumeration>> <<auth>> {
+  REGISTRO_OTP
+  DISPOSITIVO_2FA
+  RECUPERAR_PASSWORD
+  ADMIN_BOOTSTRAP
+}
+
+class TipoSolicitudArco <<enumeration>> <<auth>> {
+  ACCESO
+  RECTIFICACION
+  CANCELACION
+  OPOSICION
+}
+
+class EstadoSolicitudArco <<enumeration>> <<auth>> {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+}
+
+class PrioridadEmail <<enumeration>> <<notificaciones>> {
+  P1
+  P2
+}
+
+class EstadoEmailOutbox <<enumeration>> <<notificaciones>> {
+  PENDIENTE
+  ENVIADO
+  FALLIDO
+  EXPIRADO
+}
+
+class PromoTipoRemate <<enumeration>> <<inventario>> {
+  NX1
+  N_POR_PRECIO
+}
+
+class TipoEntradaSurtido <<enumeration>> <<inventario>> {
+  PAQUETE
+  MIX
+}
+
+class TipoMovimientoInventario <<enumeration>> <<inventario>> {
+  ENTRADA_PAQUETE
+  ENTRADA_MIX
+  PREPARACION_DIA
+  RESERVA
+  LIBERACION
+  VENTA
+  CANJE
+  BAJA_MERMA
+  BAJA_AUTOCONSUMO
+  AJUSTE_FISICO
+  DEVOLUCION
+}
+
+class SubStockInventario <<enumeration>> <<inventario>> {
+  REGULAR
+  REMATE
+  INSUMO
+}
+
+class ModalidadOrden <<enumeration>> <<ordenes>> {
+  VENTA_DIRECTA
+  COMPRA
+  APARTADO
+  PEDIDO
+}
+
+class EstadoOrden <<enumeration>> <<ordenes>> {
+  CONFIRMADA
+  ENTREGADA
+  CANCELADA_CLIENTE
+  CANCELADA_ADMIN
+  EXPIRADA
+  ANULADA
+}
+
+class EstadoPago <<enumeration>> <<ordenes>> {
+  PENDIENTE
+  PAGADO
+  FIADO
+  CONDONADO_INCOBRABLE
+  REVERTIDO
+}
+
+class MetodoPago <<enumeration>> <<ordenes>> {
+  EFECTIVO
+  TARJETA_TERMINAL
+  TRANSFERENCIA
+}
+
+class EstadoCanje <<enumeration>> <<fidelidad>> {
+  CONFIRMADO
+  ENTREGADO
+  CANCELADO_CLIENTE
+  CANCELADO_ADMIN
+  EXPIRADO
+  REVERTIDO
+}
+
+class TipoMovimientoPuntos <<enumeration>> <<fidelidad>> {
+  ABONO_COMPRA
+  CANJE
+  DEVOLUCION_CANJE
+  AJUSTE_SUSTITUCION
+  REVERSA_ANULACION
+}
+
+class TipoMovimientoFiado <<enumeration>> <<fiado>> {
+  CARGO
+  LIQUIDACION
+  REVERSA
+  CONDONACION
+}
+
+class TipoMovimientoStrikes <<enumeration>> <<strikes>> {
+  SUMA_EXPIRACION
+  REVERSION_RESCATE
+  PROGRESO_REHAB
+  DESBLOQUEO_REHAB
+  AJUSTE_ADMIN
+  REINICIO_SEMESTRAL
+}
+
+class ModalidadAfectada <<enumeration>> <<strikes>> {
+  COMPRAS
+  APARTADOS_PEDIDOS
+  AMBAS
+}
+
+' Rejilla visual por filas sin cruces
+RolUsuario -[hidden]right- PropositoCodigoVerificacion
+PropositoCodigoVerificacion -[hidden]right- TipoSolicitudArco
+TipoSolicitudArco -[hidden]right- EstadoSolicitudArco
+
+PrioridadEmail -[hidden]right- EstadoEmailOutbox
+EstadoEmailOutbox -[hidden]right- PromoTipoRemate
+PromoTipoRemate -[hidden]right- TipoEntradaSurtido
+
+TipoMovimientoInventario -[hidden]right- SubStockInventario
+SubStockInventario -[hidden]right- ModalidadOrden
+ModalidadOrden -[hidden]right- EstadoOrden
+
+EstadoPago -[hidden]right- MetodoPago
+MetodoPago -[hidden]right- EstadoCanje
+EstadoCanje -[hidden]right- TipoMovimientoPuntos
+
+TipoMovimientoFiado -[hidden]right- TipoMovimientoStrikes
+TipoMovimientoStrikes -[hidden]right- ModalidadAfectada
+
+RolUsuario -[hidden]down- PrioridadEmail
+PrioridadEmail -[hidden]down- TipoMovimientoInventario
+TipoMovimientoInventario -[hidden]down- EstadoPago
+EstadoPago -[hidden]down- TipoMovimientoFiado
+
+legend bottom
+  |= Color |= Módulo |
+  | <#EEF4FA> | <<auth>> — Identidad, códigos de verificación y ARCO |
+  | <#FFF6E8> | <<notificaciones>> — Prioridad y estado de email_outbox |
+  | <#EDF7F1> | <<inventario>> — Remate, surtido, movimientos y sub-stocks |
+  | <#F5EFFA> | <<ordenes>> — Modalidad, estado de orden, pago y método |
+  | <#FDEFF3> | <<fidelidad>> — Estado de canje y movimientos de puntos |
+  | <#F2F4F7> | <<fiado>> — Movimientos de fiado |
+  | <#FFF0EB> | <<strikes>> — Movimientos y modalidad afectada |
+  Fuente única: literales CHECK de docs/modelado-de-datos/esquema-referencia-postgresql.sql
+  y estados de docs/maquinas-de-estado.md (RN-25).
+endlegend
+@enduml

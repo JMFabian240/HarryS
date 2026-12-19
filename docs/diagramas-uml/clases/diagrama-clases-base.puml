@@ -1,0 +1,242 @@
+@startuml diagrama-clases-base
+skinparam linetype ortho
+skinparam nodesep 65
+skinparam ranksep 65
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide circle
+hide empty members
+
+title Harry'S — Diagrama de Clases: Módulos Base (Auth, Configuración, Auditoría, Notificaciones e Idempotencia)
+
+skinparam class {
+  BackgroundColor<<auth>> #EEF4FA
+  BorderColor<<auth>> #1F4E78
+  BackgroundColor<<configuracion>> #F0F3F5
+  BorderColor<<configuracion>> #4A5B6B
+  BackgroundColor<<auditoria>> #F7F2EB
+  BorderColor<<auditoria>> #7A542E
+  BackgroundColor<<notificaciones>> #FFF6E8
+  BorderColor<<notificaciones>> #9C6500
+  BackgroundColor<<ordenes>> #F5EFFA
+  BorderColor<<ordenes>> #5B3A8C
+}
+
+class Usuario <<auth>> {
+  + id : long {PK}
+  + rol : RolUsuario {ADMIN único}
+  + activo : bool = true
+  + creadoEn : DateTimeOffset
+  + actualizadoEn : DateTimeOffset
+}
+
+class CuentaAcceso <<auth>> {
+  + id : long {PK}
+  + username : string {UQ}
+  + email : string {UQ}
+  + telefono : string {UQ}
+  + passwordHash : string
+  + correoVerificado : bool = false
+  + verificacionExpiraEn : DateTimeOffset [0..1]
+  + debeCambiarPassword : bool = false
+  + avisoPrivacidadAceptadoEn : DateTimeOffset
+  + creadoEn : DateTimeOffset
+  + actualizadoEn : DateTimeOffset
+}
+
+class Cliente <<auth>> {
+  + id : long {PK}
+  + nombreCompleto : string
+  + identificadorEscolar : string [0..1]
+  + creadoEn : DateTimeOffset
+  + actualizadoEn : DateTimeOffset
+}
+
+class SolicitudArco <<auth>> {
+  + id : long {PK}
+  + tipo : TipoSolicitudArco
+  + estado : EstadoSolicitudArco
+  + motivo : string [0..1]
+  + atendidaPorAdminEn : DateTimeOffset [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class CredencialTotp <<auth>> {
+  + id : long {PK}
+  + totpSecretoCifrado : string
+  + totpActivo : bool = false
+  + totpUltimoPaso : long = 0
+  + activadoEn : DateTimeOffset
+  + actualizadoEn : DateTimeOffset
+}
+
+class CodigoRecuperacionTotp <<auth>> {
+  + id : long {PK}
+  + codigoHash : string
+  + usadoEn : DateTimeOffset [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class CodigoVerificacion <<auth>> {
+  + id : long {PK}
+  + proposito : PropositoCodigoVerificacion
+  + codigoHash : string
+  + intentosFallidos : short = 0 {>= 0}
+  + expiraEn : DateTimeOffset
+  + usadoEn : DateTimeOffset [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class SesionUsuario <<auth>> {
+  + id : long {PK}
+  + tokenHash : string {UQ}
+  + expiraEn : DateTimeOffset
+  + revocadoEn : DateTimeOffset [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class Sesion2FA <<auth>> {
+  + id : long {PK}
+  + tokenHash : string {UQ}
+  + intentosFallidos : short = 0 {>= 0}
+  + expiraEn : DateTimeOffset
+  + consumidoEn : DateTimeOffset [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class DispositivoVerificado <<auth>> {
+  + id : long {PK}
+  + tokenHash : string {UQ}
+  + nombreDescriptivo : string
+  + ultimoUsoEn : DateTimeOffset
+  + expiraEn : DateTimeOffset
+  + revocadoEn : DateTimeOffset [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class EventoSeguridad <<auth>> {
+  + id : long {PK}
+  + identificadorHash : string
+  + tipo : string
+  + ipHash : string
+  + creadoEn : DateTimeOffset
+}
+
+class RegistroAuditoria <<auditoria>> {
+  + id : long {PK}
+  + actorSistema : string [0..1]
+  + accion : string
+  + entidad : string
+  + entidadId : long [0..1] {FK lógico}
+  + motivo : string
+  + snapshotJson : string [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class ClaveIdempotencia <<ordenes>> {
+  + id : long {PK}
+  + endpoint : string
+  + claveUuid : Guid
+  + requestHash : string
+  + statusCode : short
+  + responseJson : string
+  + expiraEn : DateTimeOffset
+  + creadoEn : DateTimeOffset
+}
+
+class ConfiguracionSistema <<configuracion>> {
+  + id : long {PK, id = 1}
+  + datosBancariosJson : string
+  + puntoFijo : string
+  + corteMinutosDefault : int = 10 {>= 0}
+  + limiteCancelacionMin : int = 30 {>= 0}
+  + graciaCancelacionMin : short = 5 {>= 0}
+  + expiracionHoras : decimal = 1.0 {1.0..2.0}
+  + depuracionCuentasHoras : int = 24 {24..48}
+  + excepcionViernesActiva : bool = true
+  + maxUnidadesPorProductoApp : short = 5 {>= 1}
+  + maxOrdenesActivasCliente : short = 2 {>= 1}
+  + maxDiasReprogramacion : short = 5 {>= 1}
+  + limiteStrikes : short = 3 {>= 1}
+  + metaRehabilitacionStrikes : short = 3 {>= 1}
+  + fiadoActivo : bool = true
+  + limiteFiadoGeneralCentavos : long {>= 0}
+  + depuracionCorreosDias : int = 30 {>= 1}
+  + tasaPesosPorPunto : decimal = 10.00 {> 0}
+  + actualizadoEn : DateTimeOffset
+}
+
+class AvisoInApp <<notificaciones>> {
+  + id : long {PK}
+  + tipo : string
+  + titulo : string
+  + mensaje : string
+  + esGlobal : bool = false
+  + activo : bool = true
+  + iniciaEn : DateTimeOffset
+  + expiraEn : DateTimeOffset [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class EmailOutbox <<notificaciones>> {
+  + id : long {PK}
+  + destinatarioEmail : string [0..1]
+  + asunto : string
+  + cuerpoTexto : string [0..1]
+  + prioridad : PrioridadEmail
+  + estado : EstadoEmailOutbox
+  + intentos : short = 0 {>= 0}
+  + proximoIntentoEn : DateTimeOffset
+  + expiraEn : DateTimeOffset [0..1]
+  + enviadoEn : DateTimeOffset [0..1]
+  + ultimoError : string [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class EmailProveedorUso <<notificaciones>> {
+  + id : long {PK}
+  + proveedor : string {UQ}
+  + fechaDia : DateOnly
+  + enviadosDia : int = 0 {>= 0}
+  + mesAnio : string
+  + enviadosMes : int = 0 {>= 0}
+  + cuotaAgotadaHasta : DateTimeOffset [0..1]
+  + actualizadoEn : DateTimeOffset
+}
+
+' Fila superior: entidades ancladas a Usuario (hub sin cruces)
+RegistroAuditoria "0..*" -down-> "0..1" Usuario
+ClaveIdempotencia "0..*" -down-> "1" Usuario
+AvisoInApp "0..*" -down-> "0..1" Usuario
+EmailOutbox "0..*" -left-> "0..1" Usuario
+EmailOutbox "0..*" -right-> "0..1" EmailProveedorUso
+
+' Eje central: Usuario -> CuentaAcceso / Cliente
+Usuario "1" -left-> "0..1" Cliente
+Cliente "1" -left- "0..*" SolicitudArco
+Usuario "1" -down- "0..1" CuentaAcceso
+
+' Hijos exclusivos de CuentaAcceso (abanico inferior sin cruces)
+CuentaAcceso "1" *-down- "0..1" CredencialTotp
+CredencialTotp "1" *-down- "0..*" CodigoRecuperacionTotp
+CuentaAcceso "1" *-down- "0..*" CodigoVerificacion
+CuentaAcceso "1" *-down- "0..*" SesionUsuario
+CuentaAcceso "1" *-down- "0..*" Sesion2FA
+CuentaAcceso "1" *-down- "0..*" DispositivoVerificado
+CuentaAcceso "0..1" -down- "0..*" EventoSeguridad
+
+' Singleton de configuración separado a la izquierda
+ConfiguracionSistema -[hidden]up- SolicitudArco
+ConfiguracionSistema -[hidden]right- CredencialTotp
+
+legend bottom
+  |= Color |= Módulo |
+  | <#EEF4FA> | <<auth>> — Identidad, OTP, TOTP, sesiones y ARCO (11 clases; cuenta_acceso 1:0..1 tras baja ARCO PS-28) |
+  | <#F0F3F5> | <<configuracion>> — Parámetros singleton del sistema (1 clase) |
+  | <#F5EFFA> | <<ordenes>> — ClaveIdempotencia (Orders / transversal en modelo-datos.md; 1 clase) |
+  | <#F7F2EB> | <<auditoria>> — Bitácora append-only inmutable (1 clase; entidadId lógico sin acoplar módulos de dominio) |
+  | <#FFF6E8> | <<notificaciones>> — Outbox transaccional, cuota SMTP y avisos in-app (3 clases) |
+  Nota: Los módulos base no mantienen referencias de navegación hacia módulos de dominio (ADP).
+  Restricciones: RolUsuario.ADMIN único (índice parcial SQL); ConfiguracionSistema singleton (id = 1); uq_clave_idempotencia UNIQUE (usuario_id, endpoint, clave_uuid).
+endlegend
+@enduml

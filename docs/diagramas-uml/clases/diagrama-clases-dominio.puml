@@ -1,0 +1,320 @@
+@startuml diagrama-clases-dominio
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 65
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide circle
+hide empty members
+
+title Harry'S — Diagrama de Clases: Módulos de Dominio (Agenda, Inventario, Órdenes, Fiado, Strikes y Fidelidad)
+
+skinparam class {
+  BackgroundColor<<agenda>> #EBF6F7
+  BorderColor<<agenda>> #1A6870
+  BackgroundColor<<inventario>> #EDF7F1
+  BorderColor<<inventario>> #1E6B43
+  BackgroundColor<<ordenes>> #F5EFFA
+  BorderColor<<ordenes>> #5B3A8C
+  BackgroundColor<<fiado>> #F2F4F7
+  BorderColor<<fiado>> #3A4D63
+  BackgroundColor<<strikes>> #FFF0EB
+  BorderColor<<strikes>> #A33A1B
+  BackgroundColor<<fidelidad>> #FDEFF3
+  BorderColor<<fidelidad>> #992B52
+}
+
+class HorarioDia <<agenda>> {
+  + id : long {PK}
+  + diaSemana : short {UQ, 1..5}
+  + horaApertura : TimeOnly
+  + horaCierre : TimeOnly
+  + activo : bool = true
+  + actualizadoEn : DateTimeOffset
+}
+
+class VentanaEntrega <<agenda>> {
+  + id : long {PK}
+  + nombre : string
+  + horaInicio : TimeOnly
+  + horaFin : TimeOnly
+  + corteMinutos : int {>= 0}
+  + cupoMaximo : int [0..1] {> 0}
+  + activa : bool = true
+}
+
+class DiaInhabil <<agenda>> {
+  + id : long {PK}
+  + fecha : DateOnly {UQ}
+  + motivo : string
+  + creadoEn : DateTimeOffset
+}
+
+class PausaEmergencia <<agenda>> {
+  + id : long {PK}
+  + fecha : DateOnly
+  + activa : bool = true
+  + motivo : string
+  + iniciadaEn : DateTimeOffset
+  + finalizadaEn : DateTimeOffset [0..1]
+}
+
+class Categoria <<inventario>> {
+  + id : long {PK}
+  + nombre : string {UQ}
+  + ordenVisual : int = 0
+  + activo : bool = true
+}
+
+class Producto <<inventario>> {
+  + id : long {PK}
+  + nombre : string {UQ}
+  + descripcion : string [0..1]
+  + imagenUrl : string [0..1]
+  + precioRegularCentavos : long {>= 0}
+  + costoPromedioPonderado : decimal = 0.00
+  + stockFisico : int = 0 {>= 0}
+  + stockReservado : int = 0 {0..stockFisico}
+  + stockRemate : int = 0 {>= 0}
+  + stockRemateReservado : int = 0 {0..stockRemate}
+  + umbralStockBajo : int = 0
+  + esDelDia : bool = false
+  + permitePedidosDemanda : bool = false
+  + topePedidosDiario : int [0..1] {> 0}
+  + generaPuntos : bool = true
+  + activo : bool = true
+}
+
+class RemateConfig <<inventario>> {
+  + id : long {PK}
+  + precioRemateCentavos : long {>= 0}
+  + promoTipo : PromoTipoRemate [0..1]
+  + promoCantidad : int [0..1]
+  + promoPrecioCentavos : long [0..1]
+  + activa : bool = true {1 activa/producto}
+  + creadoEn : DateTimeOffset
+}
+
+class CupoDemandaDia <<inventario>> {
+  + id : long {PK}
+  + fecha : DateOnly
+  + unidadesComprometidas : int = 0 {>= 0}
+  + actualizadoEn : DateTimeOffset
+}
+
+class Insumo <<inventario>> {
+  + id : long {PK}
+  + nombre : string {UQ}
+  + unidadMedida : string
+  + esConsumibleMenor : bool = false
+  + costoPromedioPonderado : decimal = 0.00
+  + stockFisico : decimal = 0 {>= 0}
+  + umbralStockBajo : decimal = 0 {>= 0}
+  + activo : bool = true
+}
+
+class ProductoInsumo <<inventario>> {
+  + id : long {PK}
+  + cantidadPorUnidad : decimal [0..1] {> 0}
+  + rendimientoEstimado : decimal [0..1] {> 0}
+}
+
+class EntradaSurtido <<inventario>> {
+  + id : long {PK}
+  + tipo : TipoEntradaSurtido
+  + costoTotalCentavos : long {>= 0}
+  + proveedorNota : string [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class MovimientoInventario <<inventario>> {
+  + id : long {PK}
+  + ordenLineaId : long [0..1] {FK* ADP}
+  + canjeId : long [0..1] {FK* ADP}
+  + tipo : TipoMovimientoInventario
+  + subStock : SubStockInventario
+  + cantidadDelta : decimal
+  + costoUnitario : decimal
+  + motivo : string [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class Orden <<ordenes>> {
+  + id : long {PK}
+  + clienteId : long [0..1] {FK lógica}
+  + ventanaEntregaId : long [0..1] {FK}
+  + ventanaOriginalId : long [0..1] {FK}
+  + codigoCorto : string {UQ, len=6}
+  + modalidad : ModalidadOrden
+  + estadoOrden : EstadoOrden
+  + fechaEntrega : DateOnly
+  + fechaOriginal : DateOnly [0..1]
+  + reprogramada : bool = false
+  + revertida : bool = false
+  + graciaHasta : DateTimeOffset [0..1]
+  + totalCentavos : long {>= 0}
+  + motivoCierre : string [0..1]
+  + creadoEn : DateTimeOffset
+  + actualizadoEn : DateTimeOffset
+}
+
+class OrdenLinea <<ordenes>> {
+  + id : long {PK}
+  + productoId : long {FK}
+  + productoEntregadoId : long [0..1] {FK}
+  + remateConfigId : long [0..1] {FK}
+  + cantidad : int {> 0}
+  + esRemate : bool = false
+  + bajoDemanda : bool = false
+  + promocionAplicada : string [0..1]
+  + precioUnitarioCongelado : long {>= 0}
+  + cogsUnitarioCongelado : decimal
+  + generaPuntosCongelado : bool
+  + tasaPuntosCongelada : decimal
+}
+
+class Pago <<ordenes>> {
+  + id : long {PK}
+  + estadoPago : EstadoPago
+  + metodoPago : MetodoPago [0..1]
+  + montoCentavos : long {>= 0}
+  + pagadoEn : DateTimeOffset [0..1]
+  + condonadoEn : DateTimeOffset [0..1]
+  + motivoCondonacion : string [0..1]
+  + actualizadoEn : DateTimeOffset
+}
+
+class Recompensa <<fidelidad>> {
+  + id : long {PK}
+  + productoId : long {FK}
+  + nombre : string
+  + costoPuntos : int {> 0}
+  + activo : bool = true
+  + creadoEn : DateTimeOffset
+}
+
+class Canje <<fidelidad>> {
+  + id : long {PK}
+  + clienteId : long {FK lógica}
+  + recompensaEntregadaId : long [0..1] {FK}
+  + ventanaEntregaId : long {FK}
+  + ventanaOriginalId : long [0..1] {FK}
+  + codigoCorto : string {UQ, len=6}
+  + estadoCanje : EstadoCanje
+  + fechaEntrega : DateOnly
+  + fechaOriginal : DateOnly [0..1]
+  + reprogramado : bool = false
+  + puntosDescontados : int {> 0}
+  + cogsUnitarioCongelado : decimal
+  + motivoCierre : string [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class SaldoPuntos <<fidelidad>> {
+  + id : long {PK}
+  + clienteId : long {UQ, FK lógica}
+  + puntosActuales : int = 0
+  + pesosSobrantesAcum : decimal = 0.00 {>= 0}
+  + actualizadoEn : DateTimeOffset
+}
+
+class MovimientoPuntos <<fidelidad>> {
+  + id : long {PK}
+  + ordenId : long [0..1] {FK* ADP}
+  + tipo : TipoMovimientoPuntos
+  + puntosDelta : int
+  + sobranteDelta : decimal = 0
+  + motivo : string [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class ContadorStrikes <<strikes>> {
+  + id : long {PK}
+  + clienteId : long {UQ, FK lógica}
+  + strikesCompras : short = 0 {>= 0}
+  + strikesApartadosPedidos : short = 0 {>= 0}
+  + bloqueoCompras : bool = false
+  + bloqueoApartadosPedidos : bool = false
+  + progresoRehabCompras : short = 0 {>= 0}
+  + progresoRehabApartados : short = 0 {>= 0}
+  + actualizadoEn : DateTimeOffset
+}
+
+class MovimientoStrikes <<strikes>> {
+  + id : long {PK}
+  + ordenId : long [0..1] {FK* ADP}
+  + tipo : TipoMovimientoStrikes
+  + modalidadAfectada : ModalidadAfectada
+  + delta : short
+  + motivo : string [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+class ExcepcionLimiteFiado <<fiado>> {
+  + id : long {PK}
+  + clienteId : long {UQ, FK lógica}
+  + limiteFiadoCentavos : long {>= 0}
+  + motivo : string
+  + actualizadoEn : DateTimeOffset
+}
+
+class MovimientoFiado <<fiado>> {
+  + id : long {PK}
+  + clienteId : long {FK lógica}
+  + pagoId : long {FK* ADP}
+  + tipo : TipoMovimientoFiado
+  + montoCentavos : long
+  + motivo : string [0..1]
+  + creadoEn : DateTimeOffset
+}
+
+' Bloque 1 (Agenda)
+HorarioDia "1" *-right- "0..*" VentanaEntrega
+VentanaEntrega -[hidden]right- DiaInhabil
+DiaInhabil -[hidden]right- PausaEmergencia
+
+' Bloque 2 (Inventario - árbol planar sin cruces)
+Categoria "1" -down- "0..*" Producto
+Producto "1" -left- "0..*" RemateConfig
+Producto "1" -up- "0..*" CupoDemandaDia
+Producto "1" -right- "0..*" ProductoInsumo
+ProductoInsumo "0..*" -right- "1" Insumo
+Producto "0..1" -down- "0..*" MovimientoInventario
+Insumo "0..1" -down- "0..*" MovimientoInventario
+EntradaSurtido "0..1" -left- "0..*" MovimientoInventario
+
+' Bloque 3 (Órdenes)
+Orden "1" *-right- "1..*" OrdenLinea
+Orden "1" *-left- "1" Pago
+
+' Bloque 4 (Fidelidad)
+Recompensa "1" -down- "0..*" Canje
+Canje "0..1" -right- "0..*" MovimientoPuntos
+SaldoPuntos "1" *-up- "0..*" MovimientoPuntos
+
+' Bloque 5 (Strikes y Fiado)
+ContadorStrikes "1" *-right- "0..*" MovimientoStrikes
+ExcepcionLimiteFiado -[hidden]right- MovimientoFiado
+
+' Alineación vertical limpia entre bloques (cero cruces)
+HorarioDia -[hidden]down- CupoDemandaDia
+CupoDemandaDia -[hidden]down- Producto
+MovimientoInventario -[hidden]down- Orden
+Orden -[hidden]down- Canje
+Canje -[hidden]down- ContadorStrikes
+ContadorStrikes -[hidden]down- ExcepcionLimiteFiado
+
+legend bottom
+  |= Color |= Módulo |
+  | <#EBF6F7> | <<agenda>> — Horarios L–V, ventanas, inhábiles y pausa (4 clases) |
+  | <#EDF7F1> | <<inventario>> — Catálogo, remates, insumos y libro mayor inmutable (8 clases) |
+  | <#F5EFFA> | <<ordenes>> — Órdenes, líneas congeladas y pago 1:1 (3 clases) |
+  | <#FDEFF3> | <<fidelidad>> — Recompensas, canjes (1 activo/cliente) y puntos (4 clases) |
+  | <#FFF0EB> | <<strikes>> — Contadores independientes y movimientos (2 clases) |
+  | <#F2F4F7> | <<fiado>> — Excepciones de límite y movimientos de cuenta por cobrar (2 clases) |
+  Restricciones {xor} y coherencia SQL: MovimientoInventario afecta Producto XOR Insumo; ProductoInsumo usa cantidadPorUnidad XOR rendimientoEstimado; HorarioDia (horaCierre > horaApertura); VentanaEntrega (horaFin > horaInicio); RemateConfig (ck_remate_promo_coherencia: promoTipo/cantidad >= 2/precio según NX1 o N_POR_PRECIO).
+  Restricciones UNIQUE compuestas: uq_cupo_demanda_producto_fecha (producto_id, fecha); uq_producto_insumo (producto_id, insumo_id).
+  Fronteras ADP: clienteId ({FK lógica}) apunta a <<auth>> (diagrama-clases-base.puml); ordenId, ordenLineaId, canjeId y pagoId ({FK* ADP}) son escalares sin navegación cruzada en EF Core.
+  Relaciones omitidas por planaridad (no derivables, permitidas por ADP): ventanaEntregaId/ventanaOriginalId → VentanaEntrega (Orden/Canje); productoId/productoEntregadoId/remateConfigId → Producto/RemateConfig (OrdenLinea/Recompensa); recompensaEntregadaId → Recompensa (Canje, RN-24). Total cubierto: 40/40 tablas y 50/50 FKs.
+endlegend
+@enduml
