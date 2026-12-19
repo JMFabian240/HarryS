@@ -46,8 +46,8 @@ Cuando dos o más guías coincidan sobre una misma pantalla, artefacto o flujo, 
    - Máquinas de Estado en `docs/maquinas-de-estado.md` y `docs/maquinas-de-estado/*.puml` (UML 2.5.1, `trigger [guard] / effect`, solo líneas rectas o a 90° verificadas con `check_state_ortho.py`).
    - Casos de Uso en `docs/diagramas-uml/casos-de-uso/` en dos niveles: `00_sistema_general.puml` (agrupadores sin `include`/`extend` innecesarios) y `NN_<modulo>.puml` (con `<<include>>`, `<<extend>>` y generalización en orden `Actor -> Padre -> Hijo`), verificados con `check_usecases.py`.
    - Clases en `docs/diagramas-uml/diagrama-clases-<tema>.puml` (UML 2.5.1, cero cruces verificados con `render_puml.ps1 -Format svg -Check`).
-   - Robustez ICONIX en `docs/diagramas-uml/diagramas-de-robustez/RBNN_<tema>.puml` (reglas sustantivo–verbo verificadas con `check_robustness.py`).
-   - Secuencia UML 2.5.1 en `docs/diagramas-uml/diagramas-de-secuencia/SDNN_<tema>.puml` (`autonumber`, guardas, región `critical` atómica y correo asíncrono no bloqueante verificados con `check_sequence.py`).
+   - Robustez ICONIX en `docs/diagramas-uml/robustez/RBNN_<tema>.puml` (reglas sustantivo–verbo verificadas con `check_robustness.py`).
+   - Secuencia UML 2.5.1 en `docs/diagramas-uml/secuencia/SDNN_<tema>.puml` (`autonumber`, guardas, región `critical` atómica y correo asíncrono no bloqueante verificados con `check_sequence.py`).
    - Ningún diagrama puede inventar entidades ni incluir funcionalidades excluidas en la Sección 4 de `docs/alcance-harrys.md`.
 7. **Seguridad (`security-audit`):**
    - Aplica en modo guía por defecto (hashing seguro, validación DNS/MX y OTP de registro, verificación en dos pasos por dispositivo con TOTP, controles `PS-xx` de `docs/politica-seguridad-harrys.md`, *rate limiting* para login y cuota de correo, autorización de administrador único en servidor, privacidad `LFPDPPP`/ARCO y cero exposición de credenciales SMTP/API); el flujo completo de auditoría solo corre bajo solicitud explícita y respeta `.agents/rules/auditorias-docs.md` si genera reportes en `docs/reportes/seguridad/`.

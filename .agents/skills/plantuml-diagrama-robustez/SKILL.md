@@ -1,6 +1,6 @@
 ---
 name: plantuml-diagrama-robustez
-description: Reglas ICONIX/UML (estereotipos boundary, control, entity) para crear, revisar y verificar diagramas de robustez en PlantUML a partir de los casos de uso y alcance de Harry´S. Úsala siempre que se cree, edite, revise o renderice un diagrama de robustez, análisis de robustez, diagrama BCE/ECB (entidad-control-interfaz) o el paso de casos de uso a diseño preliminar, en docs/diagramas-uml/diagramas-de-robustez/ o en cualquier .puml con boundary/control/entity, aunque el usuario no mencione ICONIX.
+description: Reglas ICONIX/UML (estereotipos boundary, control, entity) para crear, revisar y verificar diagramas de robustez en PlantUML a partir de los casos de uso y alcance de Harry´S. Úsala siempre que se cree, edite, revise o renderice un diagrama de robustez, análisis de robustez, diagrama BCE/ECB (entidad-control-interfaz) o el paso de casos de uso a diseño preliminar, en docs/diagramas-uml/robustez/ o en cualquier .puml con boundary/control/entity, aunque el usuario no mencione ICONIX.
 ---
 
 # Diagramas de robustez (ICONIX) en PlantUML — Harry´S
@@ -16,7 +16,7 @@ El diagrama de robustez es el **puente entre el caso de uso / regla de negocio (
 | Interfaces (vistas y prototipos) | `design/harrys-gipsy/design.json` (`01-tienda.html`, `02-admin.html`) y `docs/arquitectura-harrys.md` |
 | Controladores y contratos | `docs/arquitectura-harrys.md` y `docs/api/` (cuando exista) |
 | Reglas, ventanas y estados | `docs/alcance-harrys.md` (`RN-01`–`RN-27`, `CA-01`–`CA-09`) y `docs/maquinas-de-estado.md` (cuando exista) |
-| Salida | `docs/diagramas-uml/diagramas-de-robustez/RBNN_<tema>.puml` con `@startuml RBNN_<tema>` |
+| Salida | `docs/diagramas-uml/robustez/RBNN_<tema>.puml` con `@startuml RBNN_<tema>` |
 
 - `NN` coincide con el diagrama de casos de uso de origen (o numeración correlativa por módulo/flujo). Dibuja primero el de robustez y después el de secuencia (`SDNN`), que reutiliza los mismos nombres.
 - **No inventes** entidades ni funciones fuera de alcance (Sección 4 de `docs/alcance-harrys.md`): usa solo conceptos respaldados por las fuentes. Si falta algo, repórtalo como laguna.
@@ -90,9 +90,9 @@ K3 --> B2
 
 ```powershell
 # Reglas sustantivo–verbo, actores, elementos huérfanos y declaraciones
-python .agents/skills/plantuml-diagrama-robustez/scripts/check_robustness.py docs/diagramas-uml/diagramas-de-robustez/*.puml
+python .agents/skills/plantuml-diagrama-robustez/scripts/check_robustness.py docs/diagramas-uml/robustez/*.puml
 # Renderizado (requiere Graphviz; reutiliza el script de la skill de clases)
-powershell -File .agents/skills/plantuml-diagrama-clases/scripts/render_puml.ps1 docs/diagramas-uml/diagramas-de-robustez/RB03_orden_y_entrega.puml -Format png
+powershell -File .agents/skills/plantuml-diagrama-clases/scripts/render_puml.ps1 docs/diagramas-uml/robustez/RB03_orden_y_entrega.puml -Format png
 ```
 
 `check_robustness.py` falla si una conexión viola la matriz, un enlace usa un alias no declarado, un elemento queda huérfano o una boundary no tiene ningún control. Después abre el PNG y revisa legibilidad.

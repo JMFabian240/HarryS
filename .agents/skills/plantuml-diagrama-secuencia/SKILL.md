@@ -1,6 +1,6 @@
 ---
 name: plantuml-diagrama-secuencia
-description: Reglas UML 2.5.1 para crear, revisar y verificar diagramas de secuencia en PlantUML a partir de los casos de uso, diagramas de robustez y reglas de Harry´S. Úsala siempre que se cree, edite, revise o renderice un diagrama de secuencia, de interacción o de flujo de mensajes entre actor, interfaz, controlador, entidades y servicios externos (SMTP/API, Cron), en docs/diagramas-uml/diagramas-de-secuencia/ o en cualquier .puml con lifelines, aunque el usuario solo diga "flujo", "interacción" o "secuencia".
+description: Reglas UML 2.5.1 para crear, revisar y verificar diagramas de secuencia en PlantUML a partir de los casos de uso, diagramas de robustez y reglas de Harry´S. Úsala siempre que se cree, edite, revise o renderice un diagrama de secuencia, de interacción o de flujo de mensajes entre actor, interfaz, controlador, entidades y servicios externos (SMTP/API, Cron), en docs/diagramas-uml/secuencia/ o en cualquier .puml con lifelines, aunque el usuario solo diga "flujo", "interacción" o "secuencia".
 ---
 
 # Diagramas de secuencia UML 2.5.1 en PlantUML — Harry´S
@@ -12,12 +12,12 @@ Un diagrama de secuencia muestra **quién envía qué mensaje a quién y en qué
 | Qué | Dónde |
 | :-- | :-- |
 | Casos de uso / flujos a modelar | `docs/diagramas-uml/casos-de-uso/NN_*.puml` (si existen) o flujos de `docs/alcance-harrys.md` |
-| Objetos participantes | `docs/diagramas-uml/diagramas-de-robustez/RBNN_*.puml` (mismo `NN`) |
+| Objetos participantes | `docs/diagramas-uml/robustez/RBNN_*.puml` (mismo `NN`) |
 | Contratos API (cuando existan) | `docs/api/` |
 | Arquitectura y stack | `docs/arquitectura-harrys.md`, `docs/stack-tecnologico-harrys.md` |
 | Estados y transiciones | `docs/alcance-harrys.md` (`RN-25`) y `docs/maquinas-de-estado.md` (cuando exista) |
 | Reglas de negocio y criterios | `docs/alcance-harrys.md` (`RN-01`–`RN-27`, `CA-01`–`CA-09`) |
-| Salida | `docs/diagramas-uml/diagramas-de-secuencia/SDNN_<tema>.puml` con `@startuml SDNN_<tema>` |
+| Salida | `docs/diagramas-uml/secuencia/SDNN_<tema>.puml` con `@startuml SDNN_<tema>` |
 
 - `NN` coincide con el diagrama de casos de uso o robustez de origen (`01` → `SD01_registro_y_cuentas.puml`).
 - **No inventes** funcionalidades fuera del alcance (Sección 4 de `docs/alcance-harrys.md`, como pasarelas en línea, QR/barras o push nativas). Si aún no existe contrato de API en `docs/api/`, modela las operaciones lógicas de servicio y deja una `note` indicando que el endpoint queda por definir.
@@ -117,9 +117,9 @@ end
 
 ```powershell
 # Reglas de esta skill (participantes, mensajes, guardas y fragmentos balanceados)
-python .agents/skills/plantuml-diagrama-secuencia/scripts/check_sequence.py docs/diagramas-uml/diagramas-de-secuencia/*.puml
+python .agents/skills/plantuml-diagrama-secuencia/scripts/check_sequence.py docs/diagramas-uml/secuencia/*.puml
 # Renderizado (reutiliza el script de la skill de clases)
-powershell -File .agents/skills/plantuml-diagrama-clases/scripts/render_puml.ps1 docs/diagramas-uml/diagramas-de-secuencia/SD03_confirmar_orden.puml -Format png
+powershell -File .agents/skills/plantuml-diagrama-clases/scripts/render_puml.ps1 docs/diagramas-uml/secuencia/SD03_confirmar_orden.puml -Format png
 ```
 
 `check_sequence.py` falla si: falta `autonumber`; un mensaje usa una lifeline no declarada; un actor se comunica con algo distinto de una boundary; una boundary habla directo con una entidad; dos entidades se envían mensajes; un `alt/else/opt/break/loop` no tiene guarda `[...]`; o los fragmentos no cierran con `end`. Después abre el PNG y revisa legibilidad.
