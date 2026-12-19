@@ -12,7 +12,7 @@ El diagrama de robustez es el **puente entre el caso de uso / regla de negocio (
 | Qué | Dónde |
 | :-- | :-- |
 | Casos de uso / flujos a analizar | `docs/diagramas-uml/casos-de-uso/NN_*.puml` (si existen) o flujos en `docs/alcance-harrys.md` |
-| Entidades (nombres exactos) | `docs/diagramas-uml/diagrama-clases-dominio.puml`, `docs/modelado-de-datos/modelo-datos.md` (cuando existan) o `docs/alcance-harrys.md` |
+| Entidades (nombres exactos) | `docs/diagramas-uml/clases/diagrama-clases-dominio.puml`, `docs/diagramas-uml/clases/diagrama-clases-base.puml` y `docs/modelado-de-datos/modelo-datos.md` |
 | Interfaces (vistas y prototipos) | `design/harrys-gipsy/design.json` (`01-tienda.html`, `02-admin.html`) y `docs/arquitectura-harrys.md` |
 | Controladores y contratos | `docs/arquitectura-harrys.md` y `docs/api/` (cuando exista) |
 | Reglas, ventanas y estados | `docs/alcance-harrys.md` (`RN-01`–`RN-27`, `CA-01`–`CA-09`) y `docs/maquinas-de-estado.md` (cuando exista) |
