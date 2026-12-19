@@ -1,0 +1,95 @@
+@startuml 06_fidelidad_canjes_y_avisos
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 30
+skinparam ranksep 75
+
+title Harry'S — Módulo 6: Puntos, Canjes, Avisos In-App y Correo Transaccional
+
+actor "Visitante" as Visitante
+actor "Cliente" as Cliente
+actor "Administrador" as Admin
+
+rectangle "Módulo 6: Fidelidad, Canjes y Avisos" {
+  usecase "Consultar avisos\nin-app (RF-103)" as UC_AVI_PUB
+
+  usecase "Marcar avisos personales\ncomo leídos (RF-104)" as UC_AVI_L
+  usecase "Consultar puntos, sobrantes\ny movimientos (RF-91)" as UC_PTS
+  usecase "Consultar catálogo de\nrecompensas (RF-92)" as UC_REW_C
+
+  usecase "Gestionar canje propio" as UC_CNJ_C
+  usecase "Crear canje activo\n(sin correo) (RF-96)" as UC_CNJ_CR
+  usecase "Consultar canje activo\ny código corto (RF-97)" as UC_CNJ_VER
+  usecase "Cancelar canje activo\nsin strike (RF-98)" as UC_CNJ_CA
+
+  usecase "Administrar catálogo\nde recompensas" as UC_REW_A
+  usecase "Crear recompensa\n(RF-93)" as UC_REW_CR
+  usecase "Editar costo en puntos\n(RF-94)" as UC_REW_ED
+  usecase "Desactivar recompensa\n(RF-95)" as UC_REW_BA
+
+  usecase "Operar canjes en\nmostrador" as UC_CNJ_A
+  usecase "Cancelar canje con\naviso (RF-101)" as UC_CNJ_CAD
+  usecase "Entregar canje\nconfirmado (RF-99)" as UC_CNJ_ENT
+  usecase "Sustituir producto\nde canje (RF-100)" as UC_CNJ_SUB
+  usecase "Revertir entrega del\nmismo día (RF-102)" as UC_CNJ_REV
+
+  usecase "Emitir avisos in-app\nmanuales (RF-105)" as UC_AVI_A
+  usecase "Consultar cola y cuotas\nde email_outbox (RF-109)" as UC_OUT_MON
+
+  usecase "Acreditar y recalcular\npuntos y sobrantes (RF-89, 90)" as UC_PTS_AUTO
+  usecase "Encolar avisos RN-27 en\ntransacción SQL (RF-107)" as UC_OUT_ENC
+
+  usecase "Reprogramar órdenes y canjes\npor inhábil o pausa (RF-106)" as UC_REPROG
+  usecase "Depurar contenido y correo\na los 30 días (RF-111)" as UC_OUT_DEP
+  usecase "Despachar cola P1/P2 y\nlimpiar cuerpos P1 (RF-108, 110)" as UC_OUT_PROC
+}
+
+note left of UC_PTS_AUTO
+  Ejecutado en la misma transacción
+  al liquidar o revertir pagos elegibles.
+end note
+
+note left of UC_OUT_ENC
+  Persiste en email_outbox dentro de la
+  transacción SQL sin bloquear mostrador
+  ni enviar comprobantes de órdenes/canjes.
+end note
+
+actor "Reloj / Cron" as Cron
+actor "Servicio SMTP" as SMTP
+
+Visitante <|- Cliente
+
+Visitante -- UC_AVI_PUB
+
+Cliente -- UC_AVI_L
+Cliente -- UC_PTS
+Cliente -- UC_REW_C
+Cliente -- UC_CNJ_C
+
+UC_CNJ_C <|-- UC_CNJ_CR
+UC_CNJ_C <|-- UC_CNJ_VER
+UC_CNJ_C <|-- UC_CNJ_CA
+
+Admin -- UC_REW_A
+Admin -- UC_CNJ_A
+Admin -- UC_AVI_A
+Admin -- UC_OUT_MON
+
+UC_REW_A <|-- UC_REW_CR
+UC_REW_A <|-- UC_REW_ED
+UC_REW_A <|-- UC_REW_BA
+
+UC_CNJ_A <|-- UC_CNJ_CAD
+UC_CNJ_A <|-- UC_CNJ_ENT
+UC_CNJ_A <|-- UC_CNJ_SUB
+UC_CNJ_A <|-- UC_CNJ_REV
+
+UC_OUT_ENC -[hidden]down- UC_OUT_PROC
+UC_OUT_DEP -[hidden]right- UC_REPROG
+UC_REPROG -- Cron
+UC_OUT_DEP -- Cron
+UC_OUT_PROC -- SMTP
+
+@enduml

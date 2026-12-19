@@ -1,0 +1,47 @@
+@startuml 07_reportes_y_auditoria
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 25
+skinparam ranksep 70
+
+title Harry'S — Módulo 7: Reportes Financieros (COGS, Ganancia Neta) y Bitácora
+
+actor "Administrador" as Admin
+
+rectangle "Módulo 7: Reportes Financieros y Bitácora" {
+  usecase "Consultar reportes\nfinancieros" as UC_FIN
+  usecase "Consultar resumen\nfinanciero diario (RF-112)" as UC_FIN_DIA
+  usecase "Consultar reportes semanales\n(L-V) y mensuales (RF-113)" as UC_FIN_PER
+
+  usecase "Consultar ranking de productos\nmás y menos vendidos (RF-114)" as UC_RANK
+  usecase "Consultar bitácora de auditoría\nfiltrada y paginada (RF-116)" as UC_BIT
+
+  usecase "Registrar acción crítica en\nregistro_auditoria inmutable (RF-115)" as UC_AUD_REG
+  usecase "Registrar eventos en\nevento_seguridad (RF-117)" as UC_SEG_REG
+  usecase "Emitir alerta in-app por bloqueo\no ≥10 fallos 2FA/h (RF-118)" as UC_SEG_ALERT
+}
+
+Admin -- UC_FIN
+Admin -- UC_RANK
+Admin -- UC_BIT
+
+UC_FIN <|-- UC_FIN_DIA
+UC_FIN <|-- UC_FIN_PER
+
+UC_SEG_REG <.. UC_SEG_ALERT : <<extend>>
+
+note left of UC_AUD_REG
+  Invocado automáticamente en la misma
+  transacción SQL de cada acción
+  administrativa crítica (sin datos
+  personales ni códigos TOTP).
+end note
+
+note left of UC_SEG_REG
+  Invocado automáticamente ante fallos
+  de acceso/2FA, cambios TOTP, códigos
+  de recuperación o arranque y bloqueos.
+end note
+
+@enduml

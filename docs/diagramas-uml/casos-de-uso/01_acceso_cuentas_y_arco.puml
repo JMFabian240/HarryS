@@ -1,0 +1,98 @@
+@startuml 01_acceso_cuentas_y_arco
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 20
+skinparam ranksep 65
+
+title Harry'S — Módulo 1: Acceso, Registro OTP, 2FA, Cuentas y Privacidad (ARCO)
+
+actor "Visitante" as Visitante
+actor "Usuario\nautenticado" as Usuario
+actor "Cliente" as Cliente
+actor "Administrador" as Admin
+actor "Operador del servidor" as Operador
+
+rectangle "Módulo 1: Acceso, Cuentas y ARCO" {
+  usecase "Consultar aviso de\nprivacidad (RF-01)" as UC_PRIV
+  usecase "Registrar cuenta\nuniversitaria (RF-02)" as UC_REG
+  usecase "Aceptar aviso de\nprivacidad (RF-01, 02)" as UC_PRIV_OK
+  usecase "Validar dominio\nDNS/MX (RF-02, 05)" as UC_VAL_MX
+  usecase "Verificar código\nOTP (RF-03)" as UC_OTP
+  usecase "Reenviar código\nOTP (RF-04)" as UC_OTP_RE
+  usecase "Corregir correo\npendiente (RF-05)" as UC_CORR_REG
+  usecase "Cancelar registro\npendiente (RF-06)" as UC_CANC_REG
+
+  usecase "Recuperar contraseña\n(RF-18)" as UC_REC
+  usecase "Restablecer contraseña\ncon token (RF-19)" as UC_RESET_PWD
+
+  usecase "Iniciar sesión\n(RF-08, 09)" as UC_LOGIN
+  usecase "Completar 2FA en\ndispositivo nuevo (RF-11)" as UC_2FA
+  usecase "Iniciar acceso de\narranque admin (RF-10)" as UC_BOOT
+
+  usecase "Configurar TOTP\nBase32 sin QR (RF-12, 13)" as UC_TOTP
+  usecase "Desactivar TOTP\nopcional (RF-14)" as UC_TOTP_OFF
+
+  usecase "Gestionar dispositivos\nverificados (RF-15, 16)" as UC_DISP
+  usecase "Cambiar contraseña\n(RF-20)" as UC_PWD
+  usecase "Cambiar correo\nelectrónico (RF-21, 22)" as UC_MAIL_CHG
+  usecase "Cerrar sesión\n(RF-17)" as UC_LOGOUT
+
+  usecase "Consultar perfil de\ncuenta (RF-23)" as UC_PERFIL
+  usecase "Solicitar baja o\nanonimización ARCO (RF-24)" as UC_ARCO_SOL
+
+  usecase "Depurar o corregir\ncuenta pendiente (RF-25)" as UC_DEP_MAN
+  usecase "Ejecutar recuperación\nmanual de cliente" as UC_REC_MAN
+  usecase "Restablecer contraseña\nde cliente (RF-26)" as UC_RST_CLI
+  usecase "Reiniciar TOTP\nde cliente (RF-27)" as UC_TOT_CLI
+  usecase "Verificar identidad,\nmotivo y TOTP admin" as UC_CONF_ADM
+  usecase "Aprobar baja ARCO\nde cliente (RF-29)" as UC_ARCO_APR
+
+  usecase "Reiniciar TOTP admin\npor CLI (RF-28)" as UC_CLI_TOTP
+  usecase "Eliminar cuentas pendientes\nno verificadas (RF-07)" as UC_DEP_AUTO
+}
+
+actor "Reloj / Cron" as Cron
+
+Usuario <|- Cliente
+Usuario <|- Admin
+
+Visitante -- UC_PRIV
+Visitante -- UC_REG
+Visitante -- UC_REC
+
+UC_REG ..> UC_PRIV_OK : <<include>>
+UC_REG ..> UC_VAL_MX : <<include>>
+UC_REG <.. UC_OTP : <<extend>>
+UC_REG <.. UC_OTP_RE : <<extend>>
+UC_REG <.. UC_CORR_REG : <<extend>>
+UC_REG <.. UC_CANC_REG : <<extend>>
+
+UC_REC <.. UC_RESET_PWD : <<extend>>
+
+Usuario -- UC_LOGIN
+Usuario -- UC_TOTP
+Usuario -- UC_DISP
+Usuario -- UC_PWD
+Usuario -- UC_MAIL_CHG
+Usuario -- UC_LOGOUT
+
+UC_LOGIN <.. UC_2FA : <<extend>>
+UC_LOGIN <.. UC_BOOT : <<extend>>
+UC_TOTP <.. UC_TOTP_OFF : <<extend>>
+
+Cliente -- UC_PERFIL
+Cliente -- UC_ARCO_SOL
+
+Admin -- UC_DEP_MAN
+Admin -- UC_REC_MAN
+Admin -- UC_ARCO_APR
+
+UC_REC_MAN <|-- UC_RST_CLI
+UC_REC_MAN <|-- UC_TOT_CLI
+UC_REC_MAN ..> UC_CONF_ADM : <<include>>
+
+Operador -- UC_CLI_TOTP
+UC_DEP_AUTO -- Cron
+
+@enduml

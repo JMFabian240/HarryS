@@ -1,0 +1,90 @@
+@startuml 03_catalogo_inventario_y_costeo
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 20
+skinparam ranksep 65
+
+title Harry'S — Módulo 3: Catálogo, Inventario, Costeo, Insumos, Remate y Merma
+
+actor "Visitante" as Visitante
+actor "Cliente" as Cliente
+actor "Administrador" as Admin
+
+rectangle "Módulo 3: Catálogo, Inventario y Costeo" {
+  usecase "Consultar catálogo\npúblico (RF-40)" as UC_CAT_PUB
+  usecase "Consultar catálogo offline\nen PWA (RF-41)" as UC_CAT_OFF
+
+  usecase "Gestionar categorías" as UC_CATEG
+  usecase "Crear categoría\n(RF-42)" as UC_CATEG_CR
+  usecase "Editar categoría\n(RF-43)" as UC_CATEG_ED
+  usecase "Desactivar categoría\n(RF-44)" as UC_CATEG_BA
+
+  usecase "Gestionar productos\ncomerciales" as UC_PROD
+  usecase "Crear producto\n(RF-45)" as UC_PROD_CR
+  usecase "Editar producto\n(RF-46)" as UC_PROD_ED
+  usecase "Desactivar producto\n(RF-47)" as UC_PROD_BA
+  usecase "Subir o reemplazar foto\nWebP sin EXIF (RF-48)" as UC_PROD_IMG
+
+  usecase "Gestionar insumos\ninternos" as UC_INS
+  usecase "Registrar insumo\n(RF-49)" as UC_INS_CR
+  usecase "Editar insumo\n(RF-50)" as UC_INS_ED
+  usecase "Vincular insumos a\nproducto preparado (RF-51)" as UC_INS_VINC
+
+  usecase "Registrar entradas de\ninventario" as UC_ENT
+  usecase "Entrada por paquete\n(RF-52)" as UC_ENT_PAQ
+  usecase "Entrada por surtido\n(RF-53)" as UC_ENT_MIX
+  usecase "Registrar preparación\n'del día' (RF-54)" as UC_ENT_DIA
+
+  usecase "Gestionar remates" as UC_REM
+  usecase "Configurar remate\n(RF-55)" as UC_REM_CF
+  usecase "Modificar remate\n(RF-56)" as UC_REM_ED
+  usecase "Desactivar remate\n(RF-57)" as UC_REM_OFF
+
+  usecase "Registrar ajustes y\nbajas manuales" as UC_AJU
+  usecase "Ajustar por conteo\nfísico (RF-58)" as UC_CONTEO
+  usecase "Registrar baja por\nmerma (RF-59)" as UC_MERMA
+  usecase "Registrar autoconsumo\n(RF-60)" as UC_AUTO
+
+  usecase "Monitorear alertas de\nstock bajo (RF-61)" as UC_ALERTA
+}
+
+Visitante <|- Cliente
+
+Visitante -- UC_CAT_PUB
+UC_CAT_PUB <.. UC_CAT_OFF : <<extend>>
+
+Admin -- UC_CATEG
+Admin -- UC_PROD
+Admin -- UC_INS
+Admin -- UC_ENT
+Admin -- UC_REM
+Admin -- UC_AJU
+Admin -- UC_ALERTA
+
+UC_CATEG <|-- UC_CATEG_CR
+UC_CATEG <|-- UC_CATEG_ED
+UC_CATEG <|-- UC_CATEG_BA
+
+UC_PROD <|-- UC_PROD_CR
+UC_PROD <|-- UC_PROD_ED
+UC_PROD <|-- UC_PROD_BA
+UC_PROD <.. UC_PROD_IMG : <<extend>>
+
+UC_INS <|-- UC_INS_CR
+UC_INS <|-- UC_INS_ED
+UC_INS <.. UC_INS_VINC : <<extend>>
+
+UC_ENT <|-- UC_ENT_PAQ
+UC_ENT <|-- UC_ENT_MIX
+UC_ENT <|-- UC_ENT_DIA
+
+UC_REM <|-- UC_REM_CF
+UC_REM <|-- UC_REM_ED
+UC_REM <|-- UC_REM_OFF
+
+UC_AJU <|-- UC_CONTEO
+UC_AJU <|-- UC_MERMA
+UC_AJU <|-- UC_AUTO
+
+@enduml

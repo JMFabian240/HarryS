@@ -1,0 +1,69 @@
+@startuml 00_sistema_general
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 25
+skinparam ranksep 90
+
+title Harry'S — Diagrama General de Casos de Uso del Sistema
+
+actor "Visitante" as Visitante
+actor "Cliente" as Cliente
+actor "Administrador" as Admin
+actor "Operador del servidor" as Operador
+
+rectangle "Sistema Harry'S (Web App + PWA)" {
+  usecase "Consultar catálogo,\nhorarios y avisos\n(RF-30, 40-41, 103)" as UC_PUB
+  usecase "Gestionar registro y\nverificación OTP\n(RF-01..06)" as UC_REG
+  usecase "Recuperar contraseña\n(RF-18..19)" as UC_REC
+
+  usecase "Gestionar carrito y\nórdenes\n(RF-31, 62-66)" as UC_ORD_C
+  usecase "Consultar adeudos fiados\n(RF-77)" as UC_FIA_C
+  usecase "Gestionar puntos y canjes\n(RF-91-92, 96-98)" as UC_FID_C
+
+  usecase "Gestionar sesión, 2FA y\nseguridad de cuenta\n(RF-08-09, 11-17, 20-24, 104)" as UC_SES
+
+  usecase "Administrar cuentas,\naccesos y ARCO\n(RF-10, 25-27, 29)" as UC_CTA_A
+  usecase "Configurar horarios,\nventanas y parámetros\n(RF-32-37, 39)" as UC_HOR_A
+  usecase "Gestionar catálogo,\ninventario y costeo\n(RF-42..60)" as UC_CAT_A
+  usecase "Operar venta directa\ny entregas\n(RF-67-76, 84)" as UC_VEN_A
+  usecase "Administrar fiados\ny strikes\n(RF-78-82, 87-88)" as UC_FIA_A
+  usecase "Administrar recompensas,\ncanjes y avisos\n(RF-93-95, 99-102, 105, 109)" as UC_FID_A
+  usecase "Consultar reportes\ny auditoría\n(RF-112-114, 116)" as UC_REP_A
+
+  usecase "Reiniciar TOTP\nadministrativo por CLI\n(RF-28)" as UC_CLI_OP
+
+  usecase "Ejecutar automatizaciones,\nreglas y alertas\n(RF-07, 38, 61, 83, 85-86,\n89-90, 106, 115, 117-118)" as UC_AUTO
+  usecase "Despachar y depurar\ncorreos transaccionales\n(RF-107-108, 110-111)" as UC_MAIL
+}
+
+actor "Reloj / Cron" as Cron
+actor "Servicio SMTP" as SMTP
+
+Visitante <|- Cliente
+
+Visitante -- UC_PUB
+Visitante -- UC_REG
+Visitante -- UC_REC
+
+Cliente -- UC_ORD_C
+Cliente -- UC_FIA_C
+Cliente -- UC_FID_C
+Cliente -- UC_SES
+
+Admin -- UC_SES
+Admin -- UC_CTA_A
+Admin -- UC_HOR_A
+Admin -- UC_CAT_A
+Admin -- UC_VEN_A
+Admin -- UC_FIA_A
+Admin -- UC_FID_A
+Admin -- UC_REP_A
+
+Operador -- UC_CLI_OP
+
+UC_AUTO -- Cron
+UC_MAIL -- Cron
+UC_MAIL -- SMTP
+
+@enduml

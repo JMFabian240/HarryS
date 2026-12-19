@@ -1,0 +1,74 @@
+@startuml 05_cobros_fiado_y_strikes
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 28
+skinparam ranksep 68
+
+title Harry'S — Módulo 5: Cobros Presenciales, Fiado, Reversas, Expiración y Strikes
+
+actor "Cliente" as Cliente
+actor "Administrador" as Admin
+
+rectangle "Módulo 5: Cobros, Fiado y Strikes" {
+  usecase "Consultar adeudos fiados\ny límite disponible (RF-77)" as UC_FIA_C
+
+  usecase "Gestionar orden confirmada\nantes de cobrar" as UC_ORD_PRE
+  usecase "Editar artículos de\norden (RF-71)" as UC_ORD_ED
+  usecase "Sustituir producto de\nigual precio (RF-72)" as UC_ORD_SUB
+  usecase "Cancelar orden sin\nstrike (RF-73)" as UC_ORD_CA
+
+  usecase "Registrar entrega y\ncobro presencial" as UC_COBRO
+  usecase "Cobrar al contado\n(efectivo/tarjeta/transf.) (RF-74)" as UC_CONT
+  usecase "Registrar como fiada\n(RF-75)" as UC_FIAR
+  usecase "Revertir entrega y cobro\ndel mismo día (RF-76)" as UC_REV_COB
+  usecase "Rescatar orden expirada\ndel mismo día (RF-84)" as UC_RESC
+
+  usecase "Administrar cartera\nde fiados" as UC_FIA_A
+  usecase "Consultar adeudos por\ncliente (RF-78)" as UC_FIA_LIST
+  usecase "Fijar o retirar excepción\nde límite (RF-79)" as UC_FIA_EXC
+  usecase "Liquidar adeudo íntegro\n(RF-80)" as UC_FIA_LIQ
+  usecase "Revertir liquidación\ndel mismo día (RF-81)" as UC_REV_LIQ
+  usecase "Condonar adeudo\nincobrable (RF-82)" as UC_FIA_COND
+
+  usecase "Administrar strikes\ny modalidades" as UC_STR_A
+  usecase "Ajustar strikes y reactivar\nmodalidad (RF-87)" as UC_STR_MAN
+  usecase "Ejecutar reinicio semestral\ngeneral (RF-88)" as UC_STR_SEM
+
+  usecase "Expirar órdenes y canjes\nno entregados (RF-83)" as UC_EXP
+  usecase "Bloquear modalidad por\nlímite de strikes (RF-85)" as UC_BLK
+  usecase "Rehabilitar modalidad por\nmeta cumplida (RF-86)" as UC_REHAB
+}
+
+actor "Reloj / Cron" as Cron
+
+Cliente -- UC_FIA_C
+
+Admin -- UC_ORD_PRE
+Admin -- UC_COBRO
+Admin -- UC_FIA_A
+Admin -- UC_STR_A
+
+UC_ORD_PRE <|-- UC_ORD_ED
+UC_ORD_PRE <|-- UC_ORD_SUB
+UC_ORD_PRE <|-- UC_ORD_CA
+
+UC_COBRO <|-- UC_CONT
+UC_COBRO <|-- UC_FIAR
+UC_COBRO <.. UC_REV_COB : <<extend>>
+UC_COBRO <.. UC_RESC : <<extend>>
+
+UC_FIA_A <|-- UC_FIA_LIST
+UC_FIA_A <|-- UC_FIA_EXC
+UC_FIA_A <|-- UC_FIA_LIQ
+UC_FIA_A <|-- UC_FIA_COND
+UC_FIA_LIQ <.. UC_REV_LIQ : <<extend>>
+
+UC_STR_A <|-- UC_STR_MAN
+UC_STR_A <|-- UC_STR_SEM
+
+UC_EXP -- Cron
+UC_BLK -- Cron
+UC_REHAB -- Cron
+
+@enduml

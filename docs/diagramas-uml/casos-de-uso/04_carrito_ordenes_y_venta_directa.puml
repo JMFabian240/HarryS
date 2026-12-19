@@ -1,0 +1,46 @@
+@startuml 04_carrito_ordenes_y_venta_directa
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 25
+skinparam ranksep 70
+
+title Harry'S — Módulo 4: Carrito, Órdenes, Código Corto y Venta Directa
+
+actor "Cliente" as Cliente
+actor "Administrador" as Admin
+
+rectangle "Módulo 4: Carrito, Órdenes y Venta Directa" {
+  usecase "Gestionar carrito de\ncompras (RF-62)" as UC_CARR
+  usecase "Confirmar orden\nanticipada (RF-63)" as UC_CONF
+  usecase "Clasificar modalidad\n(Compra, Apartado, Pedido)" as UC_CLAS
+  usecase "Validar corte, cupo, topes,\nstrikes y stock libre" as UC_VAL_ORD
+  usecase "Generar código corto de\n6 caracteres (sin correo)" as UC_COD
+
+  usecase "Consultar órdenes activas\ny códigos cortos (RF-64)" as UC_VER_ORD
+  usecase "Consultar historial paginado\nde compras (RF-65)" as UC_HIST
+  usecase "Cancelar orden activa\npropia sin strike (RF-66)" as UC_CANC_C
+
+  usecase "Buscar órdenes o canjes\ndel día en mostrador (RF-67)" as UC_BUSC
+  usecase "Registrar venta directa\npresencial (RF-68)" as UC_VD
+  usecase "Descartar captura en\ncurso (RF-69)" as UC_VD_DESC
+  usecase "Anular venta directa del\nmismo día (RF-70)" as UC_VD_ANUL
+}
+
+Cliente -- UC_CARR
+Cliente -- UC_CONF
+Cliente -- UC_VER_ORD
+Cliente -- UC_HIST
+Cliente -- UC_CANC_C
+
+UC_CONF ..> UC_CLAS : <<include>>
+UC_CONF ..> UC_VAL_ORD : <<include>>
+UC_CONF ..> UC_COD : <<include>>
+
+Admin -- UC_BUSC
+Admin -- UC_VD
+
+UC_VD <.. UC_VD_DESC : <<extend>>
+UC_VD <.. UC_VD_ANUL : <<extend>>
+
+@enduml

@@ -1,0 +1,54 @@
+@startuml 02_horarios_ventanas_y_configuracion
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 25
+skinparam ranksep 70
+
+title Harry'S — Módulo 2: Configuración Operativa, Horarios y Ventanas L-V
+
+actor "Visitante" as Visitante
+actor "Cliente" as Cliente
+actor "Administrador" as Admin
+
+rectangle "Módulo 2: Horarios, Ventanas y Configuración" {
+  usecase "Consultar estado operativo,\nhorarios y punto fijo (RF-30)" as UC_EST
+  usecase "Consultar datos bancarios\nvigentes (RF-31)" as UC_BAN
+
+  usecase "Configurar horarios\ny ventanas L-V" as UC_CFG_HOR
+  usecase "Definir horario y franjas\npor día hábil (RF-32)" as UC_HOR_DIA
+  usecase "Configurar corte y cupo\npor ventana (RF-33)" as UC_CORTE
+  usecase "Gestionar excepción\ndel viernes (RF-34)" as UC_VIE
+
+  usecase "Registrar días inhábiles\n(RF-35)" as UC_INH
+
+  usecase "Gestionar pausa de\nemergencia" as UC_PAUSA
+  usecase "Activar pausa de\nemergencia (RF-36)" as UC_PAUSA_ON
+  usecase "Desactivar pausa de\nemergencia (RF-37)" as UC_PAUSA_OFF
+
+  usecase "Editar parámetros globales\ndel sistema (RF-39)" as UC_PARAMS
+  usecase "Actualizar estado operativo\nvisible L-V (RF-38)" as UC_AUTO_EST
+}
+
+actor "Reloj / Cron" as Cron
+
+Visitante <|- Cliente
+
+Visitante -- UC_EST
+Cliente -- UC_BAN
+
+Admin -- UC_CFG_HOR
+Admin -- UC_INH
+Admin -- UC_PAUSA
+Admin -- UC_PARAMS
+
+UC_CFG_HOR <|-- UC_HOR_DIA
+UC_CFG_HOR <|-- UC_CORTE
+UC_CFG_HOR <|-- UC_VIE
+
+UC_PAUSA <|-- UC_PAUSA_ON
+UC_PAUSA <|-- UC_PAUSA_OFF
+
+UC_AUTO_EST -- Cron
+
+@enduml
