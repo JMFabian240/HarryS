@@ -1,0 +1,18 @@
+@startuml SM05_modalidad_strikes
+!pragma layout smetana
+skinparam linetype ortho
+skinparam nodesep 100
+skinparam ranksep 85
+hide empty description
+
+title Harry'S — Máquina de Estados: Modalidad por Strikes (contador_strikes)
+
+state "HABILITADA" as HABILITADA
+state "BLOQUEADA" as BLOQUEADA
+
+[*] -down-> HABILITADA : crear_cliente\n/ strikes_0, progreso_0
+
+HABILITADA -down-> BLOQUEADA : sumar_strike\n[strikes >= limite_strikes]\n/ activar_bloqueo, encolar_correo
+BLOQUEADA -up-> HABILITADA : completar_rehab\n[progreso >= meta_rehab]\n/ strikes_0, quitar_bloqueo, encolar_correo
+BLOQUEADA -right-> HABILITADA : reactivar_admin_o_semestral\n[motivo]\n/ strikes_0, quitar_bloqueo, auditar
+@enduml

@@ -1,0 +1,34 @@
+@startuml SM03_pago
+!pragma layout smetana
+skinparam linetype ortho
+skinparam nodesep 95
+skinparam ranksep 75
+hide empty description
+
+title Harry'S — Máquina de Estados: Pago (estado_pago)
+
+state "FIADO" as FIADO
+state "PENDIENTE" as PENDIENTE
+state "PAGADO" as PAGADO
+state "CONDONADO_INCOBRABLE" as CONDONADO
+state "REVERTIDO" as REVERTIDO
+
+PENDIENTE -left-> FIADO : registrar_fiado\n[verificado and dentro_limite]\n/ registrar_cargo_fiado, avisar
+
+[*] -up-> FIADO : venta_directa_fiado\n[verificado and dentro_limite]\n/ registrar_cargo_fiado
+[*] -up-> PENDIENTE : crear_orden_app\n/ iniciar_pago
+[*] -down-> PAGADO : venta_directa_contado\n/ fijar_pagado_en, acreditar_puntos
+
+PENDIENTE -down-> PAGADO : cobrar_contado\n[metodo_fisico]\n/ fijar_pagado_en, acreditar_puntos
+PAGADO -up-> PENDIENTE : revertir_entrega_orden\n[mismo_dia and orden_app\nand motivo] / pago_pendiente
+
+FIADO -down-> PAGADO : liquidar_fiado\n[metodo_fisico]\n/ fijar_pagado_en, acreditar
+PAGADO -left-> FIADO : revertir_liquidacion\n[mismo_dia_pago and origen_fiado\nand motivo] / reversa_fiado
+
+FIADO -down-> CONDONADO : condonar_admin\n[motivo]\n/ registrar_incobrable
+PENDIENTE -down-> REVERTIDO : cancelar_o_expirar_orden\n/ cerrar_pago
+PAGADO -right-> REVERTIDO : anular_venta_directa\n[mismo_dia and venta_directa\nand motivo] / revertir_todo
+
+CONDONADO -down-> [*]
+REVERTIDO -down-> [*]
+@enduml

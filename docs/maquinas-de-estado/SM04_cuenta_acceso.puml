@@ -1,0 +1,24 @@
+@startuml SM04_cuenta_acceso
+!pragma layout smetana
+skinparam linetype ortho
+skinparam nodesep 85
+skinparam ranksep 75
+hide empty description
+
+title Harry'S — Máquina de Estados: Cuenta de Acceso y Baja ARCO
+
+state "PENDIENTE_VERIFICACION" as PENDIENTE
+state "ELIMINADA_PENDIENTE" as ELIMINADA
+state "ACTIVA" as ACTIVA
+state "BAJA_ARCO" as ARCO
+
+[*] --> PENDIENTE : registrar_cuenta\n[dns_mx_ok]\n/ crear_usuario_cuenta_y_otp
+
+PENDIENTE --> ELIMINADA : cancelar_o_depurar_cron\n[cancelada or ahora > verif_expira_en]\n/ borrado_fisico_y_liberar_datos
+PENDIENTE --> ACTIVA : verificar_otp\n[otp_valido and no_expirado]\n/ correo_verificado_true
+
+ACTIVA --> ARCO : aprobar_baja_arco\n[sin_ordenes_canjes_fiado\nni_puntos_negativos]\n/ purgar_credenciales_y_anonimizar
+
+ELIMINADA --> [*]
+ARCO --> [*]
+@enduml
