@@ -78,12 +78,12 @@ Usuario -- UC_MAIL_CHG
 Usuario -- UC_LOGOUT
 
 UC_LOGIN <.. UC_2FA : <<extend>>
-UC_LOGIN <.. UC_BOOT : <<extend>>
-UC_TOTP <.. UC_TOTP_OFF : <<extend>>
 
+Cliente -- UC_TOTP_OFF
 Cliente -- UC_PERFIL
 Cliente -- UC_ARCO_SOL
 
+Admin -- UC_BOOT
 Admin -- UC_DEP_MAN
 Admin -- UC_REC_MAN
 Admin -- UC_ARCO_APR
