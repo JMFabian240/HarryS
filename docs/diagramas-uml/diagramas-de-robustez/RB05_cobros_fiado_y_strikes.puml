@@ -1,0 +1,99 @@
+@startuml RB05_cobros_fiado_y_strikes
+skinparam shadowing false
+skinparam defaultTextAlignment center
+left to right direction
+title RB05 · Cobros Presenciales, Fiado, Reversas, Expiración, Rescate y Strikes
+
+actor "Cliente" as C
+actor "Administrador" as A
+actor "Planificador Cron" as CR
+
+boundary "PerfilFiadoView" as B_CLI
+boundary "AdminFiadosStrikesView" as B_ADM
+boundary "TareaExpiracion" as B_JOB
+boundary "CorreoSMTP" as B_MAIL
+
+control "Consultar adeudos fiados propios" as K_CON
+control "Editar/sustituir orden pre-cobro" as K_PRE
+control "Cobrar al contado o fiar (RN-20)" as K_COB
+control "Liquidar o condonar adeudo fiado" as K_LIQ
+control "Revertir entrega o liquidación mismo día" as K_REV
+control "Expirar órdenes/canjes del día" as K_EXP
+control "Rescatar orden expirada mismo día" as K_RES
+control "Actualizar strikes, bloqueo y rehab" as K_STR
+control "Encolar correo RN-27 no bloqueante" as K_MAIL
+
+entity "Orden" as E_ORD
+entity "OrdenLinea" as E_LIN
+entity "Pago" as E_PAG
+entity "Producto" as E_PRD
+entity "ExcepcionLimiteFiado" as E_EXC
+entity "MovimientoFiado" as E_MF
+entity "ContadorStrikes" as E_CS
+entity "MovimientoStrikes" as E_MS
+entity "SaldoPuntos" as E_PTS
+entity "EmailOutbox" as E_OUT
+entity "RegistroAuditoria" as E_AUD
+
+C --> B_CLI
+A --> B_ADM
+CR --> B_JOB
+
+B_CLI --> K_CON : RF-77
+K_CON --> E_PAG
+K_CON --> E_EXC
+
+B_ADM --> K_PRE : RF-71, 72
+B_ADM --> K_COB : RF-74, 75
+B_ADM --> K_LIQ : RF-80, 82
+B_ADM --> K_REV : RF-76, 81
+B_ADM --> K_RES : RF-84
+B_ADM --> K_STR : RF-87, 88
+
+K_PRE --> E_ORD
+K_PRE --> E_LIN : igual precio / recalcula promo
+K_PRE --> E_PAG : actualiza monto
+K_PRE --> E_AUD
+
+K_COB --> E_ORD : ENTREGADA
+K_COB --> E_PAG : PAGADO o FIADO
+K_COB --> E_EXC : validar límite MXN
+K_COB --> E_MF : CARGO si fiado
+K_COB --> E_PTS : puntos si contado
+K_COB --> K_STR : rehab en tx (RF-86)
+K_COB --> K_MAIL : si fiado
+
+K_LIQ --> E_PAG : PAGADO o CONDONADO
+K_LIQ --> E_MF : LIQUIDACION / CONDONACION
+K_LIQ --> E_PTS : solo al liquidar
+K_LIQ --> K_STR : rehab en tx
+K_LIQ --> K_MAIL
+
+K_REV --> E_ORD : revertida = true
+K_REV --> E_PAG : PENDIENTE o FIADO
+K_REV --> E_MF : REVERSA si fiado
+K_REV --> E_PTS : recalcula / saldo neg
+K_REV --> K_STR : revierte progreso
+K_REV --> E_AUD
+
+B_JOB --> K_EXP : RF-83 (fecha == hoy)
+K_EXP --> E_ORD : EXPIRADA (no revertida)
+K_EXP --> E_PAG : REVERTIDO
+K_EXP --> E_PRD : liberar stock
+K_EXP --> K_STR : +1 strike (RF-85)
+K_EXP --> K_MAIL
+
+K_RES --> E_PRD : 409 si falta stock libre
+K_RES --> E_ORD : ENTREGADA
+K_RES --> E_PAG : actualiza 1:1 REVERTIDO
+K_RES --> K_STR : -1 strike (puede desbloquear)
+K_RES --> K_MAIL : corrección
+
+K_STR --> E_CS
+K_STR --> E_MS
+K_STR --> E_AUD
+K_STR --> K_MAIL : bloqueo / reactivación
+
+K_MAIL --> E_OUT
+K_MAIL --> B_MAIL : no bloqueante
+@enduml

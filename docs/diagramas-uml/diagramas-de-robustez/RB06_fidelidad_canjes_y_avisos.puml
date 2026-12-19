@@ -1,0 +1,81 @@
+@startuml RB06_fidelidad_canjes_y_avisos
+skinparam shadowing false
+skinparam defaultTextAlignment center
+left to right direction
+title RB06 · Puntos, Canjes, Avisos In-App y Outbox Transaccional SMTP
+
+actor "Visitante" as V
+actor "Cliente" as C
+actor "Administrador" as A
+actor "Planificador Cron" as CR
+
+boundary "AvisosView" as B_AVI
+boundary "FidelidadCanjesView" as B_CLI
+boundary "AdminRecompensasView" as B_ADM
+boundary "TareaOutboxYDepuracion" as B_JOB
+boundary "CorreoSMTP" as B_MAIL
+
+control "Consultar y marcar avisos" as K_AVI
+control "Crear o cancelar canje (1 activo)" as K_CNJ
+control "Entregar, sustituir o revertir canje" as K_OPE
+control "Gestionar recompensas y avisos manuales" as K_ADM
+control "Acreditar/recalcular puntos en tx" as K_PTS
+control "Encolar aviso RN-27 en tx" as K_ENC
+control "Despachar P1/P2 (SMTP__P1_RESERVE)" as K_WRK
+control "Depurar cuerpos P1, ARCO y 30 días" as K_DEP
+
+entity "SaldoPuntos" as E_SP
+entity "MovimientoPuntos" as E_MP
+entity "Recompensa" as E_REW
+entity "Canje" as E_CNJ
+entity "Producto" as E_PRD
+entity "AvisoInApp" as E_AVI
+entity "EmailOutbox" as E_OUT
+entity "EmailProveedorUso" as E_PROV
+entity "RegistroAuditoria" as E_AUD
+
+V --> B_AVI
+C --> B_CLI
+A --> B_ADM
+CR --> B_JOB
+
+B_AVI --> K_AVI : RF-103, 104
+K_AVI --> E_AVI
+
+B_CLI --> K_CNJ : RF-96..98
+K_CNJ --> E_REW : activa
+K_CNJ --> E_SP : saldo >= costo
+K_CNJ --> E_PRD : stock regular (sin cupo)
+K_CNJ --> E_CNJ : máx. 1 CONFIRMADO (sin correo)
+K_CNJ --> E_MP : CANJE / DEVOLUCION_CANJE
+
+B_ADM --> K_OPE : RF-99..102
+B_ADM --> K_ADM : RF-93..95, 105, 109
+K_OPE --> E_CNJ : recompensa_entregada_id (RN-24)
+K_OPE --> E_PRD : congela COGS
+K_OPE --> E_SP : diferencia puntos
+K_OPE --> E_MP : AJUSTE_SUSTITUCION
+K_OPE --> E_AVI
+K_OPE --> K_ENC : solo cancelación admin
+K_OPE --> E_AUD
+
+K_ADM --> E_REW
+K_ADM --> E_AVI
+K_ADM --> E_OUT : monitoreo cuotas
+K_ADM --> E_PROV
+
+K_PTS --> E_SP : saldo neg temporal
+K_PTS --> E_MP : ABONO / REVERSA
+K_PTS --> K_ENC : alerta saldo negativo
+
+K_ENC --> E_OUT : misma tx SQL
+B_JOB --> K_WRK : RF-108, 110
+B_JOB --> K_DEP : RF-111
+
+K_WRK --> E_OUT : 5 reintentos /backoff
+K_WRK --> E_PROV : cuota diaria/mensual
+K_WRK --> B_MAIL : prioridad P1 > P2
+K_WRK --> K_DEP : purga inmediata P1 y ARCO P2
+
+K_DEP --> E_OUT : dest + cuerpo (ARCO/30d)
+@enduml

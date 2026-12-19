@@ -1,0 +1,53 @@
+@startuml RB07_reportes_y_auditoria
+skinparam shadowing false
+skinparam defaultTextAlignment center
+left to right direction
+title RB07 · Reportes Financieros (COGS, Ganancia Neta), Rotación y Bitácora
+
+actor "Administrador" as A
+
+boundary "AdminReportesView" as B_REP
+boundary "AdminAuditoriaView" as B_AUD
+
+control "Generar resumen diario por método" as K_DIA
+control "Calcular reporte semanal/mensual (COGS)" as K_PER
+control "Calcular ranking de rotación" as K_RNK
+control "Consultar bitácora paginada" as K_BIT
+control "Registrar auditoría y seguridad en tx" as K_REG
+control "Evaluar alerta de bloqueo o >=10 fallos 2FA/h" as K_SEG
+
+entity "Pago" as E_PAG
+entity "Orden" as E_ORD
+entity "OrdenLinea" as E_LIN
+entity "Canje" as E_CNJ
+entity "MovimientoInventario" as E_MOV
+entity "RegistroAuditoria" as E_AUD
+entity "EventoSeguridad" as E_SEG
+entity "AvisoInApp" as E_AVI
+
+A --> B_REP
+A --> B_AUD
+
+B_REP --> K_DIA : RF-112
+B_REP --> K_PER : RF-113
+B_REP --> K_RNK : RF-114
+B_AUD --> K_BIT : RF-116
+
+K_DIA --> E_PAG : efectivo/tarjeta/transf vs fiado
+K_DIA --> E_ORD
+
+K_PER --> E_PAG : correspondencia por pagado_en
+K_PER --> E_LIN : COGS congelado
+K_PER --> E_CNJ : costo recompensas
+K_PER --> E_MOV : merma separada
+
+K_RNK --> E_LIN : más y menos vendidos
+
+K_BIT --> E_AUD : solo lectura filtrada
+
+K_REG --> E_AUD : append-only (RF-115)
+K_REG --> E_SEG : sin PII ni TOTP (RF-117)
+K_REG --> K_SEG
+K_SEG --> E_SEG
+K_SEG --> E_AVI : alerta admin (RF-118)
+@enduml

@@ -1,0 +1,107 @@
+@startuml RB01_acceso_cuentas_y_arco
+skinparam shadowing false
+skinparam defaultTextAlignment center
+left to right direction
+title RB01 · Acceso, Registro OTP, 2FA, Recuperación Manual y Baja ARCO
+
+actor "Visitante" as V
+actor "Cliente" as C
+actor "Administrador" as A
+actor "Operador del servidor" as O
+actor "Planificador Cron" as CR
+
+boundary "RegistroOTPView" as B_REG
+boundary "LoginView" as B_LOG
+boundary "AdminCuentasView" as B_ADM
+boundary "CliServidor" as B_CLI
+boundary "TareaDepuracion" as B_JOB
+boundary "CorreoSMTP" as B_MAIL
+
+control "Validar datos y DNS/MX" as K_VAL
+control "Crear cuenta pendiente y OTP" as K_REG
+control "Verificar OTP (< 5 fallos, uso único)" as K_OTP
+control "Autenticar credenciales y dispositivo" as K_AUTH
+control "Completar 2FA (TOTP o correo)" as K_2FA
+control "Recuperar acceso manual (PS-46)" as K_REC
+control "Reiniciar TOTP admin por CLI" as K_CLI
+control "Aprobar baja ARCO (purga previa)" as K_ARCO
+control "Depurar pendientes 24-48 h" as K_DEP
+control "Registrar auditoría y seguridad" as K_AUD
+control "Encolar y despachar correo RN-27" as K_MAIL
+
+entity "Usuario" as E_USR
+entity "CuentaAcceso" as E_CTA
+entity "Cliente" as E_CLI
+entity "CodigoVerificacion" as E_COD
+entity "CredencialTotp" as E_TOTP
+entity "SesionUsuario" as E_SES
+entity "Sesion2FA" as E_S2FA
+entity "DispositivoVerificado" as E_DISP
+entity "SolicitudArco" as E_ARCO
+entity "EmailOutbox" as E_OUT
+entity "RegistroAuditoria" as E_AUD
+entity "EventoSeguridad" as E_SEG
+
+V --> B_REG
+C --> B_LOG
+A --> B_ADM
+O --> B_CLI
+CR --> B_JOB
+
+B_REG --> K_VAL : registro (RF-02)
+B_REG --> K_OTP : OTP (RF-03)
+K_VAL --> K_REG : respuesta 202 uniforme
+K_REG --> E_USR
+K_REG --> E_CTA
+K_REG --> E_CLI
+K_REG --> E_COD
+K_REG --> K_MAIL
+
+K_OTP --> E_COD : usado_en IS NULL
+K_OTP --> E_CTA : correo_verificado = true
+K_OTP --> K_AUD : sin abrir sesión
+
+B_LOG --> K_AUTH : credenciales (RF-08, 09)
+K_AUTH --> E_CTA
+K_AUTH --> E_DISP
+K_AUTH --> E_SES : dispositivo recordado
+K_AUTH --> E_S2FA : dispositivo nuevo
+K_AUTH --> K_2FA : requiere 2FA
+K_2FA --> E_S2FA
+K_2FA --> E_TOTP
+K_2FA --> E_COD
+K_2FA --> E_SES
+K_2FA --> E_DISP
+K_2FA --> K_AUD : fallo 2FA / éxito
+
+B_ADM --> K_REC : RF-26, 27
+B_ADM --> K_ARCO : RF-29
+K_REC --> E_TOTP : valida TOTP admin
+K_REC --> E_CTA
+K_REC --> E_SES : revocar
+K_REC --> E_DISP : revocar
+K_REC --> K_AUD : motivo obligatorio
+K_REC --> K_MAIL
+
+B_CLI --> K_CLI : admin-reset-totp (RF-28)
+K_CLI --> E_TOTP
+K_CLI --> E_SES : revocar
+K_CLI --> E_AUD
+
+K_ARCO --> E_ARCO : PENDIENTE
+K_ARCO --> E_OUT : purgar previos primero
+K_ARCO --> E_SEG : desvincular cuenta
+K_ARCO --> E_CTA : borrar
+K_ARCO --> E_CLI : anonimizar
+K_ARCO --> E_USR : activo = false
+K_ARCO --> K_AUD
+K_ARCO --> K_MAIL : encolar confirmación ARCO
+
+B_JOB --> K_DEP : RF-07
+K_DEP --> E_CTA : liberar uq
+K_DEP --> E_CLI
+
+K_AUD --> E_AUD
+K_MAIL --> E_OUT
+K_MAIL --> B_MAIL : no bloqueante
+@enduml

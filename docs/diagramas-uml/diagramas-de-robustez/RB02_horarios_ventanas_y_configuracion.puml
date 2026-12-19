@@ -1,0 +1,76 @@
+@startuml RB02_horarios_ventanas_y_configuracion
+skinparam shadowing false
+skinparam defaultTextAlignment center
+left to right direction
+title RB02 · Configuración Operativa, Horarios L–V, Días Inhábiles y Pausa
+
+actor "Visitante" as V
+actor "Administrador" as A
+actor "Planificador Cron" as CR
+
+boundary "TiendaCatalogoView" as B_PUB
+boundary "ConfigHorariosView" as B_CFG
+boundary "TareaEstadoTienda" as B_JOB
+boundary "CorreoSMTP" as B_MAIL
+
+control "Consultar estado operativo L–V" as K_EST
+control "Actualizar horarios y ventanas" as K_HOR
+control "Editar parámetros globales" as K_PAR
+control "Registrar inhábil o pausa" as K_CONT
+control "Reprogramar o cancelar sin strike" as K_REP
+control "Recalcular estado visible (CDMX)" as K_AUTO
+control "Auditar cambio operativo" as K_AUD
+control "Emitir aviso in-app y correo" as K_NOT
+
+entity "HorarioDia" as E_HOR
+entity "VentanaEntrega" as E_VEN
+entity "DiaInhabil" as E_INH
+entity "PausaEmergencia" as E_PAU
+entity "ConfiguracionSistema" as E_CFG
+entity "Orden" as E_ORD
+entity "Canje" as E_CNJ
+entity "AvisoInApp" as E_AVI
+entity "EmailOutbox" as E_OUT
+entity "RegistroAuditoria" as E_AUD
+
+V --> B_PUB
+A --> B_CFG
+CR --> B_JOB
+
+B_PUB --> K_EST : RF-30
+K_EST --> E_HOR
+K_EST --> E_VEN
+K_EST --> E_INH
+K_EST --> E_PAU
+K_EST --> E_CFG
+
+B_CFG --> K_HOR : RF-32..34
+B_CFG --> K_PAR : RF-39
+B_CFG --> K_CONT : RF-35..37
+
+K_HOR --> E_HOR : L–V (sáb/dom bloqueado)
+K_HOR --> E_VEN
+K_HOR --> K_AUD
+
+K_PAR --> E_CFG : singleton id = 1
+K_PAR --> K_AUD
+
+K_CONT --> E_INH : día inhábil
+K_CONT --> E_PAU : pausa activa
+K_CONT --> K_REP : RF-106 síncrono
+K_CONT --> K_AUD
+
+K_REP --> E_ORD : <= max_dias_reprog o cancelar
+K_REP --> E_CNJ : devolver puntos si cancela
+K_REP --> K_NOT
+
+B_JOB --> K_AUTO : RF-38
+K_AUTO --> E_HOR
+K_AUTO --> E_INH
+K_AUTO --> E_PAU
+
+K_AUD --> E_AUD
+K_NOT --> E_AVI
+K_NOT --> E_OUT
+K_NOT --> B_MAIL : no bloqueante
+@enduml

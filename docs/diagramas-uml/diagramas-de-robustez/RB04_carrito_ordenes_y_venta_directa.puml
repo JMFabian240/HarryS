@@ -1,0 +1,82 @@
+@startuml RB04_carrito_ordenes_y_venta_directa
+skinparam shadowing false
+skinparam defaultTextAlignment center
+left to right direction
+title RB04 · Carrito, Órdenes (Compra/Apartado/Pedido), Código Corto y Venta Directa
+
+actor "Cliente" as C
+actor "Administrador" as A
+
+boundary "CarritoView" as B_CAR
+boundary "OrdenesClienteView" as B_ORD
+boundary "AdminMostradorView" as B_ADM
+
+control "Gestionar líneas de carrito (<= tope)" as K_CAR
+control "Validar corte, cupo, strikes y stock" as K_VAL
+control "Reservar stock atómico y generar código" as K_CONF
+control "Consultar órdenes activas/historial" as K_CON
+control "Cancelar orden propia sin strike" as K_CANC
+control "Buscar orden o canje por código/nombre" as K_BUS
+control "Registrar venta directa presencial" as K_VD
+control "Anular venta directa del mismo día" as K_ANUL
+
+entity "ConfiguracionSistema" as E_CFG
+entity "VentanaEntrega" as E_VEN
+entity "ContadorStrikes" as E_STR
+entity "Producto" as E_PRD
+entity "CupoDemandaDia" as E_CUP
+entity "Orden" as E_ORD
+entity "OrdenLinea" as E_LIN
+entity "Pago" as E_PAG
+entity "MovimientoInventario" as E_MOV
+entity "RegistroAuditoria" as E_AUD
+
+C --> B_CAR
+C --> B_ORD
+A --> B_ADM
+
+B_CAR --> K_CAR : RF-62
+K_CAR --> E_PRD : regular vs remate
+K_CAR --> E_CFG : max_unidades_app
+
+B_CAR --> K_VAL : RF-63
+K_VAL --> E_CFG : max_ordenes_activas
+K_VAL --> E_VEN : corte y cupo
+K_VAL --> E_STR : bloqueo modalidad
+K_VAL --> E_CUP : bajo demanda
+K_VAL --> K_CONF : válido (CA-01 FOR UPDATE)
+
+K_CONF --> E_PRD : reservar stock
+K_CONF --> E_CUP
+K_CONF --> E_ORD : sin correo comprobante
+K_CONF --> E_LIN : congela precio/COGS
+K_CONF --> E_PAG : PENDIENTE 1:1
+K_CONF --> E_MOV : RESERVA
+
+B_ORD --> K_CON : RF-64, 65
+B_ORD --> K_CANC : RF-66
+K_CON --> E_ORD
+K_CON --> E_LIN
+K_CANC --> E_ORD : en plazo/gracia/reprog
+K_CANC --> E_PRD : liberar stock
+K_CANC --> E_CUP : liberar cupo
+K_CANC --> E_PAG : REVERTIDO
+K_CANC --> E_MOV : LIBERACION
+
+B_ADM --> K_BUS : RF-67
+B_ADM --> K_VD : RF-68
+B_ADM --> K_ANUL : RF-70
+
+K_BUS --> E_ORD
+K_VD --> E_PRD : sin tope 5 uds
+K_VD --> E_ORD : ENTREGADA
+K_VD --> E_LIN
+K_VD --> E_PAG : PAGADO o FIADO
+K_VD --> E_MOV : VENTA
+
+K_ANUL --> E_ORD : mismo día + motivo
+K_ANUL --> E_PAG : REVERTIDO
+K_ANUL --> E_PRD : restablecer stock
+K_ANUL --> E_MOV : DEVOLUCION
+K_ANUL --> E_AUD
+@enduml
