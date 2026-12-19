@@ -15,10 +15,10 @@ state "FALLIDO" as FALLIDO
 [*] -down-> PENDIENTE : encolar_en_tx\n/ guardar_outbox_acotado
 
 PENDIENTE -down-> EXPIRADO : evaluar_vigencia\n[expira_en != null\nand ahora >= expira_en]\n/ limpiar_cuerpo_p1
-PENDIENTE -down-> ENVIADO : enviar_smtp\n[smtp_ok]\n/ registrar_proveedor, uso+1
+PENDIENTE -down-> ENVIADO : enviar_smtp\n[smtp_ok]\n/ registrar_proveedor, enviado_en,\nuso+1, limpiar_cuerpo_p1;\nsi_arco_limpiar_dest_y_cuerpo
 PENDIENTE -down-> FALLIDO : agotar_reintentos\n[intentos + 1 >= 5\nand fallo_temporal]\n/ limpiar_cuerpo_p1
 
-EXPIRADO -down-> [*]
-ENVIADO -down-> [*] : depurar_p1_o_30d
-FALLIDO -down-> [*]
+EXPIRADO -down-> [*] : depurar_30d
+ENVIADO -down-> [*] : depurar_30d
+FALLIDO -down-> [*] : depurar_30d
 @enduml

@@ -9,6 +9,8 @@ title Harry'S — Máquina de Estados: Orden (estado_orden)
 
 state "CANCELADA_CLIENTE" as CANCELADA_CLIENTE
 state "CONFIRMADA" as CONFIRMADA
+CONFIRMADA : reprogramar [(dia_inhabil or pausa_activa) and not (pausa_activa and pausa_elige_cancelar) and desplaz <= max_dias_reprog]
+CONFIRMADA : / orig_id_y_fecha (si null), reprogramada = TRUE, avisar, correo
 state "ENTREGADA" as ENTREGADA
 state "CANCELADA_ADMIN" as CANCELADA_ADMIN
 state "EXPIRADA" as EXPIRADA
@@ -21,8 +23,8 @@ CONFIRMADA -left-> CANCELADA_CLIENTE : cancelar_cliente\n[en_plazo or en_gracia\
 CONFIRMADA -right-> ENTREGADA : entregar_y_cobrar\n/ registrar_pago_o_fiado
 ENTREGADA -left-> CONFIRMADA : revertir_admin\n[mismo_dia and not venta_directa\nand motivo] / pago_a_pendiente
 
-CONFIRMADA -down-> CANCELADA_ADMIN : cancelar_admin [motivo]\no cerrar_revertida [revertida]\n/ liberar_stock, avisar
-CONFIRMADA -down-> EXPIRADA : expirar_cron\n[ahora >= cierre + exp_h\nand not pausa and not revertida]\n/ liberar_stock, sumar_strike
+CONFIRMADA -down-> CANCELADA_ADMIN : cancelar_admin [motivo]\no cerrar_revertida [revertida]\no cancelar_por_reprog_o_pausa\n[((dia_inhabil or pausa_activa) and desplaz > max_dias_reprog)\nor (pausa_activa and pausa_elige_cancelar)]\n/ liberar_stock_y_cupo, avisar, correo
+CONFIRMADA -down-> EXPIRADA : expirar_cron\n[fecha_entrega == hoy and\nahora >= cierre + exp_h\nand not pausa and not revertida]\n/ liberar_stock, sumar_strike
 EXPIRADA -up-> ENTREGADA : rescatar_admin\n[mismo_dia and stock_libre]\n/ descontar_stock, revertir_strike
 ENTREGADA -down-> ANULADA : anular_venta_directa\n[mismo_dia and venta_directa and motivo]\n/ revertir_stock_y_pago
 

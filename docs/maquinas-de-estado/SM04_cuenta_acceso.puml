@@ -15,9 +15,9 @@ state "BAJA_ARCO" as ARCO
 [*] --> PENDIENTE : registrar_cuenta\n[dns_mx_ok]\n/ crear_usuario_cuenta_y_otp
 
 PENDIENTE --> ELIMINADA : cancelar_o_depurar_cron\n[cancelada or ahora > verif_expira_en]\n/ borrado_fisico_y_liberar_datos
-PENDIENTE --> ACTIVA : verificar_otp\n[otp_valido and no_expirado]\n/ correo_verificado_true
+PENDIENTE --> ACTIVA : verificar_otp\n[otp_valido and intentos_fallidos < 5\nand usado_en == null and ahora <= otp_expira]\n/ correo_verificado_true
 
-ACTIVA --> ARCO : aprobar_baja_arco\n[sin_ordenes_canjes_fiado\nni_puntos_negativos]\n/ purgar_credenciales_y_anonimizar
+ACTIVA --> ARCO : aprobar_baja_arco\n[solicitud_arco == 'PENDIENTE' and\nsin_ordenes_canjes_fiado_ni_puntos_neg]\n/ purgar_outbox_previo, desvincular_evento_seg,\npurgar_cred_y_anonimizar, encolar_conf_arco
 
 ELIMINADA --> [*]
 ARCO --> [*]

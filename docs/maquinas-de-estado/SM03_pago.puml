@@ -1,34 +1,60 @@
 @startuml SM03_pago
 !pragma layout smetana
 skinparam linetype ortho
-skinparam nodesep 95
-skinparam ranksep 75
+skinparam nodesep 75
+skinparam ranksep 65
 hide empty description
 
 title Harry'S — Máquina de Estados: Pago (estado_pago)
 
-state "FIADO" as FIADO
 state "PENDIENTE" as PENDIENTE
+state "REVERTIDO" as REVERTIDO
+state "FIADO" as FIADO
 state "PAGADO" as PAGADO
 state "CONDONADO_INCOBRABLE" as CONDONADO
-state "REVERTIDO" as REVERTIDO
 
-PENDIENTE -left-> FIADO : registrar_fiado\n[verificado and dentro_limite]\n/ registrar_cargo_fiado, avisar
+PENDIENTE -right-> REVERTIDO : T11
 
-[*] -up-> FIADO : venta_directa_fiado\n[verificado and dentro_limite]\n/ registrar_cargo_fiado
-[*] -up-> PENDIENTE : crear_orden_app\n/ iniciar_pago
-[*] -down-> PAGADO : venta_directa_contado\n/ fijar_pagado_en, acreditar_puntos
+PENDIENTE -down-> FIADO : T4
+FIADO -up-> PENDIENTE : T5
 
-PENDIENTE -down-> PAGADO : cobrar_contado\n[metodo_fisico]\n/ fijar_pagado_en, acreditar_puntos
-PAGADO -up-> PENDIENTE : revertir_entrega_orden\n[mismo_dia and orden_app\nand motivo] / pago_pendiente
+FIADO -right-> REVERTIDO : T12
+REVERTIDO -left-> FIADO : T15
 
-FIADO -down-> PAGADO : liquidar_fiado\n[metodo_fisico]\n/ fijar_pagado_en, acreditar
-PAGADO -left-> FIADO : revertir_liquidacion\n[mismo_dia_pago and origen_fiado\nand motivo] / reversa_fiado
+FIADO -down-> PAGADO : T8
+PAGADO -up-> FIADO : T9
 
-FIADO -down-> CONDONADO : condonar_admin\n[motivo]\n/ registrar_incobrable
-PENDIENTE -down-> REVERTIDO : cancelar_o_expirar_orden\n/ cerrar_pago
-PAGADO -right-> REVERTIDO : anular_venta_directa\n[mismo_dia and venta_directa\nand motivo] / revertir_todo
+PENDIENTE -left-> PAGADO : T6
+PAGADO -left-> PENDIENTE : T7
 
-CONDONADO -down-> [*]
-REVERTIDO -down-> [*]
+REVERTIDO -down-> PAGADO : T14
+PAGADO -right-> REVERTIDO : T13
+
+[*] -up-> PENDIENTE : T2
+[*] -right-> FIADO : T1
+[*] -down-> PAGADO : T3
+
+FIADO -right-> CONDONADO : T10
+CONDONADO -right-> [*]
+REVERTIDO -right-> [*] : T16
+
+legend right
+  |= ID |= Transición [guarda] / efecto |
+  | T1 | venta_directa_fiado [verificado and fiado_activo and limite] / cargo_fiado, correo |
+  | T2 | crear_orden_app / iniciar_pago (1:1 uq_pago_orden) |
+  | T3 | venta_directa_contado [metodo_fisico] / pagado_en, puntos/rehab (si cuenta) |
+  | T4 | registrar_fiado [verificado and fiado_activo and limite] / cargo_fiado, correo |
+  | T5 | revertir_entrega_orden [mismo_dia and orden_app and motivo] / reversa_fiado |
+  | T6 | cobrar_contado [metodo_fisico] / pagado_en, puntos/rehab |
+  | T7 | revertir_entrega_orden [mismo_dia and orden_app and motivo] / pago_pendiente |
+  | T8 | liquidar_fiado [metodo_fisico] / pagado_en, liquidacion, puntos/rehab, correo |
+  | T9 | revertir_liquidacion [mismo_dia_pago and origen_fiado and motivo] / reversa_fiado |
+  | T10 | condonar_admin [motivo] / condonado_en, incobrable, correo |
+  | T11 | cancelar_o_expirar_orden / cerrar_pago |
+  | T12 | anular_venta_directa [mismo_dia and venta_directa and motivo] / reversa_fiado |
+  | T13 | anular_venta_directa [mismo_dia and venta_directa and motivo] / revertir_todo |
+  | T14 | rescatar_contado [mismo_dia and orden_expirada and metodo_fisico] / pagado_en, puntos/rehab |
+  | T15 | rescatar_fiado [mismo_dia and orden_expirada and verificado and fiado_activo and limite] / cargo_fiado, correo |
+  | T16 | [fin_de_dia or orden_cancelada or orden_anulada] (no bloquea rescate del mismo dia) |
+endlegend
 @enduml
