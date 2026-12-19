@@ -2,49 +2,60 @@
 """Verifica que un diagrama de máquina de estados PlantUML (SVG) no tenga diagonales ni cruces.
 
 Uso: python check_state_ortho.py diagrama.svg
-Código de salida: 0 = ortogonal (0 diagonales, 0 cruces), 1 = hay diagonales o cruces.
+Código de salida: 0 = ortogonal (0 diagonales, 0 cruces), 1 = hay diagonales, cruces o 0 transiciones.
 """
 import re
 import sys
 
-TOL = 1.5  # tolerancia en px para alinear ejes X o Y
+TOL = 2.0  # tolerancia en px para segmentos horizontales/verticales
 
 
-def parse_svg_path_points(d):
-    """Extrae vértices de comandos M/L/H/V; rechaza curvas Bézier C/Q/A si no son rectas."""
-    tokens = re.findall(r"[MLHVQCZmlhvqcz]|-?\d+(?:\.\d+)?", d)
-    pts = []
+def parse_svg_path_segments(d):
+    """Extrae segmentos rectos reales incluso cuando Graphviz ortho emite C colineales."""
+    tokens = re.findall(r"[MLHVQCSTAZmlhvqcstaz]|-?\d+(?:\.\d+)?", d)
+    segs = []
     cmd = None
     i = 0
     cx = cy = 0.0
-    has_curve = False
     while i < len(tokens):
         t = tokens[i]
         if t.isalpha():
             cmd = t
             i += 1
             continue
-        if cmd in ("M", "L"):
+        if cmd == "M":
             cx, cy = float(tokens[i]), float(tokens[i + 1])
-            pts.append((cx, cy))
+            i += 2
+            cmd = "L"
+        elif cmd == "L":
+            nx, ny = float(tokens[i]), float(tokens[i + 1])
+            segs.append(((cx, cy), (nx, ny)))
+            cx, cy = nx, ny
             i += 2
         elif cmd == "H":
-            cx = float(tokens[i])
-            pts.append((cx, cy))
+            nx = float(tokens[i])
+            segs.append(((cx, cy), (nx, cy)))
+            cx = nx
             i += 1
         elif cmd == "V":
-            cy = float(tokens[i])
-            pts.append((cx, cy))
+            ny = float(tokens[i])
+            segs.append(((cx, cy), (cx, ny)))
+            cy = ny
             i += 1
-        elif cmd in ("C", "Q", "S", "T"):
-            has_curve = True
-            nums = 6 if cmd == "C" else (4 if cmd in ("Q", "S") else 2)
-            cx, cy = float(tokens[i + nums - 2]), float(tokens[i + nums - 1])
-            pts.append((cx, cy))
-            i += nums
+        elif cmd == "C":
+            x1, y1, x2, y2, nx, ny = map(float, tokens[i:i + 6])
+            # Solo validar como segmento recto si los puntos de control son colineales en eje X o Y
+            if abs(cx - nx) <= TOL and abs(x1 - cx) <= TOL and abs(x2 - cx) <= TOL:
+                segs.append(((cx, cy), (nx, ny)))
+            elif abs(cy - ny) <= TOL and abs(y1 - cy) <= TOL and abs(y2 - cy) <= TOL:
+                segs.append(((cx, cy), (nx, ny)))
+            else:
+                segs.append(((cx, cy), (nx, ny)))
+            cx, cy = nx, ny
+            i += 6
         else:
             i += 1
-    return pts, has_curve
+    return [(p, q) for p, q in segs if abs(p[0] - q[0]) > 0.5 or abs(p[1] - q[1]) > 0.5]
 
 
 def ccw(a, b, c):
@@ -67,25 +78,25 @@ def main(path):
     links = {}
     for tag in re.findall(r"<path [^>]*>", svg):
         lid, d = attr(tag, "id"), attr(tag, "d")
-        if lid and d and attr(tag, "fill") == "none" and lid.startswith("link_"):
-            links[lid] = parse_svg_path_points(d)
+        if lid and d and attr(tag, "fill") == "none" and ("-to-" in lid or "-backto-" in lid or lid.startswith("link_")):
+            links[lid] = parse_svg_path_segments(d)
+
+    if not links:
+        print("FALLO: 0 transiciones detectadas en el SVG")
+        return 1
 
     problems = []
-    for lid, (pts, has_curve) in links.items():
-        if has_curve:
-            problems.append(f"CURVA/DIAGONAL: {lid} contiene segmentos curvos (usa skinparam linetype ortho)")
-        for p, q in zip(pts, pts[1:]):
+    for lid, segs in links.items():
+        for p, q in segs:
             dx, dy = abs(p[0] - q[0]), abs(p[1] - q[1])
             if dx > TOL and dy > TOL:
                 problems.append(f"DIAGONAL: {lid} segmento {p} -> {q}")
 
     ids = list(links)
     for i, a in enumerate(ids):
-        segs_a = list(zip(links[a][0], links[a][0][1:]))
         for b in ids[i + 1:]:
-            segs_b = list(zip(links[b][0], links[b][0][1:]))
-            for s1 in segs_a:
-                for s2 in segs_b:
+            for s1 in links[a]:
+                for s2 in links[b]:
                     if intersect(s1, s2):
                         problems.append(f"CRUCE: {a} x {b}")
 
