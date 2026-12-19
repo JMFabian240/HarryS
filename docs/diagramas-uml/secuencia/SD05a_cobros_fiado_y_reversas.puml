@@ -1,0 +1,117 @@
+@startuml SD05a_cobros_fiado_y_reversas
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 12
+skinparam BoxPadding 8
+hide footbox
+autonumber
+title SD05a · Pre-cobro, Cobros, Fiado y Reversas del Mismo Día (RF-71..82, RN-15, RN-20, RN-26)
+
+actor "Cliente" as C
+actor "Administrador" as A
+boundary "PerfilFiadoView" as B_CLI
+boundary "AdminFiadosStrikesView" as B_ADM
+control "Consultar adeudos fiados propios" as K_CON
+control "Editar/sustituir orden pre-cobro" as K_PRE
+control "Cobrar al contado o fiar (RN-20)" as K_COB
+control "Liquidar o condonar adeudo fiado" as K_LIQ
+control "Revertir entrega o liquidación mismo día" as K_REV
+control "Actualizar strikes, bloqueo y rehab" as K_STR
+control "Encolar correo RN-27 no bloqueante" as K_MAIL
+entity "Orden" as E_ORD
+entity "OrdenLinea" as E_LIN
+entity "Pago" as E_PAG
+entity "ExcepcionLimiteFiado" as E_EXC
+entity "MovimientoFiado" as E_MF
+entity "SaldoPuntos" as E_PTS
+entity "EmailOutbox" as E_OUT
+entity "RegistroAuditoria" as E_AUD
+
+== UC1 · Consulta de fiado y edición pre-cobro (RF-71, RF-72, RF-77) ==
+C -> B_CLI : Consulta sus adeudos fiados
+B_CLI -> K_CON ++ : listarFiadosPropios(clienteId)
+K_CON -> E_PAG : leer pagos en estado FIADO
+K_CON -> E_EXC : leer límite vigente (excepción o global)
+K_CON --> B_CLI -- : adeudos y límite disponible (MXN)
+B_CLI --> C : Muestra estado de cuenta
+
+opt <color:black>[admin ajusta línea pre-cobro]</color>
+  A -> B_ADM : Edita/sustituye línea pre-cobro (mismo precio)
+  B_ADM -> K_PRE ++ : editarOrdenPreCobro(ordenId, cambio)
+  critical <color:black>[transacción atómica · antes del cobro]</color>
+    K_PRE -> E_ORD : validar estado CONFIRMADA
+    K_PRE -> E_LIN : sustituir línea y recalcular promoción
+    K_PRE -> E_PAG : actualizar monto PENDIENTE
+    K_PRE -> E_AUD : INSERT RegistroAuditoria
+  end
+  K_PRE --> B_ADM -- : 200 OK (orden actualizada)
+  B_ADM --> A : Muestra nuevo total
+end
+
+== UC2 · Cobro al contado o fiado en mostrador (RF-74, RF-75, RN-20, RF-86) ==
+A -> B_ADM : Confirma entrega y cobro (efectivo/tarjeta/transf o fiado)
+B_ADM -> K_COB ++ : cobrarOrden(ordenId, metodoPago)
+critical <color:black>[transacción atómica · orden global de bloqueo]</color>
+  alt <color:black>[cobro al contado]</color>
+    K_COB -> E_ORD : estado = ENTREGADA
+    K_COB -> E_PAG : estado = PAGADO, pagado_en = NOW()
+    K_COB -> E_PTS : acreditar puntos en tx
+    K_COB -> K_STR : sumar progreso rehab (RF-86)
+  else <color:black>[venta fiada]</color>
+    K_COB -> E_EXC : validar adeudo + monto <= límite vigente MXN
+    break <color:black>[excede límite de fiado]</color>
+      K_COB --> B_ADM : 409 TOPE_FIADO_EXCEDIDO
+    end
+    K_COB -> E_ORD : estado = ENTREGADA
+    K_COB -> E_PAG : estado = FIADO (sin puntos ni rehab aún)
+    K_COB -> E_MF : INSERT MovimientoFiado (CARGO)
+    K_COB ->> K_MAIL : encolar aviso de cargo fiado P2 (RN-27)
+    K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+  end
+end
+K_COB --> B_ADM -- : 200 OK (cobro o fiado registrado)
+B_ADM --> A : Confirma entrega
+
+== UC3 · Liquidación o condonación de adeudo fiado (RF-80, RF-82, RN-26) ==
+A -> B_ADM : Liquida o condona adeudo fiado
+B_ADM -> K_LIQ ++ : cerrarFiado(pagoId, accion)
+critical <color:black>[transacción atómica · RN-26 correspondencia COGS]</color>
+  alt <color:black>[liquidación]</color>
+    K_LIQ -> E_PAG : estado = PAGADO, pagado_en = NOW()
+    K_LIQ -> E_MF : INSERT MovimientoFiado (LIQUIDACION)
+    K_LIQ -> E_PTS : acreditar puntos ahora (RN-26)
+    K_LIQ -> K_STR : sumar progreso rehab (RF-86)
+  else <color:black>[condonación]</color>
+    K_LIQ -> E_PAG : estado = CONDONADO, condonado_en = NOW()
+    K_LIQ -> E_MF : INSERT MovimientoFiado (CONDONACION)
+  end
+  K_LIQ ->> K_MAIL : encolar aviso de movimiento fiado P2 (RN-27)
+  K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+end
+K_LIQ --> B_ADM -- : 200 OK (adeudo cerrado)
+B_ADM --> A : Confirma liquidación o condonación
+
+== UC4 · Reversa del mismo día (RF-76, RF-81, RN-15) ==
+A -> B_ADM : Revierte entrega/cobro o liquidación + motivo
+B_ADM -> K_REV ++ : revertirMismoDia(id, tipo, motivo)
+critical <color:black>[transacción atómica · fecha == hoy America/Mexico_City]</color>
+  break <color:black>[fuera de ventana del mismo día]</color>
+    K_REV --> B_ADM : 409 FUERA_DE_VENTANA_MISMO_DIA
+  end
+  alt <color:black>[reversa de entrega o cobro de orden]</color>
+    K_REV -> E_ORD : CONFIRMADA, revertida = true (sin strike al expirar)
+    K_REV -> E_PAG : estado = PENDIENTE (reversa fiado si aplicaba)
+    K_REV -> E_PTS : recalcular puntos (permite saldo neg temporal)
+    K_REV -> K_STR : revertir progreso rehab acreditado
+  else <color:black>[reversa de liquidación de fiado]</color>
+    K_REV -> E_PAG : estado = FIADO (orden sigue ENTREGADA)
+    K_REV -> E_MF : INSERT MovimientoFiado (REVERSA)
+    K_REV -> E_PTS : revertir puntos acreditados
+    K_REV -> K_STR : revertir progreso rehab
+  end
+  K_REV -> E_AUD : INSERT RegistroAuditoria (motivo)
+end
+K_REV --> B_ADM -- : 200 OK (reversa aplicada)
+B_ADM --> A : Confirma reversa
+@enduml

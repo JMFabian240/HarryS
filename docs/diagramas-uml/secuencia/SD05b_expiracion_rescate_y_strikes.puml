@@ -1,0 +1,94 @@
+@startuml SD05b_expiracion_rescate_y_strikes
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 12
+skinparam BoxPadding 8
+hide footbox
+autonumber
+title SD05b · Expiración Automática, Rescate y Strikes (RF-83..88, RN-17, RN-18, RN-25)
+
+actor "Administrador" as A
+actor "Planificador Cron" as CR
+boundary "AdminFiadosStrikesView" as B_ADM
+boundary "TareaExpiracion" as B_JOB
+control "Expirar órdenes/canjes del día" as K_EXP
+control "Rescatar orden expirada mismo día" as K_RES
+control "Actualizar strikes, bloqueo y rehab" as K_STR
+control "Encolar correo RN-27 no bloqueante" as K_MAIL
+entity "Orden" as E_ORD
+entity "Pago" as E_PAG
+entity "Producto" as E_PRD
+entity "ContadorStrikes" as E_CS
+entity "MovimientoStrikes" as E_MS
+entity "EmailOutbox" as E_OUT
+entity "RegistroAuditoria" as E_AUD
+
+== UC1 · Expiración automática del día (RF-83, RF-85, RN-25) ==
+CR -> B_JOB : Dispara expiración (1–2 h post-cierre CDMX)
+B_JOB -> K_EXP ++ : expirarCompromisosDelDia()
+critical <color:black>[transacción atómica por registro · SKIP LOCKED]</color>
+  K_EXP -> E_ORD : seleccionar CONFIRMADA con fecha_entrega == hoy (SKIP LOCKED)
+  loop <color:black>[por cada orden vencida y sin pausa activa]</color>
+    alt <color:black>[orden NO revertida]</color>
+      K_EXP -> E_ORD : estado = EXPIRADA
+      K_EXP -> E_PAG : estado = REVERTIDO
+      K_EXP -> E_PRD : liberar stock_reservado / cupo
+      K_EXP -> K_STR ++ : registrarStrike(clienteId, modalidad)
+      K_STR -> E_CS : incrementar contador modalidad
+      K_STR -> E_MS : INSERT MovimientoStrikes (+1)
+      opt <color:black>[alcanza umbral de bloqueo]</color>
+        K_STR -> E_CS : marcar modalidad bloqueada
+        K_STR ->> K_MAIL : encolar aviso de bloqueo P2 (RN-27)
+        K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+      end
+      K_STR --> K_EXP -- : strike actualizado
+      K_EXP ->> K_MAIL : encolar aviso de expiración P2 (RN-27)
+      K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+    else <color:black>[orden marcada revertida = true]</color>
+      K_EXP -> E_ORD : estado = CANCELADA_ADMIN (sin strike)
+      K_EXP -> E_PAG : estado = REVERTIDO
+      K_EXP -> E_PRD : liberar stock_reservado
+    end
+  end
+end
+K_EXP --> B_JOB -- : resumen expiración
+
+== UC2 · Rescate de orden expirada el mismo día (RF-84) ==
+A -> B_ADM : Solicita rescatar orden expirada hoy
+B_ADM -> K_RES ++ : rescatarOrden(ordenId, metodoPago)
+critical <color:black>[transacción atómica · lock_timeout=2s · mismo día CDMX]</color>
+  K_RES -> E_PRD : SELECT FOR UPDATE y validar stock_libre >= cantidad
+  alt <color:black>[stock libre suficiente]</color>
+    K_RES -> E_PRD : descontar stock libre
+    K_RES -> E_ORD : estado = ENTREGADA
+    K_RES -> E_PAG : actualizar Pago 1:1 (REVERTIDO -> PAGADO o FIADO)
+    K_RES -> K_STR ++ : revertirStrikePorRescate(clienteId, modalidad)
+    K_STR -> E_CS : -1 strike (desbloquea si baja del umbral)
+    K_STR -> E_MS : INSERT MovimientoStrikes (-1 RESCATE)
+    K_STR --> K_RES -- : estado strike actualizado
+    K_RES ->> K_MAIL : encolar correo de corrección P2 (RN-27)
+    K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+    K_RES --> B_ADM : 200 OK (orden rescatada)
+  else <color:black>[sin stock libre]</color>
+    K_RES --> B_ADM : 409 STOCK_INSUFICIENTE
+  end
+end
+deactivate K_RES
+B_ADM --> A : Confirma rescate o muestra falta de stock
+
+== UC3 · Rehabilitación o ajuste manual de strikes (RF-86..88, RN-17, RN-18) ==
+A -> B_ADM : Ajusta strike o reactiva modalidad manualmente + motivo
+B_ADM -> K_STR ++ : ajustarOReactivarStrikes(clienteId, modalidad, accion, motivo)
+critical <color:black>[transacción atómica]</color>
+  K_STR -> E_CS : actualizar contador y progreso_rehab (= 0 si reactiva)
+  K_STR -> E_MS : INSERT MovimientoStrikes (AJUSTE_ADMIN / REACTIVACION)
+  K_STR -> E_AUD : INSERT RegistroAuditoria (motivo)
+  opt <color:black>[modalidad reactivada / desbloqueada]</color>
+    K_STR ->> K_MAIL : encolar correo de reactivación P2 (RN-27)
+    K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+  end
+end
+K_STR --> B_ADM -- : 200 OK (strikes actualizados)
+B_ADM --> A : Confirma cambio
+@enduml

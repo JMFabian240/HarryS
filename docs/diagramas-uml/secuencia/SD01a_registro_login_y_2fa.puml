@@ -1,0 +1,130 @@
+@startuml SD01a_registro_login_y_2fa
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 12
+skinparam BoxPadding 8
+hide footbox
+autonumber
+title SD01a · Registro con OTP, Inicio de Sesión y 2FA (RF-02, RF-03, RF-08, RF-09)
+
+actor "Visitante" as V
+actor "Cliente" as C
+boundary "RegistroOTPView" as B_REG
+boundary "LoginView" as B_LOG
+control "Validar datos y DNS/MX" as K_VAL
+control "Crear cuenta pendiente y OTP" as K_REG
+control "Verificar OTP (< 5 fallos, uso único)" as K_OTP
+control "Autenticar credenciales y dispositivo" as K_AUTH
+control "Completar 2FA (TOTP o correo)" as K_2FA
+control "Registrar auditoría y seguridad" as K_AUD
+control "Encolar y despachar correo RN-27" as K_MAIL
+entity "Usuario" as E_USR
+entity "CuentaAcceso" as E_CTA
+entity "Cliente" as E_CLI
+entity "CodigoVerificacion" as E_COD
+entity "CredencialTotp" as E_TOTP
+entity "SesionUsuario" as E_SES
+entity "Sesion2FA" as E_S2FA
+entity "DispositivoVerificado" as E_DISP
+entity "EmailOutbox" as E_OUT
+entity "EventoSeguridad" as E_SEG
+
+note over B_REG, B_LOG : Endpoint exacto por definir en docs/api/ (ver rutas preliminares en arquitectura-harrys.md).
+
+== UC1 · Registro con OTP y verificación (PS-09, PS-10, PS-13, PS-52) ==
+V -> B_REG : Envía datos de registro (username, nombre, email, teléfono, password >= 8, aviso privacidad)
+B_REG -> K_VAL ++ : validarRegistro(dto)
+K_VAL -> K_VAL : validar formato y dominio DNS/MX
+break <color:black>[dominio de correo sin MX válido]</color>
+  K_VAL --> B_REG : 400 DOMINIO_CORREO_INVALIDO
+  B_REG --> V : Muestra error de dominio
+end
+K_VAL -> K_REG ++ : crearPendienteSiNoExiste(dto)
+critical <color:black>[transacción atómica · cuenta pendiente + OTP P1]</color>
+  K_REG -> E_CTA : consultar email/teléfono existente
+  alt <color:black>[correo y teléfono no registrados]</color>
+    K_REG -> E_USR : crear Usuario (activo = true)
+    K_REG -> E_CTA : crear CuentaAcceso (correo_verificado = false)
+    K_REG -> E_CLI : crear Cliente
+    K_REG -> E_COD : guardar hash OTP 6 dígitos (usado_en = NULL, expira_en)
+    K_REG ->> K_MAIL : encolar OTP P1 (RN-27)
+    K_MAIL -> E_OUT : INSERT EmailOutbox (P1, PENDIENTE)
+  else <color:black>[correo o teléfono ya registrado]</color>
+    K_REG -> K_AUD : registrar intento duplicado sin exponer existencia
+    K_AUD -> E_SEG : INSERT EventoSeguridad (sin PII)
+  end
+end
+K_REG --> K_VAL -- : ok uniforme
+K_VAL --> B_REG -- : 202 Accepted (respuesta uniforme PS-13)
+B_REG --> V : Solicita ingresar código OTP
+
+V -> B_REG : Ingresa código OTP de 6 dígitos
+B_REG -> K_OTP ++ : verificarOtp(identificador, codigo)
+critical <color:black>[transacción atómica · PS-09, PS-10, PS-52]</color>
+  K_OTP -> E_COD : leer hash vigente (usado_en IS NULL, intentos_fallidos < 5)
+  alt <color:black>[OTP válido y vigente]</color>
+    K_OTP -> E_COD : marcar usado_en = NOW()
+    K_OTP -> E_CTA : correo_verificado = true
+    K_OTP ->> K_AUD : registrar verificación exitosa
+    K_AUD -> E_SEG : INSERT EventoSeguridad
+    K_OTP --> B_REG : 200 OK (cuenta verificada, sin abrir sesión)
+  else <color:black>[OTP inválido, expirado o >= 5 fallos]</color>
+    K_OTP -> E_COD : intentos_fallidos += 1 (invalidar al llegar a 5)
+    K_OTP ->> K_AUD : registrar fallo OTP
+    K_AUD -> E_SEG : INSERT EventoSeguridad
+    K_OTP --> B_REG -- : 400 OTP_INVALIDO_O_EXPIRADO
+  end
+end
+B_REG --> V : Redirige a login (o muestra error uniforme)
+
+== UC2 · Inicio de sesión y verificación en dos pasos (RF-08, RF-09, PS-39) ==
+C -> B_LOG : Envía credenciales y token de dispositivo
+B_LOG -> K_AUTH ++ : autenticar(identificador, password, dispositivo)
+K_AUTH -> E_CTA : verificar credenciales (Argon2id) y estado
+break <color:black>[credenciales inválidas o cuenta no verificada]</color>
+  K_AUTH ->> K_AUD : registrar login fallido
+  K_AUD -> E_SEG : INSERT EventoSeguridad
+  K_AUTH --> B_LOG : 401 CREDENCIALES_INVALIDAS
+  B_LOG --> C : Muestra error uniforme
+end
+K_AUTH -> E_DISP : verificar dispositivo recordado
+alt <color:black>[dispositivo verificado y vigente]</color>
+  K_AUTH -> E_SES : crear SesionUsuario (cookie segura)
+  K_AUTH --> B_LOG : 200 OK (sesión activa)
+  B_LOG --> C : Acceso al sistema
+else <color:black>[dispositivo nuevo o rol ADMIN sin TOTP verificado]</color>
+  K_AUTH -> E_S2FA : crear Sesion2FA temporal
+  K_AUTH -> K_2FA ++ : solicitarSegundoFactor(sesion2faId, metodo)
+  opt <color:black>[sin TOTP activo y rol CLIENTE]</color>
+    K_2FA -> E_COD : generar OTP dispositivo (hash, uso único)
+    K_2FA ->> K_MAIL : encolar código 2FA P1 (RN-27)
+    K_MAIL -> E_OUT : INSERT EmailOutbox (P1, PENDIENTE)
+  end
+  K_2FA --> B_LOG : 202 REQUIERE_2FA (TOTP o correo)
+  B_LOG --> C : Solicita código 2FA
+  C -> B_LOG : Envía código 2FA (+ recordar dispositivo opcional)
+  B_LOG -> K_2FA : validarSegundoFactor(sesion2faId, codigo)
+  critical <color:black>[transacción atómica · PS-52]</color>
+    K_2FA -> E_S2FA : validar vigencia e intentos < 5
+    K_2FA -> E_TOTP : validar TOTP (si aplica)
+    K_2FA -> E_COD : validar y marcar usado_en (si correo)
+    alt <color:black>[2FA válido]</color>
+      K_2FA -> E_SES : crear SesionUsuario
+      opt <color:black>[marcar dispositivo confiable]</color>
+        K_2FA -> E_DISP : registrar DispositivoVerificado
+      end
+      K_2FA -> E_S2FA : consumir Sesion2FA
+      K_2FA ->> K_AUD : registrar éxito 2FA
+      K_AUD -> E_SEG : INSERT EventoSeguridad
+      K_2FA --> B_LOG : 200 OK (sesión activa)
+    else <color:black>[2FA inválido]</color>
+      K_2FA ->> K_AUD : registrar fallo 2FA (alerta si >= 10/h)
+      K_AUD -> E_SEG : INSERT EventoSeguridad
+      K_2FA --> B_LOG -- : 401 CODIGO_2FA_INVALIDO
+    end
+  end
+  K_AUTH --> B_LOG -- : resultado final de sesión
+  B_LOG --> C : Acceso concedido o error
+end
+@enduml

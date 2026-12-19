@@ -1,0 +1,111 @@
+@startuml SD02_horarios_contingencias_y_reprogramacion
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 12
+skinparam BoxPadding 8
+hide footbox
+autonumber
+title SD02 · Configuración Operativa, Horarios L–V, Inhábiles y Pausa (RF-30..39, RF-106)
+
+actor "Visitante" as V
+actor "Administrador" as A
+actor "Planificador Cron" as CR
+boundary "TiendaCatalogoView" as B_PUB
+boundary "ConfigHorariosView" as B_CFG
+boundary "TareaEstadoTienda" as B_JOB
+control "Consultar estado operativo L–V" as K_EST
+control "Actualizar horarios y ventanas" as K_HOR
+control "Editar parámetros globales" as K_PAR
+control "Registrar inhábil o pausa" as K_CONT
+control "Reprogramar o cancelar sin strike" as K_REP
+control "Recalcular estado visible (CDMX)" as K_AUTO
+control "Auditar cambio operativo" as K_AUD
+control "Emitir aviso in-app y correo" as K_NOT
+entity "HorarioDia" as E_HOR
+entity "VentanaEntrega" as E_VEN
+entity "DiaInhabil" as E_INH
+entity "PausaEmergencia" as E_PAU
+entity "ConfiguracionSistema" as E_CFG
+entity "Orden" as E_ORD
+entity "Canje" as E_CNJ
+entity "AvisoInApp" as E_AVI
+entity "EmailOutbox" as E_OUT
+entity "RegistroAuditoria" as E_AUD
+
+note over K_EST, K_AUTO : Toda regla temporal se evalúa en zona horaria America/Mexico_City.
+
+== UC1 · Consulta de estado operativo L–V (RF-30) ==
+V -> B_PUB : Abre tienda pública
+B_PUB -> K_EST ++ : consultarEstadoOperativo()
+K_EST -> E_HOR : leer horario del día hábil (L–V)
+K_EST -> E_VEN : leer ventanas y horas de corte
+K_EST -> E_INH : verificar si hoy es día inhábil
+K_EST -> E_PAU : verificar si hay pausa de emergencia activa
+K_EST -> E_CFG : leer parámetros públicos vigentes
+K_EST --> B_PUB -- : estado (abierto/cerrado/pausa, ventanas disponibles)
+B_PUB --> V : Muestra estado operativo actual
+
+== UC2 · Actualización de horarios, ventanas y parámetros (RF-32..34, RF-39) ==
+A -> B_CFG : Edita horarios/ventanas L–V o constantes globales
+alt <color:black>[actualización de horarios o ventanas]</color>
+  B_CFG -> K_HOR ++ : actualizarHorariosYVentanas(dto)
+  break <color:black>[intenta habilitar sábado o domingo]</color>
+    K_HOR --> B_CFG : 400 FIN_DE_SEMANA_NO_OPERATIVO
+    B_CFG --> A : Rechaza cambio
+  end
+  critical <color:black>[transacción atómica]</color>
+    K_HOR -> E_HOR : actualizar HorarioDia (L–V)
+    K_HOR -> E_VEN : actualizar VentanaEntrega y cortes
+    K_HOR ->> K_AUD : auditar cambio de horario
+    K_AUD -> E_AUD : INSERT RegistroAuditoria
+  end
+  K_HOR --> B_CFG -- : 200 OK
+else <color:black>[edición de parámetros globales]</color>
+  B_CFG -> K_PAR ++ : editarConfiguracion(dto)
+  critical <color:black>[transacción atómica · singleton id = 1]</color>
+    K_PAR -> E_CFG : actualizar ConfiguracionSistema (id = 1)
+    K_PAR ->> K_AUD : auditar parámetros modificados
+    K_AUD -> E_AUD : INSERT RegistroAuditoria
+  end
+  K_PAR --> B_CFG -- : 200 OK
+end
+B_CFG --> A : Confirma actualización
+
+== UC3 · Día inhábil o pausa y reprogramación (RF-35..37, RF-106, RN-06, CA-08) ==
+A -> B_CFG : Registra día inhábil o activa pausa (motivo, acción: reprogramar o cancelar)
+B_CFG -> K_CONT ++ : registrarContingencia(dto)
+critical <color:black>[transacción atómica · RF-106 síncrono]</color>
+  alt <color:black>[día inhábil]</color>
+    K_CONT -> E_INH : INSERT DiaInhabil
+  else <color:black>[pausa de emergencia]</color>
+    K_CONT -> E_PAU : INSERT PausaEmergencia (suspende expiración)
+  end
+  K_CONT -> K_REP ++ : procesarCompromisosAfectados(fecha, accion)
+  loop <color:black>[por cada Orden o Canje CONFIRMADO en fecha afectada]</color>
+    alt <color:black>[reprogramar y desplazamiento <= max_dias_reprogramacion desde fecha_original]</color>
+      K_REP -> E_ORD : mover a siguiente día hábil/ventana cercana (conserva fecha_original)
+      K_REP -> E_CNJ : mover a siguiente día hábil (sin consumir cupo)
+    else <color:black>[supera max_dias_reprogramacion o admin elige cancelar]</color>
+      K_REP -> E_ORD : CANCELADA_ADMIN (sin strike, liberar stock/cupo)
+      K_REP -> E_CNJ : CANCELADO_ADMIN (devolver puntos y stock regular)
+    end
+    K_REP ->> K_NOT : notificar cliente afectado
+    K_NOT -> E_AVI : INSERT AvisoInApp
+    K_NOT -> E_OUT : INSERT EmailOutbox (P2, RN-27 no bloqueante)
+  end
+  K_REP --> K_CONT -- : resumen afectados (reprogramados / cancelados)
+  K_CONT ->> K_AUD : auditar contingencia
+  K_AUD -> E_AUD : INSERT RegistroAuditoria
+end
+K_CONT --> B_CFG -- : 200 OK (resumen de reprogramación/cancelación)
+B_CFG --> A : Muestra resultado
+
+== UC4 · Recálculo automático de estado visible (RF-38) ==
+CR -> B_JOB : Dispara recálculo periódico (CDMX)
+B_JOB -> K_AUTO ++ : recalcularEstadoVisible()
+K_AUTO -> E_HOR : leer horario vigente
+K_AUTO -> E_INH : verificar inhábil actual
+K_AUTO -> E_PAU : verificar pausa activa
+K_AUTO --> B_JOB -- : estado operativo actualizado
+@enduml

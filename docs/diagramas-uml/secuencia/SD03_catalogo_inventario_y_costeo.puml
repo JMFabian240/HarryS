@@ -1,0 +1,103 @@
+@startuml SD03_catalogo_inventario_y_costeo
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 12
+skinparam BoxPadding 8
+hide footbox
+autonumber
+title SD03 · Catálogo, Lectura Offline, Costeo Promedio, Remate y Merma (RF-40..61)
+
+actor "Visitante" as V
+actor "Administrador" as A
+boundary "TiendaCatalogoView" as B_PUB
+boundary "CachePwa" as B_PWA
+boundary "AdminInventarioView" as B_ADM
+control "Consultar catálogo y stock libre" as K_CAT
+control "Leer catálogo offline con fecha" as K_OFF
+control "Gestionar categorías, productos e insumos" as K_CRUD
+control "Registrar entrada paquete/mix o del día" as K_ENT
+control "Calcular costo promedio ponderado" as K_CPP
+control "Configurar remate único activo" as K_REM
+control "Registrar ajuste, merma o autoconsumo" as K_BAJ
+control "Evaluar alertas de stock bajo" as K_ALR
+control "Registrar movimiento y auditoría" as K_MOV
+entity "Categoria" as E_CAT
+entity "Producto" as E_PRD
+entity "RemateConfig" as E_REM
+entity "Insumo" as E_INS
+entity "ProductoInsumo" as E_PI
+entity "EntradaSurtido" as E_ES
+entity "MovimientoInventario" as E_MOV
+entity "RegistroAuditoria" as E_AUD
+
+== UC1 · Consulta pública y lectura offline PWA (RF-40, RF-41) ==
+alt <color:black>[con conexión de red]</color>
+  V -> B_PUB : Solicita catálogo
+  B_PUB -> K_CAT ++ : consultarCatalogo()
+  K_CAT -> E_CAT : leer categorías activas
+  K_CAT -> E_PRD : leer productos activos y stock libre (sin insignia "del día")
+  K_CAT -> E_REM : leer remate activo vigente (si existe)
+  K_CAT --> B_PUB -- : catálogo actualizado (MXN)
+  B_PUB --> V : Muestra productos, precios y stock libre
+else <color:black>[sin conexión de red]</color>
+  V -> B_PWA : Abre catálogo en modo offline
+  B_PWA -> K_OFF ++ : leerCacheCatalogo()
+  K_OFF -> E_PRD : leer instantánea local cacheada
+  K_OFF --> B_PWA -- : catálogo solo lectura + leyenda "Actualizado el [fecha y hora]"
+  B_PWA --> V : Muestra catálogo (acciones de compra deshabilitadas)
+end
+
+== UC2 · Entrada de surtido o preparación del día con costeo (RF-52..54, RN-11) ==
+A -> B_ADM : Registra entrada (PAQUETE / MIX o preparación del día)
+B_ADM -> K_ENT ++ : registrarEntradaSurtido(dto)
+critical <color:black>[transacción atómica · lock_timeout=2s]</color>
+  K_ENT -> E_ES : INSERT EntradaSurtido (costo total exacto MXN)
+  opt <color:black>[producto con receta de insumos]</color>
+    K_ENT -> E_PI : leer receta ProductoInsumo
+    K_ENT -> E_INS : descontar insumos disponibles (aviso faltante no bloqueante)
+  end
+  K_ENT -> K_CPP ++ : recalcularCostoPromedio(productoId, cantidad, costoTotal)
+  K_CPP -> E_PRD : actualizar costo_promedio_ponderado y stock_fisico
+  K_CPP ->> K_MOV : registrar ENTRADA
+  K_MOV -> E_MOV : INSERT MovimientoInventario (append-only, XOR producto/insumo)
+  K_MOV -> E_AUD : INSERT RegistroAuditoria
+  K_CPP --> K_ENT -- : nuevo costo promedio y stock_libre total
+  opt <color:black>[preparación de producto del día con cupo_demanda_dia]</color>
+    K_ENT -> E_PRD : reservar stock_libre total (sobrante + recién preparado) contra cupos
+    K_ENT ->> K_MOV : registrar RESERVA bajo demanda (RN-11)
+    K_MOV -> E_MOV : INSERT MovimientoInventario (RESERVA)
+  end
+end
+K_ENT --> B_ADM -- : 201 Created (stock y costo actualizados + avisos de insumo si faltó)
+B_ADM --> A : Muestra resumen de entrada
+
+== UC3 · Remate único activo, ajuste/merma y alertas (RF-55..61) ==
+alt <color:black>[configurar remate]</color>
+  A -> B_ADM : Configura remate para producto (cantidad, precio remate)
+  B_ADM -> K_REM ++ : configurarRemate(productoId, dto)
+  critical <color:black>[transacción atómica]</color>
+    K_REM -> E_REM : verificar máx. 1 RemateConfig activa por producto
+    K_REM -> E_PRD : separar sub-stock remate desde stock libre regular
+    K_REM -> E_REM : INSERT/UPDATE RemateConfig
+  end
+  K_REM --> B_ADM -- : 200 OK (remate activo)
+else <color:black>[registrar ajuste, merma o autoconsumo]</color>
+  A -> B_ADM : Registra baja (merma/autoconsumo/ajuste) + motivo obligatorio
+  B_ADM -> K_BAJ ++ : registrarBajaInventario(dto)
+  critical <color:black>[transacción atómica]</color>
+    K_BAJ -> E_PRD : descontar stock (si aplica producto)
+    K_BAJ -> E_INS : descontar stock (si aplica insumo)
+    K_BAJ ->> K_MOV : registrar movimiento con motivo obligatorio
+    K_MOV -> E_MOV : INSERT MovimientoInventario (append-only XOR)
+    K_MOV -> E_AUD : INSERT RegistroAuditoria
+  end
+  K_BAJ --> B_ADM -- : 200 OK (baja registrada)
+else <color:black>[evaluar alertas de stock bajo]</color>
+  B_ADM -> K_ALR ++ : consultarAlertasStockBajo()
+  K_ALR -> E_PRD : filtrar stock_libre <= umbral
+  K_ALR -> E_INS : filtrar existencia <= umbral
+  K_ALR --> B_ADM -- : lista de alertas activas
+end
+B_ADM --> A : Actualiza panel de inventario
+@enduml
