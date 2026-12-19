@@ -6,7 +6,7 @@ skinparam ParticipantPadding 12
 skinparam BoxPadding 8
 hide footbox
 autonumber
-title SD07 · Reportes Financieros (COGS), Rotación y Bitácora (RF-112..118, RN-26)
+title SD07 · Reportes Financieros (COGS), Rotación y Bitácora (RF-112..118, RN-14, RN-26, PS-18)
 
 actor "Administrador" as A
 boundary "AdminReportesView" as B_REP
@@ -16,56 +16,62 @@ control "Calcular reporte semanal/mensual (COGS)" as K_PER
 control "Calcular ranking de rotación" as K_RNK
 control "Consultar bitácora paginada" as K_BIT
 control "Registrar auditoría y seguridad en tx" as K_REG
-control "Evaluar alerta de bloqueo o >=10 fallos 2FA/h" as K_SEG
+control "Evaluar alerta bloqueo ADMIN o >=10 fallos 2FA/h" as K_SEG
 entity "Pago" as E_PAG
 entity "Orden" as E_ORD
 entity "OrdenLinea" as E_LIN
 entity "Canje" as E_CNJ
+entity "Insumo" as E_INS
 entity "MovimientoInventario" as E_MOV
 entity "RegistroAuditoria" as E_AUD
 entity "EventoSeguridad" as E_SEG
 entity "AvisoInApp" as E_AVI
 
-== UC1 · Resumen diario y reporte semanal/mensual con COGS (RF-112, RF-113, RN-26) ==
+note over K_DIA, K_PER : Cortes diario, semanal (L–V) y mensual evaluados en America/Mexico_City.\nNota esquema: canje no posee columna entregado_en; la atribución temporal usa su marca vigente.
+
+== UC1 · Resumen diario y reporte semanal/mensual con COGS (RF-112, RF-113, RN-14, RN-26) ==
 A -> B_REP : Solicita resumen diario o reporte semanal (L–V) / mensual
 alt <color:black>[resumen diario por método]</color>
   B_REP -> K_DIA ++ : obtenerResumenDiario(fecha)
-  K_DIA -> E_PAG : agrupar por método (efectivo, tarjeta, transf) vs fiado
+  K_DIA -> E_PAG : agrupar por método (EFECTIVO, TARJETA_TERMINAL, TRANSFERENCIA) vs FIADO
   K_DIA -> E_ORD : consultar conteos y anulaciones del día
   K_DIA --> B_REP -- : resumen diario exacto (MXN, Dapper solo lectura)
 else <color:black>[reporte semanal/mensual con ganancia neta]</color>
   B_REP -> K_PER ++ : obtenerReportePeriodo(desde, hasta)
-  K_PER -> E_PAG : total recaudado atribuido por pago.pagado_en (RN-26)
-  K_PER -> E_LIN : sumar COGS congelado (pérdida si condonado en condonado_en)
-  K_PER -> E_CNJ : sumar costo congelado de recompensas entregadas
-  K_PER -> E_MOV : separar merma y autoconsumo del COGS de venta
-  K_PER --> B_REP -- : ingresos, COGS, merma, incobrables y ganancia neta (MXN)
+  K_PER -> E_PAG : total recaudado (PAGADO por pagado_en) e identificar CONDONADO_INCOBRABLE (por condonado_en)
+  K_PER -> E_LIN : sumar cogs_unitario_congelado para COGS (PAGADO) y para Pérdida por incobrables (CONDONADO_INCOBRABLE, no monto_centavos)
+  K_PER -> E_CNJ : sumar costo congelado de recompensas canjeadas entregadas
+  K_PER -> E_MOV : separar BAJA_MERMA y BAJA_AUTOCONSUMO del COGS de venta
+  K_PER -> E_INS : excluir insumos con es_consumible_menor = true de Pérdida por merma (RN-14)
+  K_PER --> B_REP -- : ingresos, COGS, costo recompensas canjeadas, pérdida incobrables,\nmerma informativa y ganancia neta = ingresos - COGS - costo recompensas - incobrables (MXN)
 end
 B_REP --> A : Renderiza indicadores y tablas
 
-== UC2 · Ranking de rotación y consulta de bitácora (RF-114, RF-116) ==
+== UC2 · Ranking de rotación y consulta de bitácora (RF-114, RF-116, PS-18, RN-01) ==
 alt <color:black>[ranking de rotación]</color>
-  A -> B_REP : Solicita productos más y menos vendidos
-  B_REP -> K_RNK ++ : calcularRankingRotacion(rango)
-  K_RNK -> E_LIN : agregar cantidades vendidas (excluye canceladas/anuladas)
+  A -> B_REP : Solicita productos más y menos vendidos (rango de fechas)
+  B_REP -> K_RNK ++ : calcularRankingRotacion(desde, hasta)
+  K_RNK -> E_ORD : filtrar por fecha en rango y excluir CONFIRMADA, EXPIRADA, CANCELADA_* y ANULADA
+  K_RNK -> E_LIN : agregar cantidades vendidas de órdenes ENTREGADA
   K_RNK --> B_REP -- : ranking ordenado de rotación
   B_REP --> A : Muestra ranking
 else <color:black>[consulta paginada de bitácora]</color>
-  A -> B_AUD : Filtra bitácora (fecha, acción, actor)
-  B_AUD -> K_BIT ++ : consultarBitacora(filtros, pagina)
-  K_BIT -> E_AUD : SELECT solo lectura paginado
+  A -> B_AUD : Filtra bitácora (fecha, acción, actor_id interno sin PII)
+  B_AUD -> K_BIT ++ : consultarBitacora(filtros, orden, pagina)
+  K_BIT -> K_BIT : validar columnas de orden y filtros contra allowlist Dapper (PS-18)
+  K_BIT -> E_AUD : SELECT solo lectura paginado (filtro actor por ID interno RN-01)
   K_BIT --> B_AUD -- : página de eventos de auditoría
   B_AUD --> A : Muestra historial inmutable
 end
 
-== UC3 · Registro append-only y alertas de seguridad (RF-115, RF-117, RF-118) ==
-note over K_REG, K_SEG : Invocado internamente por otros módulos dentro de sus transacciones críticas.
+== UC3 · Registro append-only y alertas de seguridad (RF-115, RF-117, RF-118, PS-07, PS-47) ==
+note over K_REG, K_SEG : Invocado en la misma transacción por los módulos de dominio (RB01–RB06).
 K_REG -> E_AUD : INSERT RegistroAuditoria (append-only, RF-115)
 K_REG -> E_SEG : INSERT EventoSeguridad (sin PII ni TOTP, RF-117)
 K_REG -> K_SEG ++ : evaluarUmbralSeguridad(evento)
-K_SEG -> E_SEG : contar fallos 2FA/login en última hora
-opt <color:black>[bloqueo por strikes o >= 10 fallos 2FA/h]</color>
-  K_SEG -> E_AVI : INSERT AvisoInApp (alerta panel ADMIN, RF-118)
+K_SEG -> E_SEG : contar fallos de segundo factor (2FA) de esa cuenta en última hora
+opt <color:black>[bloqueo de cuenta ADMIN (PS-07) o >= 10 fallos 2FA de una cuenta en 1 h (PS-47)]</color>
+  K_SEG -> E_AVI : INSERT AvisoInApp privado ADMIN (es_global = false, usuario_id = admin.id)
 end
 K_SEG --> K_REG -- : evaluación completada
 @enduml

@@ -21,7 +21,7 @@ control "Validar datos y DNS/MX" as K_VAL
 control "Crear cuenta pendiente y OTP" as K_REG
 control "Verificar OTP (< 5 fallos, uso único)" as K_OTP
 control "Autenticar credenciales y dispositivo" as K_AUTH
-control "Completar 2FA (TOTP o correo)" as K_2FA
+control "Completar 2FA (TOTP, respaldo o correo)" as K_2FA
 control "Recuperar acceso manual (PS-46)" as K_REC
 control "Reiniciar TOTP admin por CLI" as K_CLI
 control "Aprobar baja ARCO (purga previa)" as K_ARCO
@@ -34,11 +34,19 @@ entity "CuentaAcceso" as E_CTA
 entity "Cliente" as E_CLI
 entity "CodigoVerificacion" as E_COD
 entity "CredencialTotp" as E_TOTP
+entity "CodigoRecuperacionTotp" as E_RCOD
 entity "SesionUsuario" as E_SES
 entity "Sesion2FA" as E_S2FA
 entity "DispositivoVerificado" as E_DISP
 entity "SolicitudArco" as E_ARCO
+entity "Orden" as E_ORD
+entity "Canje" as E_CNJ
+entity "MovimientoFiado" as E_MF
+entity "SaldoPuntos" as E_PTS
+entity "ContadorStrikes" as E_STR
+entity "ConfiguracionSistema" as E_CFG
 entity "EmailOutbox" as E_OUT
+entity "AvisoInApp" as E_AVI
 entity "RegistroAuditoria" as E_AUD
 entity "EventoSeguridad" as E_SEG
 
@@ -48,60 +56,89 @@ A --> B_ADM
 O --> B_CLI
 CR --> B_JOB
 
-B_REG --> K_VAL : registro (RF-02)
-B_REG --> K_OTP : OTP (RF-03)
-K_VAL --> K_REG : respuesta 202 uniforme
+B_REG --> K_VAL : registro (RF-02, PS-06, PS-13, PS-34)
+B_REG --> K_OTP : OTP (RF-03, PS-10, PS-52)
+K_VAL --> K_REG : 202 uniforme / 409 username / 429
 K_REG --> E_USR
 K_REG --> E_CTA
 K_REG --> E_CLI
 K_REG --> E_COD
-K_REG --> K_MAIL
+K_REG --> K_AUD : intento duplicado / límite
+K_REG --> K_MAIL : OTP o aviso titular correo
 
-K_OTP --> E_COD : usado_en IS NULL
+K_OTP --> E_COD : WHERE usado_en IS NULL
 K_OTP --> E_CTA : correo_verificado = true
 K_OTP --> K_AUD : sin abrir sesión
 
-B_LOG --> K_AUTH : credenciales (RF-08, 09)
-K_AUTH --> E_CTA
+B_LOG --> K_AUTH : credenciales (RF-08..11)
+B_LOG --> K_2FA : segundo paso 2FA / arranque
+K_AUTH --> E_CTA : Argon2id + bloqueo PS-07
 K_AUTH --> E_DISP
-K_AUTH --> E_SES : dispositivo recordado
+K_AUTH --> E_COD : codigo_arranque ADMIN
+K_AUTH --> E_SES : dispositivo recordado / setup
 K_AUTH --> E_S2FA : dispositivo nuevo
+K_AUTH --> K_AUD : fallo / bloqueo ADMIN
+K_AUTH --> E_AVI : alerta bloqueo ADMIN
 K_AUTH --> K_2FA : requiere 2FA
-K_2FA --> E_S2FA
-K_2FA --> E_TOTP
-K_2FA --> E_COD
-K_2FA --> E_SES
+K_2FA --> E_S2FA : consumido_en IS NULL
+K_2FA --> E_TOTP : totp_ultimo_paso < @paso
+K_2FA --> E_RCOD : código respaldo
+K_2FA --> E_COD : OTP dispositivo
+K_2FA --> E_SES : sesión completa
 K_2FA --> E_DISP
-K_2FA --> K_AUD : fallo 2FA / éxito
+K_2FA --> E_AVI : aviso nuevo dispositivo
+K_2FA --> K_MAIL : alerta uso respaldo P1
+K_2FA --> K_AUD : fallo / éxito 2FA
 
 B_ADM --> K_REC : RF-26, 27
 B_ADM --> K_ARCO : RF-29
-K_REC --> E_TOTP : valida TOTP admin
-K_REC --> E_CTA
+K_REC --> E_TOTP : TOTP admin y reset cliente
+K_REC --> E_RCOD : eliminar respaldos cliente
+K_REC --> E_CTA : debe_cambiar_password = true
 K_REC --> E_SES : revocar
+K_REC --> E_S2FA : revocar
 K_REC --> E_DISP : revocar
-K_REC --> K_AUD : motivo obligatorio
+K_REC --> K_AUD : motivo obligatorio / fallo
 K_REC --> K_MAIL
 
 B_CLI --> K_CLI : admin-reset-totp (RF-28)
-K_CLI --> E_TOTP
+K_CLI --> E_TOTP : invalidar
+K_CLI --> E_RCOD : eliminar
 K_CLI --> E_SES : revocar
-K_CLI --> E_AUD
+K_CLI --> E_S2FA : revocar
+K_CLI --> E_DISP : revocar
+K_CLI --> K_AUD : actor_sistema SO
 
-K_ARCO --> E_ARCO : PENDIENTE
+K_ARCO --> E_ARCO : APROBADA (sin bloqueos)
+K_ARCO --> E_ORD : sin órdenes activas
+K_ARCO --> E_CNJ : sin canjes activos
+K_ARCO --> E_MF : adeudo == 0
+K_ARCO --> E_PTS : saldo >= 0
+K_ARCO --> E_STR : alerta strikes activos
+K_ARCO --> E_AVI : aviso admin si strikes
 K_ARCO --> E_OUT : purgar previos primero
 K_ARCO --> E_SEG : desvincular cuenta
+K_ARCO --> E_SES : borrar
+K_ARCO --> E_S2FA : borrar
+K_ARCO --> E_DISP : borrar
+K_ARCO --> E_COD : borrar
+K_ARCO --> E_TOTP : borrar
+K_ARCO --> E_RCOD : borrar
 K_ARCO --> E_CTA : borrar
-K_ARCO --> E_CLI : anonimizar
+K_ARCO --> E_CLI : anonimizar nombre/id
 K_ARCO --> E_USR : activo = false
 K_ARCO --> K_AUD
-K_ARCO --> K_MAIL : encolar confirmación ARCO
+K_ARCO --> K_MAIL : encolar confirmación ARCO P2
 
 B_JOB --> K_DEP : RF-07
+K_DEP --> E_CFG : depuracion_cuentas_horas
+K_DEP --> E_OUT : eliminar correos previos (FK RESTRICT)
 K_DEP --> E_CTA : liberar uq
 K_DEP --> E_CLI
+K_DEP --> E_USR : eliminar padre sin historial
 
 K_AUD --> E_AUD
+K_AUD --> E_SEG
 K_MAIL --> E_OUT
-K_MAIL --> B_MAIL : no bloqueante
+K_MAIL --> B_MAIL : despacho asíncrono SD06
 @enduml

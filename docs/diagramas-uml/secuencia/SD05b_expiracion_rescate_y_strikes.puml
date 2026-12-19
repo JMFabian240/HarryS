@@ -6,88 +6,168 @@ skinparam ParticipantPadding 12
 skinparam BoxPadding 8
 hide footbox
 autonumber
-title SD05b · Expiración Automática, Rescate y Strikes (RF-83..88, RN-17, RN-18, RN-25)
+title SD05b · Expiración Automática, Rescate y Strikes (RF-83..88, RN-16..18, RN-22, RN-25)
 
 actor "Administrador" as A
 actor "Planificador Cron" as CR
 boundary "AdminFiadosStrikesView" as B_ADM
 boundary "TareaExpiracion" as B_JOB
-control "Expirar órdenes/canjes del día" as K_EXP
+control "Expirar órdenes y canjes del día" as K_EXP
 control "Rescatar orden expirada mismo día" as K_RES
-control "Actualizar strikes, bloqueo y rehab" as K_STR
+control "Actualizar strikes, bloqueo, rehab y reinicio" as K_STR
 control "Encolar correo RN-27 no bloqueante" as K_MAIL
+entity "Cliente" as E_CLI
+entity "ConfiguracionSistema" as E_CFG
+entity "HorarioDia" as E_HOR
+entity "PausaEmergencia" as E_PAU
 entity "Orden" as E_ORD
+entity "Canje" as E_CNJ
 entity "Pago" as E_PAG
 entity "Producto" as E_PRD
+entity "CupoDemandaDia" as E_CUP
+entity "MovimientoInventario" as E_MOV
+entity "ExcepcionLimiteFiado" as E_EXC
+entity "MovimientoFiado" as E_MF
+entity "SaldoPuntos" as E_PTS
+entity "MovimientoPuntos" as E_MP
 entity "ContadorStrikes" as E_CS
 entity "MovimientoStrikes" as E_MS
 entity "EmailOutbox" as E_OUT
 entity "RegistroAuditoria" as E_AUD
+participant "CorreoSMTP" as B_MAIL <<sistema>>
 
-== UC1 · Expiración automática del día (RF-83, RF-85, RN-25) ==
-CR -> B_JOB : Dispara expiración (1–2 h post-cierre CDMX)
+note over K_EXP, K_STR : Instantes evaluados en America/Mexico_City. Envío SMTP físico corre en OutboxWorker (ref SD06).
+
+== UC1 · Expiración automática de órdenes y canjes del día (RF-83, RF-85, RN-16, RN-22, SM01, SM02) ==
+CR -> B_JOB : Dispara expiración (expiracion_horas post-cierre CDMX)
 B_JOB -> K_EXP ++ : expirarCompromisosDelDia()
-critical <color:black>[transacción atómica por registro · SKIP LOCKED]</color>
-  K_EXP -> E_ORD : seleccionar CONFIRMADA con fecha_entrega == hoy (SKIP LOCKED)
-  loop <color:black>[por cada orden vencida y sin pausa activa]</color>
-    alt <color:black>[orden NO revertida]</color>
-      K_EXP -> E_ORD : estado = EXPIRADA
-      K_EXP -> E_PAG : estado = REVERTIDO
-      K_EXP -> E_PRD : liberar stock_reservado / cupo
-      K_EXP -> K_STR ++ : registrarStrike(clienteId, modalidad)
-      K_STR -> E_CS : incrementar contador modalidad
-      K_STR -> E_MS : INSERT MovimientoStrikes (+1)
-      opt <color:black>[alcanza umbral de bloqueo]</color>
-        K_STR -> E_CS : marcar modalidad bloqueada
-        K_STR ->> K_MAIL : encolar aviso de bloqueo P2 (RN-27)
+K_EXP -> E_PAU : verificar si existe pausa de emergencia activa
+K_EXP -> E_CFG : leer expiracion_horas (1.0–2.0 h)
+K_EXP -> E_HOR : leer hora de cierre del día hábil
+opt <color:black>[sin pausa activa y ventana post-cierre alcanzada]</color>
+  K_EXP -> E_ORD : SELECT id, cliente_id WHERE CONFIRMADA AND fecha_entrega == hoy (sin lock previo)
+  loop <color:black>[por cada orden candidata (tx aislada por registro)]</color>
+    critical <color:black>[transacción atómica · cliente -> orden SKIP LOCKED -> producto id ASC -> cupo]</color>
+      K_EXP -> E_CLI : SELECT FOR UPDATE
+      K_EXP -> E_ORD : SELECT FOR UPDATE SKIP LOCKED (revalidar CONFIRMADA)
+      alt <color:black>[orden NO revertida]</color>
+        K_EXP -> E_ORD : estado_orden = EXPIRADA
+        K_EXP -> E_PAG : estado_pago = REVERTIDO
+        loop <color:black>[por cada línea de la orden]</color>
+          alt <color:black>[línea con stock físico]</color>
+            K_EXP -> E_PRD : SELECT FOR UPDATE (id ASC) y liberar stock_reservado
+            K_EXP -> E_MOV : INSERT MovimientoInventario (LIBERACION)
+          else <color:black>[línea bajo_demanda]</color>
+            K_EXP -> E_CUP : liberar cupo_demanda_dia
+          end
+        end
+        K_EXP -> K_STR ++ : registrarStrike(clienteId, modalidad)
+        K_STR -> E_CS : incrementar contador modalidad
+        K_STR -> E_MS : INSERT MovimientoStrikes (SUMA_EXPIRACION, +1)
+        opt <color:black>[alcanza limite_strikes]</color>
+          K_STR -> E_CS : marcar modalidad bloqueada
+          K_STR -> K_MAIL : encolar aviso de bloqueo P2 (RN-27)
+          K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+        end
+        K_STR --> K_EXP -- : strike actualizado
+        K_EXP -> K_MAIL : encolar aviso de expiración P2 (RN-27)
         K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+      else <color:black>[orden marcada revertida = true]</color>
+        K_EXP -> E_ORD : estado_orden = CANCELADA_ADMIN (sin strike)
+        K_EXP -> E_PAG : estado_pago = REVERTIDO
+        loop <color:black>[por cada línea de la orden]</color>
+          alt <color:black>[línea con stock físico]</color>
+            K_EXP -> E_PRD : liberar stock_reservado
+            K_EXP -> E_MOV : INSERT MovimientoInventario (LIBERACION)
+          else <color:black>[línea bajo_demanda]</color>
+            K_EXP -> E_CUP : liberar cupo_demanda_dia
+          end
+        end
       end
-      K_STR --> K_EXP -- : strike actualizado
-      K_EXP ->> K_MAIL : encolar aviso de expiración P2 (RN-27)
+    end
+  end
+
+  K_EXP -> E_CNJ : SELECT id, cliente_id WHERE CONFIRMADO AND fecha_entrega == hoy (sin lock previo)
+  loop <color:black>[por cada canje candidato (tx aislada por registro, sin strike)]</color>
+    critical <color:black>[transacción atómica · cliente -> canje SKIP LOCKED -> producto id ASC]</color>
+      K_EXP -> E_CLI : SELECT FOR UPDATE
+      K_EXP -> E_CNJ : SELECT FOR UPDATE SKIP LOCKED (revalidar CONFIRMADO)
+      K_EXP -> E_PRD : SELECT FOR UPDATE (id ASC) y liberar stock regular reservado
+      K_EXP -> E_MOV : INSERT MovimientoInventario (LIBERACION, sub_stock = REGULAR)
+      K_EXP -> E_PTS : puntos_actuales += puntos_descontados
+      K_EXP -> E_MP : INSERT MovimientoPuntos (DEVOLUCION_CANJE)
+      K_EXP -> K_MAIL : encolar aviso de canje expirado P2 (RN-16, RN-27)
       K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
-    else <color:black>[orden marcada revertida = true]</color>
-      K_EXP -> E_ORD : estado = CANCELADA_ADMIN (sin strike)
-      K_EXP -> E_PAG : estado = REVERTIDO
-      K_EXP -> E_PRD : liberar stock_reservado
     end
   end
 end
-K_EXP --> B_JOB -- : resumen expiración
+K_EXP --> B_JOB -- : resumen expiración (órdenes y canjes)
 
-== UC2 · Rescate de orden expirada el mismo día (RF-84) ==
-A -> B_ADM : Solicita rescatar orden expirada hoy
+== UC2 · Rescate de orden expirada el mismo día (RF-84, SM01, SM03) ==
+A -> B_ADM : Solicita rescatar orden expirada hoy (metodo_pago o FIADO)
 B_ADM -> K_RES ++ : rescatarOrden(ordenId, metodoPago)
-critical <color:black>[transacción atómica · lock_timeout=2s · mismo día CDMX]</color>
-  K_RES -> E_PRD : SELECT FOR UPDATE y validar stock_libre >= cantidad
-  alt <color:black>[stock libre suficiente]</color>
-    K_RES -> E_PRD : descontar stock libre
-    K_RES -> E_ORD : estado = ENTREGADA
-    K_RES -> E_PAG : actualizar Pago 1:1 (REVERTIDO -> PAGADO o FIADO)
-    K_RES -> K_STR ++ : revertirStrikePorRescate(clienteId, modalidad)
-    K_STR -> E_CS : -1 strike (desbloquea si baja del umbral)
-    K_STR -> E_MS : INSERT MovimientoStrikes (-1 RESCATE)
-    K_STR --> K_RES -- : estado strike actualizado
-    K_RES ->> K_MAIL : encolar correo de corrección P2 (RN-27)
-    K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
-    K_RES --> B_ADM : 200 OK (orden rescatada)
-  else <color:black>[sin stock libre]</color>
-    K_RES --> B_ADM : 409 STOCK_INSUFICIENTE
+critical <color:black>[transacción atómica · lock_timeout=2s · cliente -> orden -> producto id ASC]</color>
+  K_RES -> E_CLI : SELECT FOR UPDATE (validar correo_verificado y fiado_activo si FIADO)
+  K_RES -> E_ORD : SELECT FOR UPDATE y validar estado_orden == EXPIRADA y fecha == hoy (CDMX)
+  K_RES -> E_PRD : SELECT FOR UPDATE (id ASC) y validar stock_libre >= cantidad
+  opt <color:black>[stock libre suficiente]</color>
+    opt <color:black>[FIADO]</color>
+      K_RES -> E_EXC : validar límite excepción (o fallback ConfiguracionSistema)
+      K_RES -> E_CFG : fallback limite_fiado_general_centavos
+      K_RES -> E_MF : verificar adeudo + monto_centavos <= límite
+    end
+    opt <color:black>[CONTADO o FIADO dentro del límite]</color>
+      opt <color:black>[FIADO]</color>
+        K_RES -> E_MF : INSERT MovimientoFiado (CARGO)
+      end
+      K_RES -> E_PRD : descontar stock libre
+      K_RES -> E_MOV : INSERT MovimientoInventario (VENTA)
+      K_RES -> E_ORD : estado_orden = ENTREGADA
+      K_RES -> K_STR ++ : revertirStrikePorRescate(clienteId, modalidad)
+      K_STR -> E_CS : -1 strike (desbloquea si baja del umbral)
+      K_STR -> E_MS : INSERT MovimientoStrikes (REVERSION_RESCATE, -1)
+      K_STR --> K_RES -- : estado strike actualizado
+      alt <color:black>[CONTADO]</color>
+        K_RES -> E_PAG : UPDATE Pago 1:1 (REVERTIDO -> PAGADO, metodo_pago, pagado_en = NOW())
+        K_RES -> E_PTS : acreditar puntos en tx
+        K_RES -> E_MP : INSERT MovimientoPuntos (ABONO_COMPRA)
+        opt <color:black>[modalidad == COMPRA (RN-18: solo COMPRA rehabilita APARTADOS_PEDIDOS)]</color>
+          K_RES -> K_STR ++ : registrarProgresoRehab(clienteId, APARTADOS_PEDIDOS)
+          K_STR --> K_RES -- : progreso rehab actualizado (SM01/SM03)
+        end
+      else <color:black>[FIADO]</color>
+        K_RES -> E_PAG : UPDATE Pago 1:1 (REVERTIDO -> FIADO)
+      end
+      K_RES -> E_AUD : INSERT RegistroAuditoria (rescate)
+      K_RES -> K_MAIL : encolar correo de corrección / fiado P2 (RN-27)
+      K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+    end
   end
 end
-deactivate K_RES
+alt <color:black>[rescate completado]</color>
+  K_RES --> B_ADM : 200 OK (orden rescatada)
+else <color:black>[sin stock libre o fiado excede tope]</color>
+  K_RES --> B_ADM -- : 409 STOCK_INSUFICIENTE_RESCATE / TOPE_FIADO_EXCEDIDO
+end
 B_ADM --> A : Confirma rescate o muestra falta de stock
 
-== UC3 · Rehabilitación o ajuste manual de strikes (RF-86..88, RN-17, RN-18) ==
-A -> B_ADM : Ajusta strike o reactiva modalidad manualmente + motivo
-B_ADM -> K_STR ++ : ajustarOReactivarStrikes(clienteId, modalidad, accion, motivo)
-critical <color:black>[transacción atómica]</color>
-  K_STR -> E_CS : actualizar contador y progreso_rehab (= 0 si reactiva)
-  K_STR -> E_MS : INSERT MovimientoStrikes (AJUSTE_ADMIN / REACTIVACION)
-  K_STR -> E_AUD : INSERT RegistroAuditoria (motivo)
-  opt <color:black>[modalidad reactivada / desbloqueada]</color>
-    K_STR ->> K_MAIL : encolar correo de reactivación P2 (RN-27)
-    K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+== UC3 · Ajuste manual, desbloqueo y reinicio semestral de strikes (RF-86..88, RN-17, RN-18) ==
+A -> B_ADM : Ajusta strike, reactiva modalidad o ejecuta reinicio semestral + motivo
+B_ADM -> K_STR ++ : gestionarStrikes(clienteId, modalidad, accion, motivo)
+critical <color:black>[transacción atómica · lock_timeout=2s · cliente]</color>
+  alt <color:black>[reinicio semestral global (RF-88)]</color>
+    K_STR -> E_CS : resetear contadores, bloqueos y progreso_rehab a 0 (todos los clientes)
+    K_STR -> E_MS : INSERT MovimientoStrikes (REINICIO_SEMESTRAL, AMBAS)
+  else <color:black>[ajuste manual o desbloqueo por cliente (RF-87)]</color>
+    K_STR -> E_CLI : SELECT FOR UPDATE
+    K_STR -> E_CS : actualizar contador, bloqueo y progreso_rehab
+    K_STR -> E_MS : INSERT MovimientoStrikes (AJUSTE_ADMIN | DESBLOQUEO_REHAB)
+    opt <color:black>[alcanza limite_strikes o se desbloquea modalidad]</color>
+      K_STR -> K_MAIL : encolar correo bloqueo / reactivación P2 (RN-27)
+      K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+    end
   end
+  K_STR -> E_AUD : INSERT RegistroAuditoria (motivo obligatorio)
 end
 K_STR --> B_ADM -- : 200 OK (strikes actualizados)
 B_ADM --> A : Confirma cambio

@@ -17,32 +17,46 @@ control "Editar/sustituir orden pre-cobro" as K_PRE
 control "Cobrar al contado o fiar (RN-20)" as K_COB
 control "Liquidar o condonar adeudo fiado" as K_LIQ
 control "Revertir entrega o liquidación mismo día" as K_REV
-control "Actualizar strikes, bloqueo y rehab" as K_STR
+control "Actualizar strikes, bloqueo, rehab y reinicio" as K_STR
 control "Encolar correo RN-27 no bloqueante" as K_MAIL
+entity "Cliente" as E_CLI
+entity "ConfiguracionSistema" as E_CFG
 entity "Orden" as E_ORD
 entity "OrdenLinea" as E_LIN
 entity "Pago" as E_PAG
+entity "Producto" as E_PRD
+entity "CupoDemandaDia" as E_CUP
+entity "MovimientoInventario" as E_MOV
 entity "ExcepcionLimiteFiado" as E_EXC
 entity "MovimientoFiado" as E_MF
 entity "SaldoPuntos" as E_PTS
+entity "MovimientoPuntos" as E_MP
 entity "EmailOutbox" as E_OUT
 entity "RegistroAuditoria" as E_AUD
+participant "CorreoSMTP" as B_MAIL <<sistema>>
 
-== UC1 · Consulta de fiado y edición pre-cobro (RF-71, RF-72, RF-77) ==
+note over K_COB, K_LIQ : RF-73/78/79 cubren consultas y vistas de cobro/adeudos del mostrador y cliente.\nRN-18: solo órdenes COMPRA (no APARTADO/PEDIDO) suman rehabilitación de Apartados/Pedidos.\nEnvío SMTP físico corre en OutboxWorker (ref SD06).
+
+== UC1 · Consulta de fiado y edición pre-cobro (RF-71, RF-72, RF-77, RN-19) ==
 C -> B_CLI : Consulta sus adeudos fiados
 B_CLI -> K_CON ++ : listarFiadosPropios(clienteId)
 K_CON -> E_PAG : leer pagos en estado FIADO
-K_CON -> E_EXC : leer límite vigente (excepción o global)
+K_CON -> E_EXC : leer excepción de límite (si existe)
+K_CON -> E_CFG : fallback límite general fiado (si no hay excepción)
 K_CON --> B_CLI -- : adeudos y límite disponible (MXN)
 B_CLI --> C : Muestra estado de cuenta
 
-opt <color:black>[admin ajusta línea pre-cobro]</color>
-  A -> B_ADM : Edita/sustituye línea pre-cobro (mismo precio)
+opt <color:black>[admin edita o sustituye línea pre-cobro (sin tope app; requiere aceptación presencial si sustituye)]</color>
+  A -> B_ADM : Agregar/quitar/reducir o sustituir línea igual precio
   B_ADM -> K_PRE ++ : editarOrdenPreCobro(ordenId, cambio)
-  critical <color:black>[transacción atómica · antes del cobro]</color>
-    K_PRE -> E_ORD : validar estado CONFIRMADA
-    K_PRE -> E_LIN : sustituir línea y recalcular promoción
-    K_PRE -> E_PAG : actualizar monto PENDIENTE
+  critical <color:black>[transacción atómica · lock_timeout=2s · cliente -> orden -> producto id ASC]</color>
+    K_PRE -> E_CLI : SELECT FOR UPDATE
+    K_PRE -> E_ORD : SELECT FOR UPDATE y validar estado_orden == CONFIRMADA
+    K_PRE -> E_PAG : validar estado_pago == PENDIENTE
+    K_PRE -> E_PRD : SELECT FOR UPDATE (id ASC) y ajustar reserva si cambia producto/cantidad
+    K_PRE -> E_MOV : INSERT MovimientoInventario (RESERVA / LIBERACION)
+    K_PRE -> E_LIN : congelar producto_entregado_id, cogs_unitario_congelado, genera_puntos_congelado
+    K_PRE -> E_PAG : actualizar monto_centavos PENDIENTE
     K_PRE -> E_AUD : INSERT RegistroAuditoria
   end
   K_PRE --> B_ADM -- : 200 OK (orden actualizada)
@@ -50,68 +64,110 @@ opt <color:black>[admin ajusta línea pre-cobro]</color>
 end
 
 == UC2 · Cobro al contado o fiado en mostrador (RF-74, RF-75, RN-20, RF-86) ==
-A -> B_ADM : Confirma entrega y cobro (efectivo/tarjeta/transf o fiado)
-B_ADM -> K_COB ++ : cobrarOrden(ordenId, metodoPago)
-critical <color:black>[transacción atómica · orden global de bloqueo]</color>
-  alt <color:black>[cobro al contado]</color>
-    K_COB -> E_ORD : estado = ENTREGADA
-    K_COB -> E_PAG : estado = PAGADO, pagado_en = NOW()
-    K_COB -> E_PTS : acreditar puntos en tx
-    K_COB -> K_STR : sumar progreso rehab (RF-86)
+A -> B_ADM : Confirma entrega y cobro (metodo_pago o FIADO, Idempotency-Key)
+B_ADM -> K_COB ++ : cobrarOrden(ordenId, metodoPago, idempotencyKey)
+critical <color:black>[transacción atómica · lock_timeout=2s · cliente -> orden -> producto id ASC]</color>
+  K_COB -> E_CLI : SELECT FOR UPDATE (validar correo_verificado y fiado_activo si FIADO)
+  K_COB -> E_ORD : SELECT FOR UPDATE y validar estado_orden == CONFIRMADA
+  K_COB -> E_PAG : validar estado_pago == PENDIENTE
+  alt <color:black>[cobro al contado (EFECTIVO | TARJETA_TERMINAL | TRANSFERENCIA)]</color>
+    K_COB -> E_PRD : SELECT FOR UPDATE (id ASC) y descontar stock físico reservado
+    K_COB -> E_MOV : INSERT MovimientoInventario (VENTA)
+    K_COB -> E_ORD : estado_orden = ENTREGADA
+    K_COB -> E_PAG : estado_pago = PAGADO, metodo_pago, pagado_en = NOW()
+    K_COB -> E_PTS : actualizar puntos_actuales en tx
+    K_COB -> E_MP : INSERT MovimientoPuntos (ABONO_COMPRA, tasa congelada)
+    K_COB -> K_STR ++ : registrarProgresoRehab(clienteId, modalidad)
+    K_STR --> K_COB -- : progreso actualizado (ref SD05b)
   else <color:black>[venta fiada]</color>
-    K_COB -> E_EXC : validar adeudo + monto <= límite vigente MXN
-    break <color:black>[excede límite de fiado]</color>
-      K_COB --> B_ADM : 409 TOPE_FIADO_EXCEDIDO
+    K_COB -> E_EXC : leer límite excepción cliente (o fallback ConfiguracionSistema)
+    K_COB -> E_CFG : fallback limite_fiado_general_centavos
+    K_COB -> E_MF : sumar adeudo actual y validar adeudo + monto_centavos <= límite
+    opt <color:black>[dentro del límite de fiado]</color>
+      K_COB -> E_PRD : SELECT FOR UPDATE (id ASC) y descontar stock físico reservado
+      K_COB -> E_MOV : INSERT MovimientoInventario (VENTA)
+      K_COB -> E_ORD : estado_orden = ENTREGADA
+      K_COB -> E_PAG : estado_pago = FIADO (sin puntos ni rehab aún)
+      K_COB -> E_MF : INSERT MovimientoFiado (CARGO)
+      K_COB -> K_MAIL : encolar aviso cargo fiado P2 (RN-27)
+      K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
     end
-    K_COB -> E_ORD : estado = ENTREGADA
-    K_COB -> E_PAG : estado = FIADO (sin puntos ni rehab aún)
-    K_COB -> E_MF : INSERT MovimientoFiado (CARGO)
-    K_COB ->> K_MAIL : encolar aviso de cargo fiado P2 (RN-27)
-    K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
   end
 end
-K_COB --> B_ADM -- : 200 OK (cobro o fiado registrado)
-B_ADM --> A : Confirma entrega
+alt <color:black>[cobro o fiado registrado]</color>
+  K_COB --> B_ADM : 200 OK (entrega registrada)
+else <color:black>[excede límite de fiado o fiado inactivo]</color>
+  K_COB --> B_ADM -- : 409 TOPE_FIADO_EXCEDIDO
+end
+B_ADM --> A : Confirma entrega o error
 
 == UC3 · Liquidación o condonación de adeudo fiado (RF-80, RF-82, RN-26) ==
-A -> B_ADM : Liquida o condona adeudo fiado
-B_ADM -> K_LIQ ++ : cerrarFiado(pagoId, accion)
-critical <color:black>[transacción atómica · RN-26 correspondencia COGS]</color>
+A -> B_ADM : Liquida (metodo_pago) o condona adeudo fiado (+ motivo)
+B_ADM -> K_LIQ ++ : cerrarFiado(pagoId, accion, metodoPago, motivo)
+critical <color:black>[transacción atómica · lock_timeout=2s · cliente -> orden -> pago]</color>
+  K_LIQ -> E_CLI : SELECT FOR UPDATE
+  K_LIQ -> E_PAG : SELECT FOR UPDATE y validar estado_pago == FIADO
   alt <color:black>[liquidación]</color>
-    K_LIQ -> E_PAG : estado = PAGADO, pagado_en = NOW()
+    K_LIQ -> E_PAG : estado_pago = PAGADO, metodo_pago, pagado_en = NOW()
     K_LIQ -> E_MF : INSERT MovimientoFiado (LIQUIDACION)
-    K_LIQ -> E_PTS : acreditar puntos ahora (RN-26)
-    K_LIQ -> K_STR : sumar progreso rehab (RF-86)
-  else <color:black>[condonación]</color>
-    K_LIQ -> E_PAG : estado = CONDONADO, condonado_en = NOW()
+    K_LIQ -> E_PTS : actualizar puntos_actuales ahora (RN-26)
+    K_LIQ -> E_MP : INSERT MovimientoPuntos (ABONO_COMPRA)
+    K_LIQ -> K_STR ++ : registrarProgresoRehab(clienteId, modalidad)
+    K_STR --> K_LIQ -- : progreso actualizado (ref SD05b)
+  else <color:black>[condonación como incobrable (motivo obligatorio)]</color>
+    K_LIQ -> E_PAG : estado_pago = CONDONADO_INCOBRABLE, condonado_en = NOW(), motivo_condonacion
     K_LIQ -> E_MF : INSERT MovimientoFiado (CONDONACION)
+    K_LIQ -> E_AUD : INSERT RegistroAuditoria (motivo obligatorio)
   end
-  K_LIQ ->> K_MAIL : encolar aviso de movimiento fiado P2 (RN-27)
+  K_LIQ -> K_MAIL : encolar aviso movimiento fiado P2 (RN-27)
   K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
 end
 K_LIQ --> B_ADM -- : 200 OK (adeudo cerrado)
 B_ADM --> A : Confirma liquidación o condonación
 
-== UC4 · Reversa del mismo día (RF-76, RF-81, RN-15) ==
-A -> B_ADM : Revierte entrega/cobro o liquidación + motivo
+== UC4 · Reversa del mismo día: entrega (RF-76) o liquidación (RF-81) (RN-15, RN-21, RN-27, CA-05) ==
+A -> B_ADM : Revierte entrega/cobro o liquidación de fiado + motivo obligatorio
 B_ADM -> K_REV ++ : revertirMismoDia(id, tipo, motivo)
-critical <color:black>[transacción atómica · fecha == hoy America/Mexico_City]</color>
-  break <color:black>[fuera de ventana del mismo día]</color>
-    K_REV --> B_ADM : 409 FUERA_DE_VENTANA_MISMO_DIA
+critical <color:black>[transacción atómica · lock_timeout=2s · cliente -> orden -> producto id ASC -> cupo]</color>
+  K_REV -> E_CLI : SELECT FOR UPDATE
+  K_REV -> E_ORD : SELECT FOR UPDATE
+  K_REV -> E_PAG : SELECT FOR UPDATE
+  opt <color:black>[elegible para reversa del mismo día]</color>
+    alt <color:black>[RF-76 reversa entrega/cobro (modalidad != VENTA_DIRECTA y fecha entrega == hoy CDMX)]</color>
+      K_REV -> E_ORD : estado_orden = CONFIRMADA, revertida = true (sin strike al expirar)
+      K_REV -> E_PAG : estado_pago = PENDIENTE, pagado_en = NULL
+      loop <color:black>[por cada línea de la orden]</color>
+        alt <color:black>[línea con stock físico]</color>
+          K_REV -> E_PRD : SELECT FOR UPDATE (id ASC) y re-reservar stock físico
+          K_REV -> E_MOV : INSERT MovimientoInventario (RESERVA)
+        else <color:black>[línea bajo_demanda]</color>
+          K_REV -> E_CUP : re-reservar cupo_demanda_dia
+        end
+      end
+      opt <color:black>[era FIADO]</color>
+        K_REV -> E_MF : INSERT MovimientoFiado (REVERSA)
+      end
+    else <color:black>[RF-81 reversa liquidación fiado (origen_fue_fiado y pago.pagado_en == hoy CDMX)]</color>
+      K_REV -> E_PAG : estado_pago = FIADO, pagado_en = NULL (orden sigue ENTREGADA)
+      K_REV -> E_MF : INSERT MovimientoFiado (REVERSA)
+    end
+    opt <color:black>[había puntos o rehab acreditados]</color>
+      K_REV -> E_PTS : recalcular puntos y sobrantes (permite saldo neg temporal CA-05)
+      K_REV -> E_MP : INSERT MovimientoPuntos (REVERSA_ANULACION)
+      opt <color:black>[saldo_puntos < 0]</color>
+        K_REV -> K_MAIL : encolar alerta ESTATUS_PUNTOS_NEGATIVOS P2 (RN-27)
+        K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+      end
+      K_REV -> K_STR ++ : revertirProgresoRehab(clienteId, modalidad)
+      K_STR --> K_REV -- : progreso revertido
+    end
+    K_REV -> E_AUD : INSERT RegistroAuditoria (motivo obligatorio)
   end
-  alt <color:black>[reversa de entrega o cobro de orden]</color>
-    K_REV -> E_ORD : CONFIRMADA, revertida = true (sin strike al expirar)
-    K_REV -> E_PAG : estado = PENDIENTE (reversa fiado si aplicaba)
-    K_REV -> E_PTS : recalcular puntos (permite saldo neg temporal)
-    K_REV -> K_STR : revertir progreso rehab acreditado
-  else <color:black>[reversa de liquidación de fiado]</color>
-    K_REV -> E_PAG : estado = FIADO (orden sigue ENTREGADA)
-    K_REV -> E_MF : INSERT MovimientoFiado (REVERSA)
-    K_REV -> E_PTS : revertir puntos acreditados
-    K_REV -> K_STR : revertir progreso rehab
-  end
-  K_REV -> E_AUD : INSERT RegistroAuditoria (motivo)
 end
-K_REV --> B_ADM -- : 200 OK (reversa aplicada)
-B_ADM --> A : Confirma reversa
+alt <color:black>[reversa ejecutada]</color>
+  K_REV --> B_ADM : 200 OK (reversa aplicada)
+else <color:black>[fuera de mismo día o estado no elegible]</color>
+  K_REV --> B_ADM -- : 409 FUERA_DE_VENTANA_MISMO_DIA
+end
+B_ADM --> A : Confirma reversa o error
 @enduml

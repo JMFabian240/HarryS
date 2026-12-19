@@ -15,47 +15,63 @@ boundary "AdminRecompensasView" as B_ADM
 boundary "TareaOutboxYDepuracion" as B_JOB
 boundary "CorreoSMTP" as B_MAIL
 
-control "Consultar y marcar avisos" as K_AVI
+control "Consultar avisos públicos (es_global)" as K_AVIP
+control "Consultar y marcar avisos propios" as K_AVIC
 control "Crear o cancelar canje (1 activo)" as K_CNJ
 control "Entregar, sustituir o revertir canje" as K_OPE
 control "Gestionar recompensas y avisos manuales" as K_ADM
 control "Acreditar/recalcular puntos en tx" as K_PTS
 control "Encolar aviso RN-27 en tx" as K_ENC
 control "Despachar P1/P2 (SMTP__P1_RESERVE)" as K_WRK
-control "Depurar cuerpos P1, ARCO y 30 días" as K_DEP
+control "Depurar cuerpos P1, ARCO y correos" as K_DEP
 
+entity "Cliente" as E_CLI
+entity "ConfiguracionSistema" as E_CFG
+entity "HorarioDia" as E_HOR
+entity "VentanaEntrega" as E_VEN
 entity "SaldoPuntos" as E_SP
 entity "MovimientoPuntos" as E_MP
 entity "Recompensa" as E_REW
 entity "Canje" as E_CNJ
 entity "Producto" as E_PRD
+entity "MovimientoInventario" as E_MOV
 entity "AvisoInApp" as E_AVI
 entity "EmailOutbox" as E_OUT
 entity "EmailProveedorUso" as E_PROV
 entity "RegistroAuditoria" as E_AUD
 
 V --> B_AVI
+C --> B_AVI
 C --> B_CLI
 A --> B_ADM
 CR --> B_JOB
 
-B_AVI --> K_AVI : RF-103, 104
-K_AVI --> E_AVI
+B_AVI --> K_AVIP : RF-103 (solo lectura global)
+B_AVI --> K_AVIC : RF-104 (solo CLIENTE autenticado)
+K_AVIP --> E_AVI : es_global = true
+K_AVIC --> E_AVI : marcar leídos propios
 
 B_CLI --> K_CNJ : RF-96..98
+K_CNJ --> E_CLI : lock cliente
+K_CNJ --> E_CFG : max_unidades_por_producto_app
+K_CNJ --> E_HOR : L–V
+K_CNJ --> E_VEN : ventana sin cupo
 K_CNJ --> E_REW : activa
-K_CNJ --> E_SP : saldo >= costo
-K_CNJ --> E_PRD : stock regular (sin cupo)
+K_CNJ --> E_SP : saldo >= costo*cant (descuenta)
+K_CNJ --> E_PRD : stock regular (sin remate)
+K_CNJ --> E_MOV : RESERVA / LIBERACION
 K_CNJ --> E_CNJ : máx. 1 CONFIRMADO (sin correo)
 K_CNJ --> E_MP : CANJE / DEVOLUCION_CANJE
 
 B_ADM --> K_OPE : RF-99..102
 B_ADM --> K_ADM : RF-93..95, 105, 109
-K_OPE --> E_CNJ : recompensa_entregada_id (RN-24)
-K_OPE --> E_PRD : congela COGS
-K_OPE --> E_SP : diferencia puntos
-K_OPE --> E_MP : AJUSTE_SUSTITUCION
-K_OPE --> E_AVI
+K_OPE --> E_CLI : lock cliente
+K_OPE --> E_CNJ : recompensa_entregada_id / COGS (RN-24)
+K_OPE --> E_PRD : stock regular
+K_OPE --> E_MOV : CANJE / LIBERACION / DEVOLUCION
+K_OPE --> E_SP : diferencia / devolución puntos
+K_OPE --> E_MP : AJUSTE_SUSTITUCION / DEVOLUCION_CANJE
+K_OPE --> E_AVI : solo cancelación admin (RF-101)
 K_OPE --> K_ENC : solo cancelación admin
 K_OPE --> E_AUD
 
@@ -63,19 +79,24 @@ K_ADM --> E_REW
 K_ADM --> E_AVI
 K_ADM --> E_OUT : monitoreo cuotas
 K_ADM --> E_PROV
+K_ADM --> E_AUD
 
+K_PTS --> E_CLI : lock cliente
 K_PTS --> E_SP : saldo neg temporal
-K_PTS --> E_MP : ABONO / REVERSA
-K_PTS --> K_ENC : alerta saldo negativo
+K_PTS --> E_MP : ABONO_COMPRA / REVERSA_ANULACION
+K_PTS --> K_ENC : alerta saldo negativo P2
 
 K_ENC --> E_OUT : misma tx SQL
 B_JOB --> K_WRK : RF-108, 110
 B_JOB --> K_DEP : RF-111
 
-K_WRK --> E_OUT : 5 reintentos /backoff
-K_WRK --> E_PROV : cuota diaria/mensual
-K_WRK --> B_MAIL : prioridad P1 > P2
-K_WRK --> K_DEP : purga inmediata P1 y ARCO P2
+K_WRK --> E_CFG : depuracion_correos_dias
+K_WRK --> E_OUT : 4 esperas (1,5,15,15 min)
+K_WRK --> E_PROV : cuota/failover/PS-34
+K_WRK --> E_AVI : alerta admin 80% / 40%
+K_WRK --> B_MAIL : prioridad P1 > P2 (sin lock BD)
+K_WRK --> K_DEP : purga P1 (ENVIADO/EXPIRADO/FALLIDO) y ARCO
 
-K_DEP --> E_OUT : dest + cuerpo (ARCO/30d)
+K_DEP --> E_CFG : depuracion_correos_dias
+K_DEP --> E_OUT : dest + cuerpo (ARCO/retención)
 @enduml

@@ -18,20 +18,28 @@ control "Editar/sustituir orden pre-cobro" as K_PRE
 control "Cobrar al contado o fiar (RN-20)" as K_COB
 control "Liquidar o condonar adeudo fiado" as K_LIQ
 control "Revertir entrega o liquidación mismo día" as K_REV
-control "Expirar órdenes/canjes del día" as K_EXP
+control "Expirar órdenes y canjes del día" as K_EXP
 control "Rescatar orden expirada mismo día" as K_RES
-control "Actualizar strikes, bloqueo y rehab" as K_STR
+control "Actualizar strikes, bloqueo, rehab y reinicio" as K_STR
 control "Encolar correo RN-27 no bloqueante" as K_MAIL
 
+entity "Cliente" as E_CLI
+entity "ConfiguracionSistema" as E_CFG
+entity "HorarioDia" as E_HOR
+entity "PausaEmergencia" as E_PAU
 entity "Orden" as E_ORD
 entity "OrdenLinea" as E_LIN
+entity "Canje" as E_CNJ
 entity "Pago" as E_PAG
 entity "Producto" as E_PRD
+entity "CupoDemandaDia" as E_CUP
+entity "MovimientoInventario" as E_MOV
 entity "ExcepcionLimiteFiado" as E_EXC
 entity "MovimientoFiado" as E_MF
 entity "ContadorStrikes" as E_CS
 entity "MovimientoStrikes" as E_MS
 entity "SaldoPuntos" as E_PTS
+entity "MovimientoPuntos" as E_MP
 entity "EmailOutbox" as E_OUT
 entity "RegistroAuditoria" as E_AUD
 
@@ -42,58 +50,90 @@ CR --> B_JOB
 B_CLI --> K_CON : RF-77
 K_CON --> E_PAG
 K_CON --> E_EXC
+K_CON --> E_CFG : límite general fallback
 
-B_ADM --> K_PRE : RF-71, 72
-B_ADM --> K_COB : RF-74, 75
+B_ADM --> K_PRE : RF-71..73
+B_ADM --> K_COB : RF-74, 75, 78, 79
 B_ADM --> K_LIQ : RF-80, 82
 B_ADM --> K_REV : RF-76, 81
 B_ADM --> K_RES : RF-84
 B_ADM --> K_STR : RF-87, 88
 
-K_PRE --> E_ORD
-K_PRE --> E_LIN : igual precio / recalcula promo
-K_PRE --> E_PAG : actualiza monto
+K_PRE --> E_ORD : CONFIRMADA
+K_PRE --> E_LIN : congela producto/COGS/puntos
+K_PRE --> E_PAG : PENDIENTE actualiza monto
+K_PRE --> E_PRD : ajuste stock si cambia
+K_PRE --> E_MOV : RESERVA / LIBERACION
 K_PRE --> E_AUD
 
+K_COB --> E_CLI : verificado / fiado_activo
+K_COB --> E_CFG : límite general fallback
 K_COB --> E_ORD : ENTREGADA
 K_COB --> E_PAG : PAGADO o FIADO
+K_COB --> E_PRD : descontar stock físico
+K_COB --> E_MOV : VENTA
 K_COB --> E_EXC : validar límite MXN
-K_COB --> E_MF : CARGO si fiado
+K_COB --> E_MF : CARGO / suma adeudo
 K_COB --> E_PTS : puntos si contado
+K_COB --> E_MP : ABONO_COMPRA
 K_COB --> K_STR : rehab en tx (RF-86)
 K_COB --> K_MAIL : si fiado
 
-K_LIQ --> E_PAG : PAGADO o CONDONADO
+K_LIQ --> E_PAG : PAGADO o CONDONADO_INCOBRABLE
 K_LIQ --> E_MF : LIQUIDACION / CONDONACION
 K_LIQ --> E_PTS : solo al liquidar
+K_LIQ --> E_MP : ABONO_COMPRA
 K_LIQ --> K_STR : rehab en tx
+K_LIQ --> E_AUD : motivo condonación
 K_LIQ --> K_MAIL
 
 K_REV --> E_ORD : revertida = true
-K_REV --> E_PAG : PENDIENTE o FIADO
+K_REV --> E_PAG : PENDIENTE o FIADO (pagado_en=NULL)
+K_REV --> E_PRD : re-reservar stock físico
+K_REV --> E_CUP : re-reservar si bajo demanda
+K_REV --> E_MOV : RESERVA
 K_REV --> E_MF : REVERSA si fiado
 K_REV --> E_PTS : recalcula / saldo neg
+K_REV --> E_MP : REVERSA_ANULACION
 K_REV --> K_STR : revierte progreso
 K_REV --> E_AUD
+K_REV --> K_MAIL : ESTATUS_PUNTOS_NEGATIVOS P2
 
 B_JOB --> K_EXP : RF-83 (fecha == hoy)
-K_EXP --> E_ORD : EXPIRADA (no revertida)
+K_EXP --> E_CFG : expiracion_horas
+K_EXP --> E_HOR : cierre del día
+K_EXP --> E_PAU : suspende si activa
+K_EXP --> E_ORD : EXPIRADA / CANCELADA_ADMIN
+K_EXP --> E_CNJ : EXPIRADO (sin strike)
 K_EXP --> E_PAG : REVERTIDO
 K_EXP --> E_PRD : liberar stock
+K_EXP --> E_CUP : liberar cupo
+K_EXP --> E_MOV : LIBERACION
+K_EXP --> E_PTS : devolver puntos canje
+K_EXP --> E_MP : DEVOLUCION_CANJE
 K_EXP --> K_STR : +1 strike (RF-85)
 K_EXP --> K_MAIL
 
-K_RES --> E_PRD : 409 si falta stock libre
-K_RES --> E_ORD : ENTREGADA
-K_RES --> E_PAG : actualiza 1:1 REVERTIDO
-K_RES --> K_STR : -1 strike (puede desbloquear)
-K_RES --> K_MAIL : corrección
+K_RES --> E_CLI : lock / verificado / fiado
+K_RES --> E_CFG : límite fiado general
+K_RES --> E_PRD : 409 STOCK_INSUFICIENTE_RESCATE
+K_RES --> E_MOV : VENTA
+K_RES --> E_ORD : EXPIRADA -> ENTREGADA
+K_RES --> E_PAG : 1:1 REVERTIDO -> PAGADO/FIADO
+K_RES --> E_EXC : tope si fiado
+K_RES --> E_MF : CARGO si fiado
+K_RES --> E_PTS : puntos si contado
+K_RES --> E_MP : ABONO_COMPRA
+K_RES --> K_STR : REVERSION_RESCATE (-1)
+K_RES --> E_AUD
+K_RES --> K_MAIL : corrección / fiado
 
+K_STR --> E_CLI : lock cliente
 K_STR --> E_CS
-K_STR --> E_MS
+K_STR --> E_MS : tipos ck_mov_strikes_tipo
 K_STR --> E_AUD
-K_STR --> K_MAIL : bloqueo / reactivación
+K_STR --> K_MAIL : bloqueo / desbloqueo P2
 
 K_MAIL --> E_OUT
-K_MAIL --> B_MAIL : no bloqueante
+K_MAIL --> B_MAIL : despacho asíncrono SD06
 @enduml

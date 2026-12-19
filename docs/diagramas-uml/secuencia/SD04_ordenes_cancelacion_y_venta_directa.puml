@@ -21,108 +21,200 @@ control "Cancelar orden propia sin strike" as K_CANC
 control "Buscar orden o canje por código/nombre" as K_BUS
 control "Registrar venta directa presencial" as K_VD
 control "Anular venta directa del mismo día" as K_ANUL
+control "Encolar correo RN-27 no bloqueante" as K_MAIL
+entity "Cliente" as E_CLI
 entity "ConfiguracionSistema" as E_CFG
+entity "HorarioDia" as E_HOR
+entity "DiaInhabil" as E_INH
+entity "PausaEmergencia" as E_PAU
 entity "VentanaEntrega" as E_VEN
 entity "ContadorStrikes" as E_STR
+entity "MovimientoStrikes" as E_MS
 entity "Producto" as E_PRD
+entity "RemateConfig" as E_REM
 entity "CupoDemandaDia" as E_CUP
 entity "Orden" as E_ORD
 entity "OrdenLinea" as E_LIN
 entity "Pago" as E_PAG
+entity "Canje" as E_CNJ
+entity "ExcepcionLimiteFiado" as E_EXC
+entity "MovimientoFiado" as E_MF
+entity "SaldoPuntos" as E_SP
+entity "MovimientoPuntos" as E_MP
 entity "MovimientoInventario" as E_MOV
+entity "EmailOutbox" as E_OUT
 entity "RegistroAuditoria" as E_AUD
+participant "CorreoSMTP" as B_MAIL <<sistema>>
 
-note over K_CONF : RN-23 / RN-27: No se envía correo comprobante al confirmar orden ni venta directa.\nEl código corto Base32 de 6 chars vive solo en la PWA.
+note over K_CONF : RN-23 / RN-27: No se envía correo comprobante al confirmar orden ni venta directa.\nCódigo corto Base32 (6 chars) solo en PWA (cacheable offline RF-64). Importes en total_centavos (MXN).\nRF-69: descartar borrador de venta directa ocurre solo en cliente sin tocar BD.
 
-== UC1 · Carrito y confirmación atómica de orden (RF-62, RF-63, CA-01, RN-11) ==
+== UC1 · Carrito y confirmación atómica de orden (RF-62, RF-63, CA-01, RN-03, RN-04, RN-07, RN-11, PS-16, PS-37) ==
 C -> B_CAR : Agrega/ajusta línea (regular o remate)
 B_CAR -> K_CAR ++ : actualizarLineaCarrito(productoId, cantidad, esRemate)
-K_CAR -> E_CFG : leer max_unidades_app por producto
+K_CAR -> E_CFG : leer max_unidades_por_producto_app
 K_CAR -> E_PRD : validar disponibilidad regular o remate
-K_CAR --> B_CAR -- : carrito actualizado (precios MXN estimados)
+K_CAR -> E_REM : validar remate activo vigente
+K_CAR --> B_CAR -- : carrito actualizado (precios estimados)
 
-C -> B_CAR : Confirma orden (ventanaId, fechaEntrega, lineas)
-B_CAR -> K_VAL ++ : confirmarOrden(clienteId, dto)
-critical <color:black>[transacción atómica · lock_timeout=2s · orden global: cliente -> ventana -> producto id ASC -> cupo]</color>
-  K_VAL -> E_CFG : validar <= max_ordenes_activas
-  K_VAL -> E_STR : bloquear cliente y validar sin bloqueo en modalidad
-  K_VAL -> E_VEN : bloquear y validar ventana abierta antes de corte y cupo
-  K_VAL -> E_PRD : SELECT FOR UPDATE (ORDER BY id ASC)
-  K_VAL -> E_CUP : bloquear y validar cupo si incluye producto bajo demanda
-  alt <color:black>[validaciones OK]</color>
+C -> B_CAR : Confirma orden (ventanaId, fechaEntrega, items, Idempotency-Key)
+B_CAR -> K_VAL ++ : confirmarOrden(clienteId, dto, idempotencyKey)
+critical <color:black>[transacción atómica · lock_timeout=2s · cliente -> ventana -> orden -> producto id ASC -> cupo]</color>
+  K_VAL -> E_CLI : SELECT FOR UPDATE y validar correo_verificado == true
+  K_VAL -> E_VEN : SELECT FOR UPDATE (abierta, antes de corte, cupo disponible)
+  K_VAL -> E_CFG : leer max_ordenes_activas_cliente, max_unidades_por_producto_app y excepcion_viernes_activa
+  K_VAL -> E_HOR : validar día hábil L–V (sábado/domingo bloqueados)
+  K_VAL -> E_INH : validar fecha no inhábil
+  K_VAL -> E_PAU : validar sin pausa de emergencia activa
+  K_VAL -> E_ORD : contar órdenes CONFIRMADA activas <= max_ordenes_activas_cliente
+  K_VAL -> E_PRD : SELECT FOR UPDATE (ORDER BY id ASC) + validar suma regular+remate <= tope RN-07
+  K_VAL -> E_REM : revalidar precio/promo/vigencia de líneas remate (PS-16)
+  K_VAL -> K_VAL : clasificar modalidad determinísticamente (Compra | Apartado | Pedido) + es_del_dia
+  K_VAL -> E_STR : validar sin bloqueo en la modalidad clasificada
+  opt <color:black>[incluye línea bajo_demanda (es_del_dia && permite_pedidos_demanda && modalidad == PEDIDO, RN-11)]</color>
+    K_VAL -> E_CUP : SELECT FOR UPDATE y validar cupo disponible
+  end
+  opt <color:black>[validaciones OK]</color>
     K_VAL -> K_CONF ++ : persistirOrden(clienteId, dto)
-    K_CONF -> E_ORD : INSERT Orden (CONFIRMADA, codigo_corto Base32 único, snapshot modalidad)
+    K_CONF -> E_ORD : INSERT Orden (CONFIRMADA, codigo_corto Base32 único, total_centavos)
     K_CONF -> E_LIN : INSERT OrdenLinea (congela precio, promo, COGS promedio, tasa puntos)
-    K_CONF -> E_PAG : INSERT Pago (1:1, estado = PENDIENTE)
+    K_CONF -> E_PAG : INSERT Pago (1:1, estado_pago = PENDIENTE, monto_centavos)
     loop <color:black>[por cada línea de la orden]</color>
       alt <color:black>[producto con stock físico]</color>
         K_CONF -> E_PRD : incrementar stock_reservado (regular o remate)
-        K_CONF -> E_MOV : INSERT MovimientoInventario (RESERVA)
-      else <color:black>[pedido bajo demanda (producto del día)]</color>
+        K_CONF -> E_MOV : INSERT MovimientoInventario (RESERVA, REGULAR | REMATE)
+      else <color:black>[pedido bajo demanda (es_del_dia)]</color>
         K_CONF -> E_CUP : incrementar cupo_demanda_dia consumido (sin reservar stock hoy)
       end
     end
-    K_CONF --> K_VAL -- : orden creada {codigo_corto, gracia_hasta}
-    K_VAL --> B_CAR : 201 Created {codigo_corto, modalidad, total_mxn, gracia_hasta}
-  else <color:black>[corte vencido, bloqueo strikes, cupo lleno o stock insuficiente]</color>
-    K_VAL --> B_CAR -- : 409 Conflict (STOCK_INSUFICIENTE | CUPO_LLENO | MODALIDAD_BLOQUEADA | FUERA_DE_CORTE)
+    K_CONF --> K_VAL -- : orden creada {codigo_corto, modalidad, total_centavos, gracia_hasta}
   end
+end
+alt <color:black>[orden creada]</color>
+  K_VAL --> B_CAR : 201 Created {codigo_corto, modalidad, total_centavos, gracia_hasta}
+else <color:black>[conflicto de corte, tope, bloqueo, cupo o stock]</color>
+  K_VAL --> B_CAR -- : 409 Conflict (STOCK_INSUFICIENTE | CUPO_LLENO | MODALIDAD_BLOQUEADA | FUERA_DE_CORTE | TOPE_UNIDADES)
 end
 B_CAR --> C : Muestra comprobante con código corto (o error 409)
 
-== UC2 · Consulta y cancelación por cliente sin strike (RF-64..66) ==
+== UC2 · Consulta (RF-64, RF-65) y cancelación por cliente sin strike (RF-66, anti-IDOR) ==
 C -> B_ORD : Consulta órdenes o solicita cancelar orden propia
 alt <color:black>[consulta]</color>
   B_ORD -> K_CON ++ : listarOrdenes(clienteId)
-  K_CON -> E_ORD : leer órdenes activas/historial
+  K_CON -> E_ORD : leer órdenes propias activas/historial
   K_CON -> E_LIN : leer líneas congeladas
-  K_CON --> B_ORD -- : 200 OK (incluye códigos cortos activos)
-else <color:black>[cancelación dentro de plazo, gracia o reprogramación]</color>
-  B_ORD -> K_CANC ++ : cancelarOrdenCliente(ordenId)
-  critical <color:black>[transacción atómica · sin strike]</color>
-    K_CANC -> E_ORD : validar estado CONFIRMADA y plazo permitido
-    K_CANC -> E_ORD : estado = CANCELADA_CLIENTE
-    K_CANC -> E_PAG : estado = REVERTIDO
-    K_CANC -> E_PRD : liberar stock_reservado (si reservó físico)
-    K_CANC -> E_CUP : liberar cupo_demanda_dia (si bajo demanda)
-    K_CANC -> E_MOV : INSERT MovimientoInventario (LIBERACION)
+  K_CON --> B_ORD -- : 200 OK (incluye códigos cortos activos para caché PWA)
+else <color:black>[cancelación por cliente]</color>
+  B_ORD -> K_CANC ++ : cancelarOrdenCliente(clienteId, ordenId)
+  critical <color:black>[transacción atómica · lock_timeout=2s · cliente -> orden -> producto id ASC -> cupo]</color>
+    K_CANC -> E_CLI : SELECT FOR UPDATE
+    K_CANC -> E_ORD : SELECT FOR UPDATE verificando pertenencia (anti-IDOR) y plazo/gracia/reprogramada
+    opt <color:black>[pertenece al cliente, CONFIRMADA y en plazo permitido]</color>
+      K_CANC -> E_ORD : estado_orden = CANCELADA_CLIENTE (sin strike)
+      K_CANC -> E_PAG : estado_pago = REVERTIDO
+      loop <color:black>[por cada línea de la orden]</color>
+        alt <color:black>[línea con stock físico]</color>
+          K_CANC -> E_PRD : liberar stock_reservado / stock_remate_reservado
+          K_CANC -> E_MOV : INSERT MovimientoInventario (LIBERACION)
+        else <color:black>[línea bajo_demanda sin reserva física]</color>
+          K_CANC -> E_CUP : liberar cupo_demanda_dia
+        end
+      end
+    end
   end
-  K_CANC --> B_ORD -- : 200 OK (orden cancelada sin strike)
+  alt <color:black>[cancelada]</color>
+    K_CANC --> B_ORD : 200 OK (cancelada sin strike)
+  else <color:black>[no encontrada o ajena]</color>
+    K_CANC --> B_ORD : 404 Not Found
+  else <color:black>[fuera de plazo / gracia vencida]</color>
+    K_CANC --> B_ORD -- : 409 CANCELACION_FUERA_DE_PLAZO
+  end
 end
 B_ORD --> C : Actualiza vista de órdenes
 
-== UC3 · Búsqueda, venta directa y anulación del mismo día (RF-67, RF-68, RF-70, RN-15) ==
+== UC3 · Búsqueda, venta directa y anulación del mismo día (RF-67..70, RN-15, RN-18, RN-20, RN-21, RN-27, CA-05) ==
 A -> B_ADM : Busca por código corto o nombre/username
 B_ADM -> K_BUS ++ : buscarCompromiso(criterio)
-K_BUS -> E_ORD : consultar orden/canje activo
+K_BUS -> E_CLI : buscar por nombre o username
+K_BUS -> E_ORD : consultar orden activa
+K_BUS -> E_CNJ : consultar canje activo
 K_BUS --> B_ADM -- : resultado encontrado
 
-alt <color:black>[venta directa presencial (sin tope de 5 unidades)]</color>
-  A -> B_ADM : Registra venta directa (lineas, metodoPago o fiado)
-  B_ADM -> K_VD ++ : registrarVentaDirecta(dto)
-  critical <color:black>[transacción atómica · CA-01]</color>
-    K_VD -> E_PRD : SELECT FOR UPDATE (id ASC) y descontar stock físico
-    K_VD -> E_ORD : INSERT Orden (ENTREGADA)
-    K_VD -> E_LIN : INSERT OrdenLinea (snapshot precio/COGS/promo)
-    K_VD -> E_PAG : INSERT Pago (PAGADO o FIADO)
-    K_VD -> E_MOV : INSERT MovimientoInventario (VENTA)
+alt <color:black>[venta directa presencial (sin tope app, Idempotency-Key)]</color>
+  A -> B_ADM : Registra venta directa (cliente opcional, líneas, método o FIADO)
+  B_ADM -> K_VD ++ : registrarVentaDirecta(dto, idempotencyKey)
+  critical <color:black>[transacción atómica · lock_timeout=2s · cliente (si aplica) -> orden -> producto id ASC]</color>
+    opt <color:black>[cliente registrado]</color>
+      K_VD -> E_CLI : SELECT FOR UPDATE (verificar correo_verificado y fiado_activo si FIADO)
+    end
+    opt <color:black>[solicita FIADO]</color>
+      K_VD -> E_CFG : fallback limite_fiado_general_centavos (si no hay excepción)
+      K_VD -> E_EXC : validar límite vigente MXN (excepción o ConfiguracionSistema)
+      K_VD -> E_MF : verificar adeudo actual + monto_centavos <= límite
+    end
+    opt <color:black>[validaciones OK]</color>
+      K_VD -> E_PRD : SELECT FOR UPDATE (ORDER BY id ASC) y descontar stock físico
+      K_VD -> E_ORD : INSERT Orden (modalidad = VENTA_DIRECTA, estado_orden = ENTREGADA, total_centavos)
+      K_VD -> E_LIN : INSERT OrdenLinea (snapshot precio/COGS/tasa)
+      K_VD -> E_MOV : INSERT MovimientoInventario (VENTA)
+      alt <color:black>[CONTADO]</color>
+        K_VD -> E_PAG : INSERT Pago (estado_pago = PAGADO, metodo_pago, pagado_en = NOW())
+        opt <color:black>[cliente registrado]</color>
+          K_VD -> E_SP : acreditar puntos en tx
+          K_VD -> E_MP : INSERT MovimientoPuntos (ABONO_COMPRA)
+          K_VD -> E_STR : +1 rehab en paralelo (Compras y Apartados/Pedidos, RN-18)
+          K_VD -> E_MS : INSERT MovimientoStrikes (PROGRESO_REHAB / DESBLOQUEO_REHAB)
+          opt <color:black>[modalidad desbloqueada]</color>
+            K_VD -> K_MAIL : encolar correo reactivación P2 (RN-27)
+            K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+          end
+        end
+      else <color:black>[FIADO (prohibido para público general)]</color>
+        K_VD -> E_PAG : INSERT Pago (estado_pago = FIADO, sin puntos ni rehab aún)
+        K_VD -> E_MF : INSERT MovimientoFiado (CARGO)
+        K_VD -> K_MAIL : encolar aviso cargo fiado P2 (RN-27)
+        K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+      end
+    end
   end
-  K_VD --> B_ADM -- : 201 Created (venta registrada)
+  alt <color:black>[venta creada]</color>
+    K_VD --> B_ADM : 201 Created (venta registrada)
+  else <color:black>[tope fiado, público general o stock insuficiente]</color>
+    K_VD --> B_ADM -- : 409 Conflict (TOPE_FIADO_EXCEDIDO | STOCK_INSUFICIENTE | FIADO_NO_PERMITIDO)
+  end
 else <color:black>[anular venta directa del mismo día (America/Mexico_City)]</color>
   A -> B_ADM : Anula venta directa + motivo obligatorio
   B_ADM -> K_ANUL ++ : anularVentaDirecta(ordenId, motivo)
-  critical <color:black>[transacción atómica · mismo día calendario]</color>
-    K_ANUL -> E_ORD : validar fecha == hoy (CDMX)
-    break <color:black>[fuera de ventana del mismo día]</color>
-      K_ANUL --> B_ADM : 409 FUERA_DE_VENTANA_MISMO_DIA
+  critical <color:black>[transacción atómica · lock_timeout=2s · cliente (si aplica) -> orden -> producto id ASC]</color>
+    opt <color:black>[venta asociada a cliente registrado]</color>
+      K_ANUL -> E_CLI : SELECT FOR UPDATE
     end
-    K_ANUL -> E_ORD : estado = ANULADA
-    K_ANUL -> E_PAG : estado = REVERTIDO
-    K_ANUL -> E_PRD : restablecer stock físico
-    K_ANUL -> E_MOV : INSERT MovimientoInventario (DEVOLUCION)
-    K_ANUL -> E_AUD : INSERT RegistroAuditoria (motivo)
+    K_ANUL -> E_ORD : SELECT FOR UPDATE y validar modalidad == VENTA_DIRECTA, ENTREGADA y fecha == hoy (CDMX)
+    opt <color:black>[elegible para anulación]</color>
+      K_ANUL -> E_ORD : estado_orden = ANULADA
+      K_ANUL -> E_PAG : estado_pago = REVERTIDO (pagado_en = NULL)
+      K_ANUL -> E_PRD : SELECT FOR UPDATE (id ASC) y restablecer stock físico
+      K_ANUL -> E_MOV : INSERT MovimientoInventario (DEVOLUCION)
+      opt <color:black>[era FIADO]</color>
+        K_ANUL -> E_MF : INSERT MovimientoFiado (REVERSA)
+      end
+      opt <color:black>[había puntos o rehab acreditados]</color>
+        K_ANUL -> E_SP : revertir puntos y sobrantes (permite saldo neg temporal CA-05)
+        K_ANUL -> E_MP : INSERT MovimientoPuntos (REVERSA_ANULACION)
+        opt <color:black>[saldo_puntos < 0]</color>
+          K_ANUL -> K_MAIL : encolar alerta ESTATUS_PUNTOS_NEGATIVOS P2 (RN-27)
+          K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+        end
+        K_ANUL -> E_STR : revertir progreso rehab acreditado
+        K_ANUL -> E_MS : INSERT MovimientoStrikes (AJUSTE_ADMIN)
+      end
+      K_ANUL -> E_AUD : INSERT RegistroAuditoria (motivo obligatorio)
+    end
   end
-  K_ANUL --> B_ADM -- : 200 OK (venta anulada)
+  alt <color:black>[anulada]</color>
+    K_ANUL --> B_ADM : 200 OK (venta anulada)
+  else <color:black>[fuera de mismo día o estado inválido]</color>
+    K_ANUL --> B_ADM -- : 409 FUERA_DE_VENTANA_MISMO_DIA
+  end
 end
 B_ADM --> A : Confirma operación en mostrador
 @enduml

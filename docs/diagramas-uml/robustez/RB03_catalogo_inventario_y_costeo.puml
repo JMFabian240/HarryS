@@ -16,7 +16,7 @@ control "Leer catálogo offline con fecha" as K_OFF
 control "Gestionar categorías, productos e insumos" as K_CRUD
 control "Registrar entrada paquete/mix o del día" as K_ENT
 control "Calcular costo promedio ponderado" as K_CPP
-control "Configurar remate único activo" as K_REM
+control "Configurar/gestionar remate único activo" as K_REM
 control "Registrar ajuste, merma o autoconsumo" as K_BAJ
 control "Evaluar alertas de stock bajo" as K_ALR
 control "Registrar movimiento y auditoría" as K_MOV
@@ -26,6 +26,7 @@ entity "Producto" as E_PRD
 entity "RemateConfig" as E_REM
 entity "Insumo" as E_INS
 entity "ProductoInsumo" as E_PI
+entity "CupoDemandaDia" as E_CUP
 entity "EntradaSurtido" as E_ES
 entity "MovimientoInventario" as E_MOV
 entity "RegistroAuditoria" as E_AUD
@@ -42,29 +43,33 @@ K_CAT --> E_REM
 B_PWA --> K_OFF
 K_OFF --> E_PRD : actualizado el [fecha/hora]
 
-B_ADM --> K_CRUD : RF-42..51
+B_ADM --> K_CRUD : RF-42..51 (WebP <= 3 MB)
 B_ADM --> K_ENT : RF-52..54
 B_ADM --> K_REM : RF-55..57
 B_ADM --> K_BAJ : RF-58..60
 B_ADM --> K_ALR : RF-61
 
 K_CRUD --> E_CAT
-K_CRUD --> E_PRD : WebP sin EXIF
+K_CRUD --> E_PRD : WebP sin EXIF (PS-24/25)
 K_CRUD --> E_INS
 K_CRUD --> E_PI
+K_CRUD --> K_MOV : auditar cambios
 
-K_ENT --> E_ES : PAQUETE / MIX
-K_ENT --> E_PI : descuenta insumos
-K_ENT --> E_INS : aviso faltante no bloqueante
-K_ENT --> K_CPP
+K_ENT --> E_ES : solo PAQUETE / MIX
+K_ENT --> E_PI : vínculo ProductoInsumo
+K_ENT --> E_INS : entrada o descuento (no bloquea)
+K_ENT --> E_CUP : reserva bajo demanda
+K_ENT --> K_CPP : prorrateo si MIX
 K_CPP --> E_PRD
+K_CPP --> E_INS : costo promedio insumo
 K_CPP --> K_MOV
 
 K_REM --> E_REM : máx. 1 activa/producto
-K_REM --> E_PRD : sub-stock remate
+K_REM --> E_PRD : sub-stock remate / promo
+K_REM --> K_MOV : movimiento + auditoría
 
-K_BAJ --> E_PRD : motivo obligatorio
-K_BAJ --> E_INS
+K_BAJ --> E_PRD : +/- ajuste y motivo
+K_BAJ --> E_INS : es_consumible_menor
 K_BAJ --> K_MOV
 
 K_ALR --> E_PRD : stock_libre <= umbral

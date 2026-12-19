@@ -6,7 +6,7 @@ skinparam ParticipantPadding 12
 skinparam BoxPadding 8
 hide footbox
 autonumber
-title SD06 · Puntos, Canjes, Avisos In-App y Outbox SMTP (RF-96..111, RN-24, RN-27)
+title SD06 · Puntos, Canjes, Recompensas, Avisos In-App y Outbox SMTP (RF-89..111, RN-24, RN-27)
 
 actor "Visitante" as V
 actor "Cliente" as C
@@ -16,104 +16,184 @@ boundary "AvisosView" as B_AVI
 boundary "FidelidadCanjesView" as B_CLI
 boundary "AdminRecompensasView" as B_ADM
 boundary "TareaOutboxYDepuracion" as B_JOB
-control "Consultar y marcar avisos" as K_AVI
+control "Consultar avisos públicos (es_global)" as K_AVIP
+control "Consultar y marcar avisos propios" as K_AVIC
 control "Crear o cancelar canje (1 activo)" as K_CNJ
 control "Entregar, sustituir o revertir canje" as K_OPE
+control "Gestionar recompensas y avisos manuales" as K_ADM
+control "Acreditar/recalcular puntos en tx" as K_PTS
 control "Encolar aviso RN-27 en tx" as K_ENC
 control "Despachar P1/P2 (SMTP__P1_RESERVE)" as K_WRK
-control "Depurar cuerpos P1, ARCO y 30 días" as K_DEP
+control "Depurar cuerpos P1, ARCO y correos" as K_DEP
+entity "Cliente" as E_CLI
+entity "ConfiguracionSistema" as E_CFG
+entity "HorarioDia" as E_HOR
+entity "VentanaEntrega" as E_VEN
 entity "SaldoPuntos" as E_SP
 entity "MovimientoPuntos" as E_MP
 entity "Recompensa" as E_REW
 entity "Canje" as E_CNJ
 entity "Producto" as E_PRD
+entity "MovimientoInventario" as E_MOV
 entity "AvisoInApp" as E_AVI
 entity "EmailOutbox" as E_OUT
 entity "EmailProveedorUso" as E_PROV
 entity "RegistroAuditoria" as E_AUD
 participant "CorreoSMTP" as B_MAIL <<sistema>>
 
-note over K_CNJ : RN-23 / RN-27: Crear canje NO envía correo comprobante.\nSolo cancelación administrativa o alerta de saldo negativo encola P2.
+note over K_CNJ, K_WRK : RN-23 / RN-27: Crear canje NO envía correo comprobante (código cacheable offline RF-97).\nSí encolan P2: día inhábil, pausa, reprogramación, cancelación admin, expiración y saldo negativo.\nReinicio de cuotas SMTP y retención evaluados en America/Mexico_City.
 
-== UC1 · Avisos in-app y creación/cancelación de canje (RF-96..98, RF-103, RF-104) ==
-V -> B_AVI : Consulta o marca avisos leídos
-B_AVI -> K_AVI ++ : gestionarAvisos(filtro)
-K_AVI -> E_AVI : leer o marcar leídos
-K_AVI --> B_AVI -- : lista de avisos
-B_AVI --> V : Muestra avisos
+== UC1 · Avisos in-app (RBAC) y creación/cancelación de canje (RF-96..98, RF-103, RF-104) ==
+alt <color:black>[visitante consulta avisos públicos (RF-103)]</color>
+  V -> B_AVI : Consulta avisos públicos
+  B_AVI -> K_AVIP ++ : listarAvisosPublicos()
+  K_AVIP -> E_AVI : SELECT WHERE es_global = true
+  K_AVIP --> B_AVI -- : lista pública (solo lectura)
+  B_AVI --> V : Muestra avisos globales
+else <color:black>[cliente autenticado consulta o marca propios (RF-104)]</color>
+  C -> B_AVI : Consulta o marca aviso propio como leído
+  B_AVI -> K_AVIC ++ : gestionarAvisosPropios(clienteId, avisoId)
+  K_AVIC -> E_AVI : SELECT / UPDATE leido = true WHERE usuario_id = @uid
+  K_AVIC --> B_AVI -- : 200 OK
+  B_AVI --> C : Actualiza avisos propios
+end
 
-C -> B_CLI : Solicita crear o cancelar canje
+C -> B_CLI : Solicita crear o cancelar canje propio
 B_CLI -> K_CNJ ++ : operarCanjeCliente(clienteId, dto)
-critical <color:black>[transacción atómica · lock_timeout=2s · máx. 1 CONFIRMADO por cliente]</color>
-  alt <color:black>[crear canje]</color>
-    K_CNJ -> E_REW : validar recompensa activa
-    K_CNJ -> E_SP : bloquear cliente y validar saldo >= costo_puntos
-    K_CNJ -> E_PRD : reservar stock regular (sin cupo ni remate)
-    K_CNJ -> E_CNJ : INSERT Canje (CONFIRMADO, codigo_corto Base32 único)
-    K_CNJ -> E_MP : INSERT MovimientoPuntos (CANJE)
+critical <color:black>[transacción atómica · lock_timeout=2s · cliente -> ventana -> canje -> producto id ASC]</color>
+  K_CNJ -> E_CLI : SELECT FOR UPDATE (anti-IDOR)
+  alt <color:black>[crear canje (máx. 1 CONFIRMADO · ux_canje_activo_cliente)]</color>
+    K_CNJ -> E_CFG : leer max_unidades_por_producto_app (RN-07)
+    K_CNJ -> E_HOR : validar día hábil L–V
+    K_CNJ -> E_VEN : validar ventana válida (sin consumir cupo)
+    K_CNJ -> E_REW : validar recompensa activa y costo_puntos * cantidad
+    K_CNJ -> E_SP : validar puntos_actuales >= 0 y >= costo_puntos * cantidad
+    K_CNJ -> E_PRD : SELECT FOR UPDATE (id ASC) y validar stock_regular_libre (sin remate)
+    opt <color:black>[validaciones OK]</color>
+      K_CNJ -> E_SP : puntos_actuales -= costo_puntos * cantidad
+      K_CNJ -> E_PRD : incrementar stock_reservado regular
+      K_CNJ -> E_CNJ : INSERT Canje (CONFIRMADO, codigo_corto Base32 único)
+      K_CNJ -> E_MP : INSERT MovimientoPuntos (CANJE)
+      K_CNJ -> E_MOV : INSERT MovimientoInventario (RESERVA, sub_stock = REGULAR)
+    end
   else <color:black>[cancelar canje propio]</color>
-    K_CNJ -> E_CNJ : estado = CANCELADO_CLIENTE
-    K_CNJ -> E_PRD : liberar stock regular
-    K_CNJ -> E_MP : INSERT MovimientoPuntos (DEVOLUCION_CANJE)
+    K_CNJ -> E_CNJ : SELECT FOR UPDATE (verificar pertenencia y estado CONFIRMADO)
+    opt <color:black>[elegible para cancelar]</color>
+      K_CNJ -> E_CNJ : estado_canje = CANCELADO_CLIENTE
+      K_CNJ -> E_PRD : liberar stock_reservado regular
+      K_CNJ -> E_SP : puntos_actuales += puntos_descontados
+      K_CNJ -> E_MP : INSERT MovimientoPuntos (DEVOLUCION_CANJE)
+      K_CNJ -> E_MOV : INSERT MovimientoInventario (LIBERACION, sub_stock = REGULAR)
+    end
   end
 end
-K_CNJ --> B_CLI -- : 200/201 OK (sin envío de correo)
+alt <color:black>[operación OK]</color>
+  K_CNJ --> B_CLI : 200/201 OK (sin correo comprobante)
+else <color:black>[ya tiene canje activo, saldo o stock insuficiente]</color>
+  K_CNJ --> B_CLI -- : 409 Conflict (CANJE_ACTIVO | SALDO_INSUFICIENTE | STOCK_INSUFICIENTE)
+end
 B_CLI --> C : Actualiza estado del canje
 
-== UC2 · Entrega, sustitución y reversa de canje (RF-99..102, RN-24) ==
+== UC2 · Entrega, sustitución, reversa (RF-99..102, RN-24) y gestión admin (RF-89..95, 105, 109) ==
 A -> B_ADM : Entrega, sustituye o revierte canje en mostrador
 B_ADM -> K_OPE ++ : operarCanjeAdmin(canjeId, accion, motivo)
-critical <color:black>[transacción atómica]</color>
-  alt <color:black>[entrega normal o con sustitución RN-24]</color>
+critical <color:black>[transacción atómica · lock_timeout=2s · cliente -> canje -> producto id ASC]</color>
+  K_OPE -> E_CLI : SELECT FOR UPDATE
+  K_OPE -> E_CNJ : SELECT FOR UPDATE (validar estado y mismo día CDMX si reversa)
+  alt <color:black>[entrega normal o sustitución RN-24]</color>
     opt <color:black>[con sustitución]</color>
-      K_OPE -> E_CNJ : fijar recompensa_entregada_id
-      K_OPE -> E_SP : ajustar diferencia de puntos si aplica
-      K_OPE -> E_MP : INSERT MovimientoPuntos (AJUSTE_SUSTITUCION)
+      K_OPE -> E_SP : validar puntos_actuales >= (costo_nuevo - costo_original)
     end
-    K_OPE -> E_PRD : descontar stock regular y congelar COGS
-    K_OPE -> E_CNJ : estado = ENTREGADO
-  else <color:black>[cancelación o reversa del mismo día]</color>
-    K_OPE -> E_CNJ : CANCELADO_ADMIN o REVERTIDO
+    opt <color:black>[sin sustitución o saldo suficiente]</color>
+      opt <color:black>[con sustitución]</color>
+        K_OPE -> E_PRD : liberar stock original y verificar stock regular sustituto
+        K_OPE -> E_MOV : INSERT MovimientoInventario (LIBERACION original)
+        K_OPE -> E_CNJ : fijar recompensa_entregada_id
+        K_OPE -> E_SP : ajustar diferencia de puntos_actuales
+        K_OPE -> E_MP : INSERT MovimientoPuntos (AJUSTE_SUSTITUCION)
+      end
+      K_OPE -> E_PRD : SELECT FOR UPDATE (id ASC) y descontar stock regular
+      K_OPE -> E_CNJ : estado_canje = ENTREGADO, fijar cogs_unitario_congelado en Canje
+      K_OPE -> E_MOV : INSERT MovimientoInventario (CANJE, sub_stock = REGULAR)
+    end
+  else <color:black>[cancelación admin o reversa del mismo día + motivo]</color>
+    K_OPE -> E_CNJ : estado_canje = CANCELADO_ADMIN o REVERTIDO
     K_OPE -> E_PRD : devolver stock regular
+    K_OPE -> E_MOV : INSERT MovimientoInventario (LIBERACION / DEVOLUCION, REGULAR)
+    K_OPE -> E_SP : puntos_actuales += puntos_descontados
     K_OPE -> E_MP : INSERT MovimientoPuntos (DEVOLUCION_CANJE)
-    opt <color:black>[cancelación administrativa]</color>
-      K_OPE ->> K_ENC : encolar aviso cancelación canje P2 (misma tx)
+    opt <color:black>[cancelación administrativa (RF-101)]</color>
+      K_OPE -> E_AVI : INSERT AvisoInApp
+      K_OPE -> K_ENC : encolar aviso cancelación canje P2 (misma tx)
       K_ENC -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
     end
   end
-  K_OPE -> E_AVI : INSERT AvisoInApp
   K_OPE -> E_AUD : INSERT RegistroAuditoria
 end
-K_OPE --> B_ADM -- : 200 OK
+alt <color:black>[operación OK]</color>
+  K_OPE --> B_ADM : 200 OK
+else <color:black>[fuera de mismo día o saldo insuficiente sustitución]</color>
+  K_OPE --> B_ADM -- : 409 Conflict (FUERA_DE_VENTANA_MISMO_DIA | SALDO_INSUFICIENTE)
+end
 B_ADM --> A : Confirma operación
 
-== UC3 · Despacho Outbox SMTP y depuración (RF-108, RF-110, RF-111, RN-27) ==
+opt <color:black>[admin gestiona recompensas, avisos manuales o monitoreo SMTP (RF-93..95, 105, 109)]</color>
+  A -> B_ADM : CRUD recompensa, emite aviso manual o consulta cuotas SMTP
+  B_ADM -> K_ADM ++ : gestionarFidelidadYMonitoreo(dto)
+  K_ADM -> E_REW : INSERT/UPDATE Recompensa
+  K_ADM -> E_AVI : INSERT AvisoInApp manual
+  K_ADM -> E_OUT : consultar pendientes/fallidos
+  K_ADM -> E_PROV : consultar cuotas diarias/mensuales
+  K_ADM -> E_AUD : INSERT RegistroAuditoria
+  K_ADM --> B_ADM -- : 200 OK
+  B_ADM --> A : Actualiza panel
+end
+
+note over K_PTS, K_ENC : K_PTS (RF-89..92) invocado en tx por SD04/SD05a/SD05b para abono/reversa de puntos:\nsi puntos_actuales < 0 encola alerta ESTATUS_PUNTOS_NEGATIVOS P2 vía K_ENC.
+
+== UC3 · Despacho Outbox SMTP y depuración (RF-108, RF-110, RF-111, RN-27, PS-26, PS-34, PS-49) ==
 CR -> B_JOB : Dispara ciclo Outbox (15–30 s) y depuración
 B_JOB -> K_WRK ++ : procesarLoteOutbox()
-critical <color:black>[selección no bloqueante · SKIP LOCKED · LIMIT 20]</color>
-  K_WRK -> E_OUT : SELECT PENDIENTE ORDER BY prioridad, creado_en FOR UPDATE SKIP LOCKED
-  K_WRK -> E_PROV : verificar cuota diaria/mensual (reservar P1 si <= SMTP__P1_RESERVE)
+K_WRK -> E_CFG : leer depuracion_correos_dias
+critical <color:black>[tx corta de reclamo + lease · NO retener lock durante I/O SMTP · SKIP LOCKED LIMIT 20]</color>
+  K_WRK -> E_OUT : SELECT WHERE estado='PENDIENTE' AND proximo_intento_en <= NOW()\nORDER BY prioridad, creado_en FOR UPDATE SKIP LOCKED LIMIT 20
+  K_WRK -> E_OUT : UPDATE proximo_intento_en = NOW() + interval '2 minutes' (lease anti-duplicado)
+  K_WRK -> E_PROV : verificar cuotas cadena (rollover diario/mensual) y techo 40% anónimo
 end
-loop <color:black>[por cada mensaje elegible (P1 > P2)]</color>
+opt <color:black>[uso cadena >= 80% o techo anónimo >= 40% (PS-34)]</color>
+  K_WRK -> E_AVI : INSERT AvisoInApp alerta privada ADMIN
+end
+loop <color:black>[por cada mensaje elegible (P1 > P2; fuera del lock BD)]</color>
   alt <color:black>[expira_en vencido antes de enviar]</color>
-    K_WRK -> E_OUT : estado = EXPIRADO (no se envía)
-  else <color:black>[proveedor con cuota disponible]</color>
-    K_WRK -> B_MAIL : enviar vía MailKit STARTTLS
+    K_WRK -> E_OUT : UPDATE estado = EXPIRADO
+    opt <color:black>[es mensaje P1 (PS-49)]</color>
+      K_WRK -> K_DEP : purga inmediata cuerpo_texto P1
+      K_DEP -> E_OUT : redactar cuerpo_texto
+    end
+  else <color:black>[cuota restante <= SMTP__P1_RESERVE y mensaje es P2]</color>
+    K_WRK -> E_OUT : posponer P2 al reinicio de cuota (P1 sigue enviándose)
+  else <color:black>[proveedor disponible en cascada (Brevo -> ... -> Resend)]</color>
+    K_WRK -> B_MAIL : enviar vía MailKit STARTTLS (failover ante cuota agotada)
     alt <color:black>[envío exitoso]</color>
-      K_WRK -> E_OUT : estado = ENVIADO, enviado_en = NOW()
+      K_WRK -> E_OUT : UPDATE estado = ENVIADO, email_proveedor_uso_id, enviado_en = NOW()
       K_WRK -> E_PROV : enviados += 1
       opt <color:black>[mensaje P1 o confirmación ARCO P2]</color>
         K_WRK -> K_DEP : purga inmediata (P1: cuerpo; ARCO P2: dest + cuerpo)
         K_DEP -> E_OUT : redactar campos sensibles
       end
-    else <color:black>[cuota agotada en todos los proveedores]</color>
-      K_WRK -> E_OUT : reprogramar proximo_intento_en (sin consumir intentos)
+    else <color:black>[cuota agotada en toda la cadena]</color>
+      K_WRK -> E_PROV : fijar cuota_agotada_hasta (sin consumir intentos)
+      K_WRK -> E_OUT : reprogramar proximo_intento_en al reinicio más cercano
     else <color:black>[fallo temporal SMTP]</color>
-      K_WRK -> E_OUT : intentos += 1, backoff (1, 5, 15, 15, 15 min; máx 5 -> FALLIDO)
+      K_WRK -> E_OUT : intentos += 1, ultimo_error (sin correo dest PS-26),\n4 esperas (1, 5, 15, 15 min; 5° fallo -> FALLIDO)
+      opt <color:black>[alcanzó estado FALLIDO y es P1 (PS-49)]</color>
+        K_WRK -> K_DEP : purga inmediata cuerpo_texto P1
+        K_DEP -> E_OUT : redactar cuerpo_texto
+      end
     end
   end
 end
-K_WRK -> K_DEP : depurar registros > 30 días (EXPIRADO / ENVIADO / FALLIDO)
-K_DEP -> E_OUT : depuración programada 30 días
+K_WRK -> K_DEP : depurar registros > depuracion_correos_dias (EXPIRADO / ENVIADO / FALLIDO)
+K_DEP -> E_OUT : UPDATE redactar destinatario_email y cuerpo_texto (preserva metadatos, RF-111 / SM06)
 K_WRK --> B_JOB -- : resumen lote despachado
 @enduml

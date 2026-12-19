@@ -18,7 +18,7 @@ control "Leer catálogo offline con fecha" as K_OFF
 control "Gestionar categorías, productos e insumos" as K_CRUD
 control "Registrar entrada paquete/mix o del día" as K_ENT
 control "Calcular costo promedio ponderado" as K_CPP
-control "Configurar remate único activo" as K_REM
+control "Configurar/gestionar remate único activo" as K_REM
 control "Registrar ajuste, merma o autoconsumo" as K_BAJ
 control "Evaluar alertas de stock bajo" as K_ALR
 control "Registrar movimiento y auditoría" as K_MOV
@@ -27,6 +27,7 @@ entity "Producto" as E_PRD
 entity "RemateConfig" as E_REM
 entity "Insumo" as E_INS
 entity "ProductoInsumo" as E_PI
+entity "CupoDemandaDia" as E_CUP
 entity "EntradaSurtido" as E_ES
 entity "MovimientoInventario" as E_MOV
 entity "RegistroAuditoria" as E_AUD
@@ -48,55 +49,101 @@ else <color:black>[sin conexión de red]</color>
   B_PWA --> V : Muestra catálogo (acciones de compra deshabilitadas)
 end
 
-== UC2 · Entrada de surtido o preparación del día con costeo (RF-52..54, RN-11) ==
-A -> B_ADM : Registra entrada (PAQUETE / MIX o preparación del día)
-B_ADM -> K_ENT ++ : registrarEntradaSurtido(dto)
-critical <color:black>[transacción atómica · lock_timeout=2s]</color>
-  K_ENT -> E_ES : INSERT EntradaSurtido (costo total exacto MXN)
-  opt <color:black>[producto con receta de insumos]</color>
-    K_ENT -> E_PI : leer receta ProductoInsumo
-    K_ENT -> E_INS : descontar insumos disponibles (aviso faltante no bloqueante)
-  end
-  K_ENT -> K_CPP ++ : recalcularCostoPromedio(productoId, cantidad, costoTotal)
-  K_CPP -> E_PRD : actualizar costo_promedio_ponderado y stock_fisico
-  K_CPP ->> K_MOV : registrar ENTRADA
-  K_MOV -> E_MOV : INSERT MovimientoInventario (append-only, XOR producto/insumo)
-  K_MOV -> E_AUD : INSERT RegistroAuditoria
-  K_CPP --> K_ENT -- : nuevo costo promedio y stock_libre total
-  opt <color:black>[preparación de producto del día con cupo_demanda_dia]</color>
-    K_ENT -> E_PRD : reservar stock_libre total (sobrante + recién preparado) contra cupos
-    K_ENT ->> K_MOV : registrar RESERVA bajo demanda (RN-11)
-    K_MOV -> E_MOV : INSERT MovimientoInventario (RESERVA)
-  end
+== UC2 · Gestión de categorías, productos, insumos e imágenes (RF-42..51, PS-24, PS-25) ==
+A -> B_ADM : Crea/edita categoría, producto, insumo o vínculo ProductoInsumo (+ imagen opcional)
+B_ADM -> K_CRUD ++ : gestionarCatalogoAdmin(dto)
+K_CRUD -> K_CRUD : validar imagen (tipo real, máx. 3 MB, re-encodificar WebP sin EXIF PS-24/PS-25)
+critical <color:black>[transacción atómica]</color>
+  K_CRUD -> E_CAT : INSERT/UPDATE Categoria (soft delete si tiene historial)
+  K_CRUD -> E_PRD : INSERT/UPDATE Producto (imagen WebP, umbrales, es_del_dia)
+  K_CRUD -> E_INS : INSERT/UPDATE Insumo (es_consumible_menor)
+  K_CRUD -> E_PI : INSERT/UPDATE vínculo ProductoInsumo
+  K_CRUD -> K_MOV : auditar cambios de catálogo
+  K_MOV -> E_AUD : INSERT RegistroAuditoria (append-only)
 end
-K_ENT --> B_ADM -- : 201 Created (stock y costo actualizados + avisos de insumo si faltó)
-B_ADM --> A : Muestra resumen de entrada
+K_CRUD --> B_ADM -- : 200/201 OK
+B_ADM --> A : Confirma guardado
 
-== UC3 · Remate único activo, ajuste/merma y alertas (RF-55..61) ==
-alt <color:black>[configurar remate]</color>
-  A -> B_ADM : Configura remate para producto (cantidad, precio remate)
-  B_ADM -> K_REM ++ : configurarRemate(productoId, dto)
-  critical <color:black>[transacción atómica]</color>
-    K_REM -> E_REM : verificar máx. 1 RemateConfig activa por producto
-    K_REM -> E_PRD : separar sub-stock remate desde stock libre regular
-    K_REM -> E_REM : INSERT/UPDATE RemateConfig
-  end
-  K_REM --> B_ADM -- : 200 OK (remate activo)
-else <color:black>[registrar ajuste, merma o autoconsumo]</color>
-  A -> B_ADM : Registra baja (merma/autoconsumo/ajuste) + motivo obligatorio
-  B_ADM -> K_BAJ ++ : registrarBajaInventario(dto)
-  critical <color:black>[transacción atómica]</color>
-    K_BAJ -> E_PRD : descontar stock (si aplica producto)
-    K_BAJ -> E_INS : descontar stock (si aplica insumo)
-    K_BAJ ->> K_MOV : registrar movimiento con motivo obligatorio
-    K_MOV -> E_MOV : INSERT MovimientoInventario (append-only XOR)
+== UC3 · Entrada de surtido (PAQUETE/MIX) o preparación del día con costeo (RF-52..54, RN-10, RN-11) ==
+A -> B_ADM : Registra entrada (PAQUETE producto/insumo, MIX o PREPARACION_DIA)
+B_ADM -> K_ENT ++ : registrarEntradaSurtido(dto)
+critical <color:black>[transacción atómica · lock_timeout=2s · producto ORDER BY id ASC -> cupo]</color>
+  alt <color:black>[tipo PAQUETE o MIX]</color>
+    K_ENT -> E_ES : INSERT EntradaSurtido (ck_entrada_surtido_tipo: 'PAQUETE' | 'MIX', costo exacto MXN)
+    alt <color:black>[PAQUETE de insumo (RF-52)]</color>
+      K_ENT -> K_CPP ++ : recalcularCostoPromedioInsumo(insumoId, cantidad, costoTotal)
+      K_CPP -> E_INS : actualizar costo_promedio_ponderado y stock_fisico
+      K_CPP -> K_MOV : registrar ENTRADA_PAQUETE (sub_stock = INSUMO)
+      K_MOV -> E_MOV : INSERT MovimientoInventario (tipo = ENTRADA_PAQUETE, sub_stock = INSUMO)
+      K_CPP --> K_ENT -- : costo promedio insumo actualizado
+    else <color:black>[PAQUETE de producto o MIX (reparto proporcional por pieza, ajuste manual opcional RN-10)]</color>
+      K_ENT -> E_PRD : SELECT FOR UPDATE (ORDER BY id ASC)
+      K_ENT -> K_CPP ++ : recalcularCostoPromedioProductos(items, costoTotal)
+      K_CPP -> E_PRD : actualizar costo_promedio_ponderado y stock_fisico
+      K_CPP -> K_MOV : registrar ENTRADA_PAQUETE / ENTRADA_MIX
+      K_MOV -> E_MOV : INSERT MovimientoInventario (ENTRADA_PAQUETE | ENTRADA_MIX, sub_stock = REGULAR)
+      K_MOV -> E_AUD : INSERT RegistroAuditoria
+      K_CPP --> K_ENT -- : costos y stock actualizados
+    end
+  else <color:black>[PREPARACION_DIA (NO inserta EntradaSurtido)]</color>
+    K_ENT -> E_PI : leer vínculo ProductoInsumo (rendimiento_estimado)
+    K_ENT -> E_INS : descontar insumos disponibles y calcular costo unitario sugerido (no bloqueante)
+    opt <color:black>[insumos descontados]</color>
+      K_ENT -> K_MOV : registrar consumo de insumo
+      K_MOV -> E_MOV : INSERT MovimientoInventario (PREPARACION_DIA, sub_stock = INSUMO)
+    end
+    K_ENT -> E_PRD : SELECT FOR UPDATE (ORDER BY id ASC) y actualizar costo promedio y stock_fisico
+    K_ENT -> K_MOV : registrar PREPARACION_DIA
+    K_MOV -> E_MOV : INSERT MovimientoInventario (tipo = PREPARACION_DIA, sub_stock = REGULAR)
+    K_ENT -> E_CUP : reservar contra cupo_demanda_dia evaluando stock_libre total (sobrante + preparado)
+    opt <color:black>[unidades reservadas para pedidos bajo demanda (RN-11)]</color>
+      K_ENT -> K_MOV : registrar RESERVA bajo demanda
+      K_MOV -> E_MOV : INSERT MovimientoInventario (tipo = RESERVA, sub_stock = REGULAR)
+    end
     K_MOV -> E_AUD : INSERT RegistroAuditoria
   end
-  K_BAJ --> B_ADM -- : 200 OK (baja registrada)
-else <color:black>[evaluar alertas de stock bajo]</color>
+end
+K_ENT --> B_ADM -- : 201 Created (stock, costo actualizado y avisos de insumo si faltó)
+B_ADM --> A : Muestra resumen de entrada
+
+== UC4 · Remate único activo, ajuste/merma y alertas (RF-55..61, RN-09, RN-13, RN-14) ==
+alt <color:black>[configurar, modificar o desactivar remate (RF-55..57)]</color>
+  A -> B_ADM : Configura/edita/desactiva remate (no caducados ni no consumibles)
+  B_ADM -> K_REM ++ : gestionarRemate(productoId, dto)
+  critical <color:black>[transacción atómica · lock_timeout=2s · producto ORDER BY id ASC]</color>
+    K_REM -> E_PRD : SELECT FOR UPDATE y validar stock_libre >= cantidad (al activar)
+    K_REM -> E_REM : verificar máx. 1 RemateConfig activa (promo_tipo: NX1 / N_POR_PRECIO)
+    K_REM -> E_PRD : mover sub-stock REGULAR <-> REMATE
+    K_REM -> E_REM : INSERT/UPDATE RemateConfig
+    K_REM -> K_MOV : registrar movimiento de sub-stock y auditoría
+    K_MOV -> E_MOV : INSERT MovimientoInventario (AJUSTE_FISICO, REGULAR / REMATE)
+    K_MOV -> E_AUD : INSERT RegistroAuditoria
+  end
+  K_REM --> B_ADM -- : 200 OK (remate actualizado)
+else <color:black>[ajuste físico (+/-), merma o autoconsumo (RF-58..60)]</color>
+  A -> B_ADM : Registra ajuste/baja + motivo obligatorio
+  B_ADM -> K_BAJ ++ : registrarAjusteOBaja(dto)
+  critical <color:black>[transacción atómica · lock_timeout=2s · producto ORDER BY id ASC]</color>
+    alt <color:black>[afecta Producto]</color>
+      K_BAJ -> E_PRD : SELECT FOR UPDATE y aplicar delta (+ sobrante o - merma/autoconsumo)
+      opt <color:black>[ajuste reduce por debajo de stock_reservado (RF-58)]</color>
+        K_BAJ -> K_BAJ : marcar advertencia de unidades reservadas afectadas
+      end
+      K_BAJ -> K_MOV : registrar movimiento con costo_unitario congelado
+      K_MOV -> E_MOV : INSERT MovimientoInventario (BAJA_MERMA | BAJA_AUTOCONSUMO | AJUSTE_FISICO)
+    else <color:black>[afecta Insumo]</color>
+      K_BAJ -> E_INS : aplicar delta y verificar es_consumible_menor (RN-14: excluir de Pérdida por merma)
+      K_BAJ -> K_MOV : registrar movimiento (sub_stock = INSUMO)
+      K_MOV -> E_MOV : INSERT MovimientoInventario (BAJA_MERMA | BAJA_AUTOCONSUMO | AJUSTE_FISICO, INSUMO)
+    end
+    K_MOV -> E_AUD : INSERT RegistroAuditoria (motivo)
+  end
+  K_BAJ --> B_ADM -- : 200 OK (+ advertencia si afectó stock reservado)
+else <color:black>[evaluar alertas de stock bajo (RF-61)]</color>
+  A -> B_ADM : Consulta alertas de stock bajo
   B_ADM -> K_ALR ++ : consultarAlertasStockBajo()
   K_ALR -> E_PRD : filtrar stock_libre <= umbral
-  K_ALR -> E_INS : filtrar existencia <= umbral
+  K_ALR -> E_INS : filtrar stock_fisico <= umbral
   K_ALR --> B_ADM -- : lista de alertas activas
 end
 B_ADM --> A : Actualiza panel de inventario

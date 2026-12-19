@@ -24,75 +24,132 @@ entity "Usuario" as E_USR
 entity "CuentaAcceso" as E_CTA
 entity "Cliente" as E_CLI
 entity "CredencialTotp" as E_TOTP
+entity "CodigoRecuperacionTotp" as E_RCOD
+entity "CodigoVerificacion" as E_COD
 entity "SesionUsuario" as E_SES
+entity "Sesion2FA" as E_S2FA
 entity "DispositivoVerificado" as E_DISP
 entity "SolicitudArco" as E_ARCO
+entity "Orden" as E_ORD
+entity "Canje" as E_CNJ
+entity "MovimientoFiado" as E_MF
+entity "SaldoPuntos" as E_PTS
+entity "ContadorStrikes" as E_STR
+entity "ConfiguracionSistema" as E_CFG
 entity "EmailOutbox" as E_OUT
+entity "AvisoInApp" as E_AVI
 entity "RegistroAuditoria" as E_AUD
 entity "EventoSeguridad" as E_SEG
+participant "CorreoSMTP" as B_MAIL <<sistema>>
 
-== UC3 · Recuperación manual de cliente con TOTP admin (RF-26, RF-27, PS-46) ==
-A -> B_ADM : Solicita restablecer acceso/TOTP cliente + motivo + TOTP propio
-B_ADM -> K_REC ++ : recuperarAccesoCliente(clienteId, motivo, totpAdmin)
-critical <color:black>[transacción atómica · PS-43, PS-46]</color>
-  K_REC -> E_TOTP : validar TOTP vigente del ADMIN
-  break <color:black>[TOTP admin inválido o motivo vacío]</color>
-    K_REC --> B_ADM : 403 TOTP_O_MOTIVO_INVALIDO
-    B_ADM --> A : Rechaza operación
+note over K_REC, K_DEP : Instantes evaluados en America/Mexico_City. Envío SMTP asíncrono en OutboxWorker (ref SD06).
+
+== UC3 · Recuperación manual de cliente con TOTP admin (RF-26, RF-27, PS-43, PS-46, PS-47) ==
+A -> B_ADM : Verifica identidad presencial + solicita RF-26 (password) o RF-27 (TOTP) + motivo + TOTP admin
+B_ADM -> K_REC ++ : recuperarAccesoCliente(clienteId, accion, motivo, totpAdmin)
+critical <color:black>[transacción atómica · PS-38, PS-43, PS-46]</color>
+  K_REC -> E_USR : validar objetivo rol == CLIENTE (nunca ADMIN por HTTP)
+  alt <color:black>[objetivo != CLIENTE o motivo vacío]</color>
+    K_REC -> K_AUD : registrar rechazo (sin quemar paso TOTP, PS-46)
+    K_AUD -> E_SEG : INSERT EventoSeguridad (sin PII ni código TOTP)
+  else <color:black>[objetivo CLIENTE y motivo válido]</color>
+    K_REC -> E_TOTP : UPDATE ADMIN ... WHERE totp_ultimo_paso < @paso (anti-replay)
+    alt <color:black>[TOTP admin inválido o repetido]</color>
+      K_REC -> K_AUD : registrar fallo TOTP admin (sin PII ni código TOTP)
+      K_AUD -> E_SEG : INSERT EventoSeguridad
+    else <color:black>[TOTP admin válido]</color>
+      alt <color:black>[RF-26 restablecer contraseña]</color>
+        K_REC -> E_CTA : hash contraseña temporal + debe_cambiar_password = true
+      else <color:black>[RF-27 reiniciar TOTP cliente]</color>
+        K_REC -> E_TOTP : desactivar/eliminar CredencialTotp del cliente
+        K_REC -> E_RCOD : eliminar todos los CodigoRecuperacionTotp del cliente
+      end
+      K_REC -> E_SES : revocar todas las SesionUsuario del cliente
+      K_REC -> E_S2FA : revocar todas las Sesion2FA del cliente
+      K_REC -> E_DISP : revocar todos los DispositivoVerificado del cliente
+      K_REC -> K_AUD : INSERT RegistroAuditoria (motivo obligatorio)
+      K_AUD -> E_AUD : INSERT RegistroAuditoria (append-only)
+      K_REC -> K_MAIL : encolar aviso de recuperación P1 (RN-27)
+      K_MAIL -> E_OUT : INSERT EmailOutbox (P1, PENDIENTE)
+    end
   end
-  K_REC -> E_CTA : emitir credencial temporal / desactivar TOTP cliente
-  K_REC -> E_SES : revocar todas las SesionUsuario del cliente
-  K_REC -> E_DISP : revocar todos los DispositivoVerificado
-  K_REC ->> K_AUD : registrar auditoría con motivo obligatorio
-  K_AUD -> E_AUD : INSERT RegistroAuditoria (append-only)
-  K_REC ->> K_MAIL : encolar aviso de recuperación P1 (RN-27)
-  K_MAIL -> E_OUT : INSERT EmailOutbox (P1, PENDIENTE)
 end
-K_REC --> B_ADM -- : 200 OK (acceso restablecido)
-B_ADM --> A : Confirma recuperación
+alt <color:black>[operación ejecutada]</color>
+  K_REC --> B_ADM : 200 OK (RF-26) / 204 No Content (RF-27 reiniciar-totp)
+else <color:black>[motivo vacío o validación]</color>
+  K_REC --> B_ADM : 400 VALIDACION
+else <color:black>[TOTP inválido o rol prohibido]</color>
+  K_REC --> B_ADM -- : 403 TOTP_INVALIDO_O_ROL_NO_PERMITIDO
+end
+B_ADM --> A : Confirma o rechaza recuperación
 
-== UC4 · Reinicio de TOTP admin por CLI (RF-28, PS-46) ==
-O -> B_CLI : Ejecuta comando admin-reset-totp
-B_CLI -> K_CLI ++ : reiniciarTotpAdmin()
-critical <color:black>[transacción atómica · PS-43, PS-46]</color>
-  K_CLI -> E_TOTP : invalidar credencial TOTP y códigos de respaldo
-  K_CLI -> E_SES : revocar todas las sesiones activas de ADMIN
-  K_CLI ->> K_AUD : registrar reinicio CLI
-  K_AUD -> E_AUD : INSERT RegistroAuditoria
+== UC4 · Reinicio de TOTP admin por CLI (RF-28, PS-39, PS-43, PS-46) ==
+O -> B_CLI : Ejecuta comando admin-reset-totp (requiere acceso local/OS)
+B_CLI -> K_CLI ++ : reiniciarTotpAdmin(actorSistemaSO)
+critical <color:black>[transacción atómica · PS-39, PS-43, PS-46]</color>
+  K_CLI -> E_TOTP : invalidar CredencialTotp de ADMIN
+  K_CLI -> E_RCOD : eliminar todos los CodigoRecuperacionTotp de ADMIN
+  K_CLI -> E_SES : revocar todas las SesionUsuario de ADMIN
+  K_CLI -> E_S2FA : revocar todas las Sesion2FA de ADMIN
+  K_CLI -> E_DISP : revocar todos los DispositivoVerificado de ADMIN
+  K_CLI -> K_AUD : registrar reinicio CLI con usuario OS en actor_sistema
+  K_AUD -> E_AUD : INSERT RegistroAuditoria (actor_sistema = SO)
 end
-K_CLI --> B_CLI -- : OK (forzar enrolamiento en próximo login)
+K_CLI --> B_CLI -- : OK (exigirá nuevo admin-bootstrap codigo_arranque en próximo login)
 B_CLI --> O : Confirma reinicio en consola
 
-== UC5 · Baja ARCO con purga previa (RF-29, PS-28, RN-01) ==
+== UC5 · Baja ARCO con validación de bloqueos y purga previa (RF-29, PS-28, SM04, RN-01) ==
 A -> B_ADM : Aprueba solicitud ARCO de cancelación + motivo
 B_ADM -> K_ARCO ++ : aprobarBajaArco(solicitudId, motivo)
-critical <color:black>[transacción atómica · purga previa antes de encolar confirmación]</color>
-  K_ARCO -> E_ARCO : validar estado PENDIENTE y capturar email destino en memoria
-  K_ARCO -> E_OUT : purgar correos previos de la cuenta (antes del nuevo envío)
-  K_ARCO -> E_SEG : desvincular cuenta_acceso_id = NULL
-  K_ARCO -> E_SES : eliminar sesiones activas
-  K_ARCO -> E_DISP : eliminar dispositivos verificados
-  K_ARCO -> E_TOTP : eliminar credencial TOTP y respaldos
-  K_ARCO -> E_CTA : eliminar físicamente CuentaAcceso
-  K_ARCO -> E_CLI : anonimizar Cliente sin PII (conserva historial contable)
-  K_ARCO -> E_USR : activo = false y anonimizar datos personales
-  K_ARCO -> E_ARCO : marcar estado = COMPLETADA
-  K_ARCO ->> K_AUD : registrar baja ARCO
-  K_AUD -> E_AUD : INSERT RegistroAuditoria (sin PII)
-  K_ARCO ->> K_MAIL : encolar confirmación ARCO P2 (se purga dest+cuerpo al enviar)
-  K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+critical <color:black>[transacción atómica · cliente -> validar bloqueos -> purga previa -> encolar]</color>
+  K_ARCO -> E_ARCO : validar estado == PENDIENTE y capturar email destino en memoria
+  K_ARCO -> E_ORD : verificar sin órdenes activas (CONFIRMADA)
+  K_ARCO -> E_CNJ : verificar sin canjes activos (CONFIRMADO)
+  K_ARCO -> E_MF : verificar adeudo_fiado == 0
+  K_ARCO -> E_PTS : verificar saldo_puntos >= 0
+  alt <color:black>[existen bloqueos activos]</color>
+    K_ARCO -> E_ARCO : rechazar transición (mantener PENDIENTE o RECHAZADA)
+  else <color:black>[sin bloqueos activos]</color>
+    K_ARCO -> E_STR : revisar strikes activos (advertencia no bloqueante)
+    opt <color:black>[cliente tenía strikes activos]</color>
+      K_ARCO -> E_AVI : INSERT AvisoInApp advertencia admin (strikes vigentes)
+    end
+    K_ARCO -> E_OUT : purgar correos previos de la cuenta (ANTES de encolar confirmación)
+    K_ARCO -> E_SEG : desvincular cuenta_acceso_id = NULL
+    K_ARCO -> E_SES : eliminar físicamente SesionUsuario
+    K_ARCO -> E_S2FA : eliminar físicamente Sesion2FA
+    K_ARCO -> E_DISP : eliminar físicamente DispositivoVerificado
+    K_ARCO -> E_COD : eliminar físicamente CodigoVerificacion
+    K_ARCO -> E_RCOD : eliminar físicamente CodigoRecuperacionTotp
+    K_ARCO -> E_TOTP : eliminar físicamente CredencialTotp
+    K_ARCO -> E_CTA : eliminar físicamente CuentaAcceso (libera username, email, teléfono)
+    K_ARCO -> E_CLI : anonimizar Cliente (nombre_completo = 'baja-<id>', identificador_escolar = NULL)
+    K_ARCO -> E_USR : activo = false (usuario no contiene PII)
+    K_ARCO -> E_ARCO : estado = APROBADA (ck_solicitud_arco_estado)
+    K_ARCO -> K_AUD : INSERT RegistroAuditoria (sin PII)
+    K_AUD -> E_AUD : INSERT RegistroAuditoria
+    K_ARCO -> K_MAIL : encolar confirmación ARCO P2 (purga dest+cuerpo al enviar)
+    K_MAIL -> E_OUT : INSERT EmailOutbox (P2, PENDIENTE)
+  end
 end
-K_ARCO --> B_ADM -- : 200 OK (baja ARCO ejecutada)
-B_ADM --> A : Confirma anonimización
+alt <color:black>[baja ejecutada]</color>
+  K_ARCO --> B_ADM : 200 OK (baja ARCO aprobada y anonimizada)
+else <color:black>[bloqueada por órdenes/canjes/fiado/saldo neg]</color>
+  K_ARCO --> B_ADM -- : 409 BAJA_ARCO_BLOQUEADA
+end
+B_ADM --> A : Confirma resultado
 
-== UC6 · Depuración automática de cuentas pendientes 24–48 h (RF-07) ==
+== UC6 · Depuración automática de cuentas pendientes 24–48 h (RF-07, RN-01) ==
 CR -> B_JOB : Dispara tarea programada de depuración
 B_JOB -> K_DEP ++ : depurarCuentasPendientes()
+K_DEP -> E_CFG : leer depuracion_cuentas_horas (24–48 h)
 critical <color:black>[transacción atómica · SKIP LOCKED]</color>
-  K_DEP -> E_CTA : seleccionar no verificadas > 24–48 h (FOR UPDATE SKIP LOCKED)
-  opt <color:black>[existen cuentas vencidas]</color>
-    K_DEP -> E_CTA : eliminar físicamente CuentaAcceso (libera username, email, teléfono)
-    K_DEP -> E_CLI : eliminar registro Cliente pendiente sin historial
+  K_DEP -> E_CTA : SELECT no verificadas > depuracion_cuentas_horas FOR UPDATE SKIP LOCKED
+  opt <color:black>[existen cuentas vencidas sin historial]</color>
+    K_DEP -> E_OUT : DELETE EmailOutbox WHERE usuario_id = @uid (libera FK RESTRICT)
+    K_DEP -> E_CLI : DELETE Cliente pendiente (ON DELETE RESTRICT sobre usuario)
+    K_DEP -> E_CTA : DELETE CuentaAcceso (libera username, email, teléfono)
+    K_DEP -> E_USR : DELETE Usuario padre sin historial
   end
 end
 K_DEP --> B_JOB -- : resumen depuración (eliminadas)
