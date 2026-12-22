@@ -1,0 +1,81 @@
+# Harry'S - production topology (3 hardened containers: nginx, api, postgres).
+name: harrys-prod
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      TZ: America/Mexico_City
+    volumes:
+      - pgdata_prod:/var/lib/postgresql
+    secrets:
+      - postgres_password
+    networks:
+      - harrys_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      TZ: America/Mexico_City
+      APP__TIMEZONE: America/Mexico_City
+      APP__MEDIA_ROOT: /app/media
+      APP__KEYS_ROOT: /app/keys
+      AUTH__COOKIE_SECURE: "true"
+    volumes:
+      - media_prod:/app/media
+      - keys_prod:/app/keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - harrys_net
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - media_prod:/app/media:ro
+    depends_on:
+      - api
+    networks:
+      - harrys_net
+
+networks:
+  harrys_net:
+    driver: bridge
+
+volumes:
+  pgdata_prod:
+  media_prod:
+  keys_prod:
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password.txt
