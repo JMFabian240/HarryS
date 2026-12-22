@@ -15,7 +15,13 @@ Este archivo define las reglas siempre activas para el repositorio **Harry´S** 
 
 1. `docs/alcance-harrys.md` (v2.12 congelada) — Reglas de negocio (`RN-01` a `RN-27`), criterios de aceptación (`CA-01` a `CA-09`), plan de 3 entregas (**Entrega 1: Operar**, **Entrega 2: Ordenar**, **Entrega 3: Fidelizar**) y exclusiones estrictas de alcance (Sección 4).
 2. `design/harrys-gipsy/design.json`, `01-tienda.html` y `02-admin.html` — *Brief* visual y prototipos iniciales de la vista pública y el panel de administración (acero naval `#11263b`, medianoche `#0b1826`, hueso `#f4f0e5`, núcleo ámbar `#ffae55`, cian `#79cfd1`).
-3. Artefactos derivados en `docs/` (conforme se generen): `docs/requisitos/` (`requisitos-funcionales.md`, `requisitos-no-funcionales.md`), `docs/diagramas-uml/`, `docs/maquinas-de-estado.md`, `docs/arquitectura-harrys.md`, `docs/modelado-de-datos/` (`modelo-datos.md`, `esquema-referencia-postgresql.sql`, `er/`, `mr/`), `docs/stack-tecnologico-harrys.md` y `docs/politica-seguridad-harrys.md` (valores y reglas de seguridad `PS-xx`).
+3. Artefactos derivados aprobados en `docs/`:
+   - Requisitos: `docs/requisitos/requisitos-funcionales.md` (`RF-01`–`RF-118`) y `docs/requisitos/requisitos-no-funcionales.md` (`RNF-01`–`RNF-48`).
+   - Arquitectura, stack y seguridad: `docs/arquitectura-harrys.md`, `docs/stack-tecnologico-harrys.md` y `docs/politica-seguridad-harrys.md` (`PS-01`–`PS-52`).
+   - Modelado de datos: `docs/modelado-de-datos/modelo-datos.md`, `docs/modelado-de-datos/esquema-referencia-postgresql.sql`, `docs/modelado-de-datos/er/` y `docs/modelado-de-datos/mr/`.
+   - Comportamiento y UML: `docs/maquinas-de-estado.md`, `docs/maquinas-de-estado/`, y `docs/diagramas-uml/` (`casos-de-uso/`, `clases/`, `robustez/`, `secuencia/`).
+   - Contrato de API REST: `docs/api/openapi.yaml`, `docs/api/contrato-api.md`, `docs/api/paths/` y `docs/api/components/`.
+   - Verificación: `docs/plan-pruebas.md`.
 
 * **Sincronización obligatoria:** Ninguna vista, documento, diagrama, código o prueba puede contradecir estas fuentes. Si cambia una regla de negocio o diseño, debe actualizarse primero (o en el mismo cambio) la fuente de verdad y las *skills* impactadas.
 
@@ -47,6 +53,7 @@ Consulta y aplica la guía correspondiente según el área de trabajo (ver detal
 * **Prohibiciones de Modificación y Dependencias:**
   - Prohibido instalar paquetes o dependencias sin previa consulta y autorización explícita del usuario.
   - Prohibido eliminar archivos existentes o alterar la estructura de carpetas sin confirmación del usuario.
+* **Revisión Acotada por Módulo Antes de Codificar (Contexto Mínimo):** Antes de escribir o modificar código fuente de un módulo, revisar **exclusivamente** los artefactos fuente de verdad correspondientes a ese módulo (usando la tabla de mapeo de `docs/plan-pruebas.md` §7: `RN-xx`/`RF-xx`/`PS-xx` aplicables, `docs/api/paths/<modulo>.yaml` y `components/schemas/<modulo>.yaml`, tablas pertinentes en `esquema-referencia-postgresql.sql`, diagramas `SM`/`RB`/`SD` del módulo y sus casos en `docs/plan-pruebas.md`), evitando leer artefactos de módulos ajenos. Apoyarse en **Engram** (`mem_context`/`mem_search`) para recuperar decisiones previas del módulo y, cuando exista código fuente, en **CodeGraph** (`codegraph_explore`) para inspeccionar símbolos, dependencias y *call graphs* del módulo sin inflar el contexto.
 * **Verificación Previa Obligatoria:** Antes de solicitar autorización para cualquier commit cuando exista código fuente, verificar que pasen los chequeos estáticos (tipado, linting, formato) y las pruebas aplicables del proyecto.
 * **Entregables Obligatorios de Revisiones (`docs/reportes/`):** Cada vez que el usuario solicite una revisión (técnica, adversarial, documental, de código, diseño o modelado), generar y guardar obligatoriamente un **reporte** o **informe** —eligiendo el más adecuado según el tipo de revisión— dentro de `docs/reportes/<tipo>/` (según `.agents/rules/organizacion-docs.md` y `.agents/rules/auditorias-docs.md`). Generar una **auditoría** formal únicamente cuando el usuario la solicite de forma explícita.
 * **Secretos y Privacidad (`LFPDPPP`):** Prohibido commitear archivos `.env`, credenciales SMTP/API, llaves privadas o respaldos con datos personales; usar únicamente plantillas `.env.example` con *placeholders*.
