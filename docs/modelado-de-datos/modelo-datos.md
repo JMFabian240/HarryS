@@ -110,13 +110,14 @@ Códigos de recuperación de un solo uso ligados a `credencial_totp` (`1 : 0..N`
 | `creado_en` | `TIMESTAMPTZ` | NO | `DEFAULT NOW()` | Emisión UTC. |
 
 #### 6. `codigo_verificacion`
-Códigos OTP de registro, verificación de dispositivo, recuperación de contraseña y arranque `ADMIN` (`1 : 0..N` con `cuenta_acceso`).
+Códigos OTP de registro, verificación de dispositivo, recuperación de contraseña, cambio de correo y arranque `ADMIN` (`1 : 0..N` con `cuenta_acceso`).
 
 | Columna | Tipo PostgreSQL | Nulo | Clave / Restricción | Descripción |
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `BIGINT` | NO | `PK` | Identificador del código. |
 | `cuenta_acceso_id` | `BIGINT` | NO | `FK -> cuenta_acceso(id)` | Cuenta destinataria. |
-| `proposito` | `VARCHAR(30)` | NO | `CHECK` | `REGISTRO_OTP`, `DISPOSITIVO_2FA`, `RECUPERAR_PASSWORD`, `ADMIN_BOOTSTRAP`. |
+| `proposito` | `VARCHAR(30)` | NO | `CHECK` | `REGISTRO_OTP`, `DISPOSITIVO_2FA`, `RECUPERAR_PASSWORD`, `ADMIN_BOOTSTRAP`, `CAMBIO_CORREO`. |
+| `nuevo_email` | `VARCHAR(160)` | SÍ | `CHECK` | Correo destino pendiente de confirmar (obligatorio si y solo si `proposito = 'CAMBIO_CORREO'`, `RF-21`/`RF-22`). |
 | `codigo_hash` | `VARCHAR(128)` | NO | — | Hash del código temporal. |
 | `intentos_fallidos` | `SMALLINT` | NO | `DEFAULT 0` | Contador de intentos (máx. 5). |
 | `expira_en` | `TIMESTAMPTZ` | NO | — | Caducidad UTC. |
@@ -408,8 +409,10 @@ Canje de recompensa sin consumir cupo de ventana (`RN-22`).
 | `fecha_entrega` | `DATE` | NO | — | Fecha programada vigente. |
 | `fecha_original` | `DATE` | SÍ | — | Fecha original antes de reprogramación. |
 | `reprogramado` | `BOOLEAN` | NO | `DEFAULT FALSE` | Marca de reprogramación sin penalización. |
+| `cantidad` | `INTEGER` | NO | `DEFAULT 1`, `CHECK >= 1` | Cantidad de unidades canjeadas de la recompensa (`RF-96`, `RN-22`). |
 | `puntos_descontados` | `INTEGER` | NO | — | Puntos netos descontados al cliente. |
 | `cogs_unitario_congelado` | `NUMERIC(10,2)` | NO | — | Costo promedio congelado del producto entregado. |
+| `entregado_en` | `TIMESTAMPTZ` | SÍ | `CHECK` | Fecha/hora UTC de entrega efectiva (obligatoria si y solo si `estado_canje = 'ENTREGADO'`, atribución COGS `RN-26`/`RF-108`). |
 | `motivo_cierre` | `TEXT` | SÍ | — | Motivo de cancelación o reversa. |
 | `creado_en` | `TIMESTAMPTZ` | NO | `DEFAULT NOW()` | Alta UTC. |
 

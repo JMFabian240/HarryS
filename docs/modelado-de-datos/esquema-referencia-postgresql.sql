@@ -94,6 +94,7 @@ CREATE TABLE codigo_verificacion (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY,
     cuenta_acceso_id    BIGINT NOT NULL,
     proposito           VARCHAR(30) NOT NULL,
+    nuevo_email         VARCHAR(160) NULL,
     codigo_hash         VARCHAR(128) NOT NULL,
     intentos_fallidos   SMALLINT NOT NULL DEFAULT 0,
     expira_en           TIMESTAMPTZ NOT NULL,
@@ -103,7 +104,11 @@ CREATE TABLE codigo_verificacion (
     CONSTRAINT fk_codigo_verif_cuenta FOREIGN KEY (cuenta_acceso_id)
         REFERENCES cuenta_acceso (id) ON DELETE CASCADE,
     CONSTRAINT ck_codigo_verif_proposito CHECK (
-        proposito IN ('REGISTRO_OTP', 'DISPOSITIVO_2FA', 'RECUPERAR_PASSWORD', 'ADMIN_BOOTSTRAP')
+        proposito IN ('REGISTRO_OTP', 'DISPOSITIVO_2FA', 'RECUPERAR_PASSWORD', 'ADMIN_BOOTSTRAP', 'CAMBIO_CORREO')
+    ),
+    CONSTRAINT ck_codigo_verif_cambio_correo CHECK (
+        (proposito = 'CAMBIO_CORREO' AND nuevo_email IS NOT NULL)
+        OR (proposito <> 'CAMBIO_CORREO' AND nuevo_email IS NULL)
     ),
     CONSTRAINT ck_codigo_verif_intentos CHECK (intentos_fallidos >= 0)
 );
@@ -609,8 +614,10 @@ CREATE TABLE canje (
     fecha_entrega               DATE NOT NULL,
     fecha_original              DATE NULL,
     reprogramado                BOOLEAN NOT NULL DEFAULT FALSE,
+    cantidad                    INTEGER NOT NULL DEFAULT 1,
     puntos_descontados          INTEGER NOT NULL,
     cogs_unitario_congelado     NUMERIC(10,2) NOT NULL,
+    entregado_en                TIMESTAMPTZ NULL,
     motivo_cierre               TEXT NULL,
     creado_en                   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT pk_canje PRIMARY KEY (id),
@@ -628,7 +635,12 @@ CREATE TABLE canje (
     CONSTRAINT ck_canje_estado CHECK (
         estado_canje IN ('CONFIRMADO', 'ENTREGADO', 'CANCELADO_CLIENTE', 'CANCELADO_ADMIN', 'EXPIRADO', 'REVERTIDO')
     ),
-    CONSTRAINT ck_canje_puntos CHECK (puntos_descontados > 0)
+    CONSTRAINT ck_canje_cantidad CHECK (cantidad >= 1),
+    CONSTRAINT ck_canje_puntos CHECK (puntos_descontados > 0),
+    CONSTRAINT ck_canje_entregado_en CHECK (
+        (estado_canje = 'ENTREGADO' AND entregado_en IS NOT NULL)
+        OR (estado_canje <> 'ENTREGADO' AND entregado_en IS NULL)
+    )
 );
 
 -- Máximo 1 canje activo simultáneo por cliente (RN-08 / RN-22)
