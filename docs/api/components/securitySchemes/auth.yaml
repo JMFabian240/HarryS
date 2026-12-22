@@ -1,0 +1,23 @@
+CookieSession:
+  type: apiKey
+  in: cookie
+  name: "__Host-harrys_session"
+  description: "Cookie de sesión autenticada (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`)."
+
+Cookie2FA:
+  type: apiKey
+  in: cookie
+  name: "__Host-harrys_2fa"
+  description: "Cookie temporal de sesión parcial de segundo factor (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, TTL 10 min)."
+
+CookieDevice:
+  type: apiKey
+  in: cookie
+  name: "__Host-harrys_device"
+  description: "Cookie de dispositivo verificado (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, 180 d CLIENTE / 30 d ADMIN, máx. 365 d)."
+
+CsrfToken:
+  type: apiKey
+  in: header
+  name: "X-CSRF-TOKEN"
+  description: "Token antiforgery emitido por `GET /api/v1/auth/csrf`, obligatorio en todo `POST`, `PUT`, `PATCH` y `DELETE` (PS-15)."

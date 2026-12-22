@@ -1,0 +1,106 @@
+CrearAvisoManualRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - titulo
+    - mensaje
+    - es_global
+  properties:
+    titulo:
+      type: string
+      minLength: 3
+      maxLength: 120
+    mensaje:
+      type: string
+      minLength: 3
+      maxLength: 1000
+    es_global:
+      type: boolean
+    usuario_destino_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+
+EmailProveedorUsoResumen:
+  type: object
+  required:
+    - proveedor
+    - enviados_hoy
+    - limite_diario
+    - enviados_mes
+    - limite_mensual
+  properties:
+    proveedor:
+      type: string
+    enviados_hoy:
+      type: integer
+      format: int32
+    limite_diario:
+      type: integer
+      format: int32
+    enviados_mes:
+      type: integer
+      format: int32
+    limite_mensual:
+      type: integer
+      format: int32
+    cuota_agotada_hasta:
+      type:
+        - string
+        - "null"
+      format: date-time
+
+EmailOutboxItem:
+  type: object
+  description: "Nunca expone cuerpos P1 ya depurados ni destinatarios redactados (RF-109, PS-49)."
+  required:
+    - id
+    - plantilla
+    - prioridad
+    - estado
+    - intentos
+    - creado_en
+  properties:
+    id:
+      type: integer
+      format: int64
+    plantilla:
+      type: string
+    prioridad:
+      $ref: "./enums.yaml#/PrioridadCorreo"
+    estado:
+      $ref: "./enums.yaml#/EstadoCorreoOutbox"
+    intentos:
+      type: integer
+      format: int32
+    ultimo_error:
+      type:
+        - string
+        - "null"
+      description: "Sin dirección de destinatario (PS-26)."
+    creado_en:
+      type: string
+      format: date-time
+    enviado_en:
+      type:
+        - string
+        - "null"
+      format: date-time
+
+OutboxAdminResponse:
+  allOf:
+    - $ref: "#/components/schemas/PaginacionMeta"
+    - type: object
+      required:
+        - items
+        - proveedores
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/EmailOutboxItem"
+        proveedores:
+          type: array
+          items:
+            $ref: "#/EmailProveedorUsoResumen"

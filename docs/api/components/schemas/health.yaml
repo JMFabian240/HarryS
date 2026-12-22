@@ -1,0 +1,20 @@
+HealthResponse:
+  type: object
+  required:
+    - status
+    - database
+    - timestamp
+  properties:
+    status:
+      type: string
+      enum:
+        - healthy
+        - unhealthy
+    database:
+      type: string
+      enum:
+        - ok
+        - error
+    timestamp:
+      type: string
+      format: date-time

@@ -1,0 +1,571 @@
+CategoriaAdminRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - nombre
+    - orden
+  properties:
+    nombre:
+      type: string
+      minLength: 2
+      maxLength: 80
+    orden:
+      type: integer
+      format: int32
+      minimum: 0
+
+CategoriaAdminPatchRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    nombre:
+      type: string
+      minLength: 2
+      maxLength: 80
+    orden:
+      type: integer
+      format: int32
+      minimum: 0
+    activa:
+      type: boolean
+
+CategoriaAdminItem:
+  type: object
+  required:
+    - id
+    - nombre
+    - orden
+    - activa
+  properties:
+    id:
+      type: integer
+      format: int64
+    nombre:
+      type: string
+    orden:
+      type: integer
+      format: int32
+    activa:
+      type: boolean
+
+ProductoAdminRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - categoria_id
+    - nombre
+    - precio_centavos
+    - es_del_dia
+    - permite_pedidos_demanda
+    - elegible_puntos
+    - umbral_stock_bajo
+  properties:
+    categoria_id:
+      type: integer
+      format: int64
+    nombre:
+      type: string
+      minLength: 2
+      maxLength: 120
+    descripcion:
+      type:
+        - string
+        - "null"
+      maxLength: 500
+    precio_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    es_del_dia:
+      type: boolean
+    permite_pedidos_demanda:
+      type: boolean
+    tope_demanda_diario:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 1
+    elegible_puntos:
+      type: boolean
+    umbral_stock_bajo:
+      type: integer
+      format: int32
+      minimum: 0
+
+ProductoAdminPatchRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    categoria_id:
+      type: integer
+      format: int64
+    nombre:
+      type: string
+      minLength: 2
+      maxLength: 120
+    descripcion:
+      type:
+        - string
+        - "null"
+      maxLength: 500
+    precio_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    es_del_dia:
+      type: boolean
+    permite_pedidos_demanda:
+      type: boolean
+    tope_demanda_diario:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 1
+    elegible_puntos:
+      type: boolean
+    umbral_stock_bajo:
+      type: integer
+      format: int32
+      minimum: 0
+    activo:
+      type: boolean
+
+ProductoAdminItem:
+  type: object
+  required:
+    - id
+    - categoria_id
+    - nombre
+    - precio_centavos
+    - costo_promedio_centavos
+    - stock_fisico
+    - stock_reservado
+    - stock_libre
+    - es_del_dia
+    - permite_pedidos_demanda
+    - elegible_puntos
+    - umbral_stock_bajo
+    - activo
+  properties:
+    id:
+      type: integer
+      format: int64
+    categoria_id:
+      type: integer
+      format: int64
+    nombre:
+      type: string
+    descripcion:
+      type:
+        - string
+        - "null"
+    imagen_url:
+      type:
+        - string
+        - "null"
+    precio_centavos:
+      type: integer
+      format: int64
+    costo_promedio_centavos:
+      type: integer
+      format: int64
+    stock_fisico:
+      type: integer
+      format: int32
+    stock_reservado:
+      type: integer
+      format: int32
+    stock_libre:
+      type: integer
+      format: int32
+    stock_remate_fisico:
+      type: integer
+      format: int32
+    stock_remate_reservado:
+      type: integer
+      format: int32
+    es_del_dia:
+      type: boolean
+    permite_pedidos_demanda:
+      type: boolean
+    tope_demanda_diario:
+      type:
+        - integer
+        - "null"
+      format: int32
+    elegible_puntos:
+      type: boolean
+    umbral_stock_bajo:
+      type: integer
+      format: int32
+    activo:
+      type: boolean
+
+InsumoAdminRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - nombre
+    - unidad
+    - es_consumible_menor
+    - umbral_stock_bajo
+  properties:
+    nombre:
+      type: string
+      minLength: 2
+      maxLength: 120
+    unidad:
+      type: string
+      minLength: 1
+      maxLength: 32
+    es_consumible_menor:
+      type: boolean
+    umbral_stock_bajo:
+      type: integer
+      format: int32
+      minimum: 0
+
+InsumoAdminPatchRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    nombre:
+      type: string
+      minLength: 2
+      maxLength: 120
+    unidad:
+      type: string
+      minLength: 1
+      maxLength: 32
+    es_consumible_menor:
+      type: boolean
+    umbral_stock_bajo:
+      type: integer
+      format: int32
+      minimum: 0
+    activo:
+      type: boolean
+
+InsumoAdminItem:
+  type: object
+  required:
+    - id
+    - nombre
+    - unidad
+    - es_consumible_menor
+    - stock_fisico
+    - costo_promedio_centavos
+    - umbral_stock_bajo
+    - activo
+  properties:
+    id:
+      type: integer
+      format: int64
+    nombre:
+      type: string
+    unidad:
+      type: string
+    es_consumible_menor:
+      type: boolean
+    stock_fisico:
+      type: integer
+      format: int32
+    costo_promedio_centavos:
+      type: integer
+      format: int64
+    umbral_stock_bajo:
+      type: integer
+      format: int32
+    activo:
+      type: boolean
+
+ProductoInsumoVinculoItem:
+  type: object
+  additionalProperties: false
+  required:
+    - insumo_id
+    - modo_consumo
+    - cantidad_por_unidad
+  properties:
+    insumo_id:
+      type: integer
+      format: int64
+    modo_consumo:
+      type: string
+      enum:
+        - EXACTO
+        - VARIABLE
+    cantidad_por_unidad:
+      type: number
+      exclusiveMinimum: 0
+    rendimiento_estimado:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 1
+
+EntradaSurtidoRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - tipo
+    - costo_total_centavos
+    - items
+  properties:
+    tipo:
+      $ref: "./enums.yaml#/TipoEntradaSurtido"
+    costo_total_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    items:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - cantidad
+        properties:
+          producto_id:
+            type:
+              - integer
+              - "null"
+            format: int64
+          insumo_id:
+            type:
+              - integer
+              - "null"
+            format: int64
+          cantidad:
+            type: integer
+            format: int32
+            minimum: 1
+          costo_asignado_centavos:
+            type:
+              - integer
+              - "null"
+            format: int64
+            minimum: 0
+            description: "Ajuste manual opcional en entradas MIX (RN-10)."
+
+PreparacionDiaRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - producto_id
+    - cantidad
+  properties:
+    producto_id:
+      type: integer
+      format: int64
+    cantidad:
+      type: integer
+      format: int32
+      minimum: 1
+    costo_unitario_centavos:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+      description: "Si se omite, el servidor aplica el costo sugerido calculado desde insumos."
+
+PreparacionDiaResponse:
+  type: object
+  required:
+    - producto_id
+    - stock_fisico
+    - costo_promedio_centavos
+    - costo_sugerido_centavos
+    - reservadas_bajo_demanda
+    - advertencias_insumos
+  properties:
+    producto_id:
+      type: integer
+      format: int64
+    stock_fisico:
+      type: integer
+      format: int32
+    costo_promedio_centavos:
+      type: integer
+      format: int64
+    costo_sugerido_centavos:
+      type: integer
+      format: int64
+    reservadas_bajo_demanda:
+      type: integer
+      format: int32
+    advertencias_insumos:
+      type: array
+      items:
+        type: string
+
+RemateConfigRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - cantidad
+    - precio_remate_centavos
+  properties:
+    cantidad:
+      type: integer
+      format: int32
+      minimum: 1
+    precio_remate_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    promo_tipo:
+      oneOf:
+        - $ref: "#/components/schemas/TipoPromoRemate"
+        - type: "null"
+    promo_cantidad:
+      type:
+        - integer
+        - "null"
+      format: int32
+      minimum: 2
+    promo_precio_total_centavos:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+
+AjusteFisicoRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - existencia_contada
+    - motivo
+  properties:
+    producto_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+    insumo_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+    existencia_contada:
+      type: integer
+      format: int32
+      minimum: 0
+    motivo:
+      type: string
+      minLength: 3
+      maxLength: 500
+
+BajaInventarioRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - tipo
+    - cantidad
+    - motivo
+  properties:
+    tipo:
+      $ref: "./enums.yaml#/TipoBajaInventario"
+    producto_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+    insumo_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+    cantidad:
+      type: integer
+      format: int32
+      minimum: 1
+    motivo:
+      type: string
+      minLength: 3
+      maxLength: 500
+
+MovimientoInventarioItem:
+  type: object
+  required:
+    - id
+    - tipo
+    - sub_stock
+    - cantidad_delta
+    - costo_unitario_centavos
+    - creado_en
+  properties:
+    id:
+      type: integer
+      format: int64
+    tipo:
+      $ref: "./enums.yaml#/TipoMovimientoInventario"
+    sub_stock:
+      $ref: "./enums.yaml#/SubStock"
+    producto_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+    insumo_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+    cantidad_delta:
+      type: integer
+      format: int32
+    costo_unitario_centavos:
+      type: integer
+      format: int64
+    motivo:
+      type:
+        - string
+        - "null"
+    creado_en:
+      type: string
+      format: date-time
+
+MovimientosInventarioPaginadosResponse:
+  allOf:
+    - $ref: "#/components/schemas/PaginacionMeta"
+    - type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/MovimientoInventarioItem"
+
+AlertaStockItem:
+  type: object
+  required:
+    - entidad
+    - id
+    - nombre
+    - stock_actual
+    - umbral_stock_bajo
+  properties:
+    entidad:
+      type: string
+      enum:
+        - PRODUCTO
+        - INSUMO
+    id:
+      type: integer
+      format: int64
+    nombre:
+      type: string
+    stock_actual:
+      type: integer
+      format: int32
+    umbral_stock_bajo:
+      type: integer
+      format: int32

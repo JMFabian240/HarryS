@@ -1,0 +1,218 @@
+/api/v1/admin/recompensas:
+  get:
+    tags: ["Admin - Recompensas"]
+    operationId: listarRecompensasAdmin
+    summary: "Listar catálogo administrativo de recompensas"
+    description: "Incluye recompensas activas e inactivas y su stock regular libre (RF-93..RF-95)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Lista de recompensas."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "../components/schemas/canjes.yaml#/RecompensaItem"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+  post:
+    tags: ["Admin - Recompensas"]
+    operationId: crearRecompensa
+    summary: "Crear recompensa en catálogo de fidelidad"
+    description: "Vincula un producto comercial existente con su costo en puntos sobre stock regular (RF-93)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-recompensas.yaml#/RecompensaAdminRequest"
+    responses:
+      "201":
+        description: "Recompensa creada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/canjes.yaml#/RecompensaItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/recompensas/{recompensaId}:
+  patch:
+    tags: ["Admin - Recompensas"]
+    operationId: actualizarRecompensa
+    summary: "Editar costo en puntos o desactivar recompensa"
+    description: "No afecta canjes previamente confirmados (RF-94, RF-95)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/RecompensaIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-recompensas.yaml#/RecompensaAdminPatchRequest"
+    responses:
+      "200":
+        description: "Recompensa actualizada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/canjes.yaml#/RecompensaItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+
+/api/v1/admin/recompensas/canjes/{canjeId}/entregar:
+  post:
+    tags: ["Admin - Recompensas"]
+    operationId: entregarCanje
+    summary: "Registrar entrega presencial de un canje confirmado"
+    description: "Marca `ENTREGADO`, descuenta stock regular y congela el costo promedio en Costo de recompensas canjeadas (RF-99)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/CanjeIdPath"
+    responses:
+      "200":
+        description: "Canje entregado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/canjes.yaml#/CanjeDetalle"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/recompensas/canjes/{canjeId}/sustituir:
+  post:
+    tags: ["Admin - Recompensas"]
+    operationId: sustituirCanje
+    summary: "Sustituir producto de un canje confirmado (RN-24)"
+    description: "Permite igual, mayor (validando saldo suficiente) o menor costo en puntos, registrando `AJUSTE_SUSTITUCION`, liberando stock original y congelando el COGS del producto entregado (RF-100)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/CanjeIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-recompensas.yaml#/SustituirCanjeRequest"
+    responses:
+      "200":
+        description: "Canje sustituido."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/canjes.yaml#/CanjeDetalle"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/recompensas/canjes/{canjeId}/cancelar:
+  post:
+    tags: ["Admin - Recompensas"]
+    operationId: cancelarCanjeAdmin
+    summary: "Cancelar administrativamente un canje confirmado"
+    description: "Exige motivo obligatorio, devuelve puntos y stock regular sin strike, emite aviso in-app y encola correo P2 (RF-101, RN-27)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/CanjeIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/MotivoRequest"
+    responses:
+      "200":
+        description: "Canje cancelado administrativamente."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/canjes.yaml#/CanjeDetalle"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/recompensas/canjes/{canjeId}/revertir:
+  post:
+    tags: ["Admin - Recompensas"]
+    operationId: revertirCanjeEntregado
+    summary: "Revertir entrega de canje (solo mismo día)"
+    description: "Exige motivo obligatorio y fecha actual (`America/Mexico_City`). Marca `REVERTIDO`, devuelve puntos y stock regular y excluye el costo de recompensas canjeadas (RF-102, RN-15)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/CanjeIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/MotivoRequest"
+    responses:
+      "200":
+        description: "Canje revertido."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/canjes.yaml#/CanjeDetalle"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"

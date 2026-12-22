@@ -1,0 +1,123 @@
+HorarioSemanaUpdateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - excepcion_viernes_activa
+    - dias
+  properties:
+    excepcion_viernes_activa:
+      type: boolean
+    dias:
+      type: array
+      minItems: 1
+      maxItems: 5
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - dia_semana
+          - activo
+          - ventanas
+        properties:
+          dia_semana:
+            $ref: "./enums.yaml#/DiaSemanaHabil"
+          activo:
+            type: boolean
+          hora_apertura:
+            type:
+              - string
+              - "null"
+            example: "08:00"
+          hora_cierre:
+            type:
+              - string
+              - "null"
+            example: "18:00"
+          ventanas:
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required:
+                - nombre
+                - hora_inicio
+                - hora_fin
+                - corte_minutos_previo
+                - activa
+              properties:
+                id:
+                  type:
+                    - integer
+                    - "null"
+                  format: int64
+                nombre:
+                  type: string
+                hora_inicio:
+                  type: string
+                hora_fin:
+                  type: string
+                corte_minutos_previo:
+                  type: integer
+                  format: int32
+                  minimum: 0
+                cupo_maximo:
+                  type:
+                    - integer
+                    - "null"
+                  format: int32
+                  minimum: 1
+                activa:
+                  type: boolean
+
+DiaInhabilRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - fecha
+    - motivo
+  properties:
+    fecha:
+      type: string
+      format: date
+    motivo:
+      type: string
+      minLength: 3
+      maxLength: 300
+
+PausaEmergenciaRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - motivo
+    - accion_compromisos
+  properties:
+    motivo:
+      type: string
+      minLength: 3
+      maxLength: 300
+    accion_compromisos:
+      type: string
+      enum:
+        - REPROGRAMAR
+        - CANCELAR
+
+ResultadoContingenciaResponse:
+  type: object
+  required:
+    - ordenes_reprogramadas
+    - ordenes_canceladas
+    - canjes_reprogramados
+    - canjes_cancelados
+  properties:
+    ordenes_reprogramadas:
+      type: integer
+      format: int32
+    ordenes_canceladas:
+      type: integer
+      format: int32
+    canjes_reprogramados:
+      type: integer
+      format: int32
+    canjes_cancelados:
+      type: integer
+      format: int32

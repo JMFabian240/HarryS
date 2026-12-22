@@ -1,0 +1,355 @@
+/api/v1/admin/cuentas:
+  get:
+    tags: ["Admin - Cuentas y ARCO"]
+    operationId: listarCuentasAdmin
+    summary: "Listar cuentas de clientes (paginado)"
+    description: "Incluye estado de verificación, strikes, bloqueos y filtro por pendientes de verificación (RF-25)."
+    security:
+      - CookieSession: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/PageParam"
+      - $ref: "../components/parameters/common.yaml#/PageSizeParam"
+      - name: solo_pendientes
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 120
+    responses:
+      "200":
+        description: "Página de cuentas."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "../components/schemas/common.yaml#/PaginacionMeta"
+                - type: object
+                  required:
+                    - items
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: "../components/schemas/auth.yaml#/UsuarioResumen"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/cuentas/{cuentaId}/corregir-correo:
+  patch:
+    tags: ["Admin - Cuentas y ARCO"]
+    operationId: corregirCorreoCuentaPendienteAdmin
+    summary: "Corregir correo de cuenta pendiente de verificación"
+    description: "Permite resolver errores de captura en registros no verificados antes de la depuración automática (RF-25)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/CuentaIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - nuevo_email
+            properties:
+              nuevo_email:
+                type: string
+                format: email
+                maxLength: 254
+    responses:
+      "200":
+        description: "Correo corregido y OTP reencolado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/cuentas/{cuentaId}/pendiente:
+  delete:
+    tags: ["Admin - Cuentas y ARCO"]
+    operationId: depurarCuentaPendienteAdmin
+    summary: "Eliminar manualmente una cuenta pendiente sin verificar"
+    description: "Elimina correos pendientes vinculados, `cliente`, `cuenta_acceso` y `usuario` sin historial, liberando identificadores (RF-25)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/CuentaIdPath"
+    responses:
+      "204":
+        description: "Cuenta pendiente eliminada."
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/cuentas/{cuentaId}/restablecer-password:
+  post:
+    tags: ["Admin - Cuentas y ARCO"]
+    operationId: restablecerPasswordManualAdmin
+    summary: "Restablecer manualmente contraseña de un CLIENTE (PS-46)"
+    description: "Exige verificación presencial, motivo obligatorio y TOTP vigente del `ADMIN` (nunca se persiste ni audita el código TOTP). Asigna contraseña temporal con `debe_cambiar_password = true`, revoca sesiones/dispositivos y solo aplica a cuentas `CLIENTE` (RF-26, PS-43, PS-46)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/CuentaIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-cuentas.yaml#/RecuperacionManualAdminRequest"
+    responses:
+      "200":
+        description: "Contraseña temporal asignada y sesiones/dispositivos revocados."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - password_temporal
+                - debe_cambiar_password
+              properties:
+                password_temporal:
+                  type: string
+                debe_cambiar_password:
+                  type: boolean
+                  const: true
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+
+/api/v1/admin/cuentas/{cuentaId}/reiniciar-totp:
+  post:
+    tags: ["Admin - Cuentas y ARCO"]
+    operationId: reiniciarTotpClienteAdmin
+    summary: "Reiniciar TOTP de un CLIENTE (solo CLIENTE, PS-46)"
+    description: "Exige verificación presencial, motivo y TOTP propio del `ADMIN`. Desactiva TOTP del cliente, elimina sus códigos de recuperación, revoca sesiones/dispositivos y audita sin guardar el código TOTP. El TOTP del `ADMIN` nunca se reinicia por HTTP (solo CLI `admin-reset-totp`, RF-27, RF-28)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/CuentaIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-cuentas.yaml#/RecuperacionManualAdminRequest"
+    responses:
+      "204":
+        description: "TOTP del cliente reiniciado."
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+
+/api/v1/admin/cuentas/{cuentaId}/limite-fiado:
+  patch:
+    tags: ["Admin - Cuentas y ARCO"]
+    operationId: actualizarLimiteFiadoCliente
+    summary: "Fijar o retirar excepción individual de límite de fiado"
+    description: "Monto en centavos (`0` bloquea fiado; `null` restaura el límite general de `configuracion_sistema`) (RF-79, RN-20)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/CuentaIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-cuentas.yaml#/LimiteFiadoRequest"
+    responses:
+      "200":
+        description: "Límite de fiado actualizado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+
+/api/v1/admin/cuentas/{cuentaId}/strikes/ajustar:
+  post:
+    tags: ["Admin - Cuentas y ARCO"]
+    operationId: ajustarStrikesCliente
+    summary: "Agregar, restar, reiniciar o desbloquear strikes manualmente"
+    description: "Exige motivo obligatorio, registra movimiento (`AJUSTE_ADMIN` / `DESBLOQUEO_REHAB`), audita y encola correo P2 si bloquea o desbloquea (RF-87, RN-17, RN-27)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/CuentaIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-cuentas.yaml#/AjustarStrikesRequest"
+    responses:
+      "200":
+        description: "Strikes actualizados."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+
+/api/v1/admin/cuentas/strikes/reinicio-semestral:
+  post:
+    tags: ["Admin - Cuentas y ARCO"]
+    operationId: ejecutarReinicioSemestralStrikes
+    summary: "Ejecutar reinicio semestral global de strikes"
+    description: "Restablece a cero los contadores y bloqueos de todas las cuentas registrando `REINICIO_SEMESTRAL` y auditoría (RF-88)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/MotivoRequest"
+    responses:
+      "200":
+        description: "Reinicio semestral aplicado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/cuentas/arco:
+  get:
+    tags: ["Admin - Cuentas y ARCO"]
+    operationId: listarSolicitudesArco
+    summary: "Listar solicitudes ARCO (paginado)"
+    description: "Incluye bandera `tiene_strikes_activos` como advertencia no bloqueante para el administrador (RF-29)."
+    security:
+      - CookieSession: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/PageParam"
+      - $ref: "../components/parameters/common.yaml#/PageSizeParam"
+      - name: estado
+        in: query
+        required: false
+        schema:
+          $ref: "../components/schemas/enums.yaml#/EstadoSolicitudArco"
+    responses:
+      "200":
+        description: "Página de solicitudes ARCO."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "../components/schemas/common.yaml#/PaginacionMeta"
+                - type: object
+                  required:
+                    - items
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: "../components/schemas/auth.yaml#/SolicitudArcoItem"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/cuentas/arco/{solicitudId}/resolver:
+  post:
+    tags: ["Admin - Cuentas y ARCO"]
+    operationId: resolverSolicitudArco
+    summary: "Aprobar o rechazar solicitud ARCO"
+    description: "Al aprobar baja (`CANCELACION`), valida ausencia de bloqueos (`409 BAJA_ARCO_BLOQUEADA`), purga correos previos y credenciales, anonimiza `cliente`, marca `APROBADA` y luego encola confirmación ARCO P2 (RF-29, PS-28, RN-01)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/SolicitudIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-cuentas.yaml#/ResolverArcoRequest"
+    responses:
+      "200":
+        description: "Solicitud ARCO resuelta."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/SolicitudArcoItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"

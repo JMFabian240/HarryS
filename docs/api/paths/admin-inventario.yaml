@@ -1,0 +1,618 @@
+/api/v1/admin/inventario/categorias:
+  get:
+    tags: ["Admin - Inventario"]
+    operationId: listarCategoriasAdmin
+    summary: "Listar categorías (incluidas inactivas)"
+    description: "Consulta administrativa de todas las categorías del catálogo (RF-42..RF-44)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Lista de categorías."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "../components/schemas/admin-inventario.yaml#/CategoriaAdminItem"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+  post:
+    tags: ["Admin - Inventario"]
+    operationId: crearCategoria
+    summary: "Crear categoría de productos"
+    description: "Crea una nueva categoría y registra la operación en auditoría (RF-42, RF-115)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-inventario.yaml#/CategoriaAdminRequest"
+    responses:
+      "201":
+        description: "Categoría creada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-inventario.yaml#/CategoriaAdminItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/inventario/categorias/{categoriaId}:
+  patch:
+    tags: ["Admin - Inventario"]
+    operationId: actualizarCategoria
+    summary: "Editar o desactivar categoría (soft delete)"
+    description: "Actualiza nombre, orden o desactiva lógicamente una categoría sin historial conflictivo (RF-43, RF-44)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/CategoriaIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-inventario.yaml#/CategoriaAdminPatchRequest"
+    responses:
+      "200":
+        description: "Categoría actualizada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-inventario.yaml#/CategoriaAdminItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/inventario/productos:
+  get:
+    tags: ["Admin - Inventario"]
+    operationId: listarProductosAdmin
+    summary: "Listar productos con costos y sub-stocks"
+    description: "Proyección administrativa que incluye `es_del_dia`, costos promedio ponderados y reservas (RF-45..RF-47)."
+    security:
+      - CookieSession: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/PageParam"
+      - $ref: "../components/parameters/common.yaml#/PageSizeParam"
+      - name: categoria_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: solo_activos
+        in: query
+        required: false
+        schema:
+          type: boolean
+    responses:
+      "200":
+        description: "Página de productos administrativos."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "../components/schemas/common.yaml#/PaginacionMeta"
+                - type: object
+                  required:
+                    - items
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: "../components/schemas/admin-inventario.yaml#/ProductoAdminItem"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+  post:
+    tags: ["Admin - Inventario"]
+    operationId: crearProducto
+    summary: "Crear producto comercial"
+    description: "Registra un nuevo producto con indicador interno `es_del_dia` (no expuesto en UI pública), tope bajo demanda y umbral de stock bajo (RF-45)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-inventario.yaml#/ProductoAdminRequest"
+    responses:
+      "201":
+        description: "Producto creado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-inventario.yaml#/ProductoAdminItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/inventario/productos/{productoId}:
+  patch:
+    tags: ["Admin - Inventario"]
+    operationId: actualizarProducto
+    summary: "Editar o desactivar producto (soft delete)"
+    description: "Actualiza atributos sin alterar importes congelados en órdenes previas (RF-46, RF-47)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/ProductoIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-inventario.yaml#/ProductoAdminPatchRequest"
+    responses:
+      "200":
+        description: "Producto actualizado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-inventario.yaml#/ProductoAdminItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+
+/api/v1/admin/inventario/productos/{productoId}/imagen:
+  put:
+    tags: ["Admin - Inventario"]
+    operationId: subirImagenProducto
+    summary: "Subir o reemplazar fotografía de producto (WebP sin EXIF)"
+    description: "Acepta JPG, PNG o WebP hasta 3 MB (Nginx 4 MB por sobrecosto multipart), valida firma y dimensiones <= 4096x4096, re-codifica a WebP sin EXIF y reemplaza el archivo anterior (RF-48, PS-24, PS-25)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/ProductoIdPath"
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required:
+              - archivo
+            properties:
+              archivo:
+                type: string
+                format: binary
+                description: "Imagen JPG, PNG o WebP (máximo 3 MB, 1 cuadro)."
+    responses:
+      "200":
+        description: "Imagen procesada y asociada."
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - imagen_url
+              properties:
+                imagen_url:
+                  type: string
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/admin/inventario/insumos:
+  get:
+    tags: ["Admin - Inventario"]
+    operationId: listarInsumosAdmin
+    summary: "Listar insumos internos"
+    description: "Lista insumos vinculados y consumibles menores no expuestos al público (RF-49, RF-50)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Lista de insumos."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "../components/schemas/admin-inventario.yaml#/InsumoAdminItem"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+  post:
+    tags: ["Admin - Inventario"]
+    operationId: crearInsumo
+    summary: "Registrar insumo interno"
+    description: "Registra un insumo vinculable o consumible menor (`es_consumible_menor`, RN-14, RF-49)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-inventario.yaml#/InsumoAdminRequest"
+    responses:
+      "201":
+        description: "Insumo creado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-inventario.yaml#/InsumoAdminItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/inventario/insumos/{insumoId}:
+  patch:
+    tags: ["Admin - Inventario"]
+    operationId: actualizarInsumo
+    summary: "Editar o desactivar insumo interno"
+    description: "Actualiza nombre, unidad, umbral o estado lógico del insumo (RF-50)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/InsumoIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-inventario.yaml#/InsumoAdminPatchRequest"
+    responses:
+      "200":
+        description: "Insumo actualizado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-inventario.yaml#/InsumoAdminItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+
+/api/v1/admin/inventario/productos/{productoId}/insumos:
+  put:
+    tags: ["Admin - Inventario"]
+    operationId: reemplazarVinculosInsumosProducto
+    summary: "Vincular insumos a un producto preparado"
+    description: "Reemplaza de forma idempotente los vínculos `ProductoInsumo` de consumo exacto o variable (RF-51, RN-11)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/ProductoIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: "../components/schemas/admin-inventario.yaml#/ProductoInsumoVinculoItem"
+    responses:
+      "200":
+        description: "Vínculos actualizados."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+
+/api/v1/admin/inventario/entradas:
+  post:
+    tags: ["Admin - Inventario"]
+    operationId: registrarEntradaSurtido
+    summary: "Registrar entrada por paquete o surtido MIX"
+    description: "Incrementa stock de productos o insumos y recalcula costo promedio ponderado (reparto proporcional por pieza en `MIX`, con ajuste manual opcional, RF-52, RF-53, RN-10)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-inventario.yaml#/EntradaSurtidoRequest"
+    responses:
+      "201":
+        description: "Entrada registrada y costos actualizados."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/inventario/preparaciones:
+  post:
+    tags: ["Admin - Inventario"]
+    operationId: registrarPreparacionDia
+    summary: "Registrar preparación de producto 'del día'"
+    description: "NO inserta `entrada_surtido`. Suma unidades al `stock_fisico`, descuenta insumos con advertencia no bloqueante, sugiere costo unitario y reserva pedidos bajo demanda evaluando `stock_libre` total (RF-54, RN-11)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-inventario.yaml#/PreparacionDiaRequest"
+    responses:
+      "201":
+        description: "Preparación registrada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-inventario.yaml#/PreparacionDiaResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/inventario/productos/{productoId}/remate:
+  put:
+    tags: ["Admin - Inventario"]
+    operationId: configurarRemateProducto
+    summary: "Activar o modificar remate único del producto"
+    description: "Configura el único remate activo permitido por producto apto para consumo, moviendo sub-stock REGULAR <-> REMATE y opcionalmente una promo por volumen (RF-55, RF-56, RN-13)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/ProductoIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-inventario.yaml#/RemateConfigRequest"
+    responses:
+      "200":
+        description: "Remate actualizado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+  delete:
+    tags: ["Admin - Inventario"]
+    operationId: desactivarRemateProducto
+    summary: "Desactivar remate activo del producto"
+    description: "Retira la oferta promocional y reintegra existencias libres si corresponde (RF-57)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/ProductoIdPath"
+    responses:
+      "204":
+        description: "Remate desactivado."
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+
+/api/v1/admin/inventario/ajustes:
+  post:
+    tags: ["Admin - Inventario"]
+    operationId: registrarAjusteFisico
+    summary: "Registrar ajuste de inventario por conteo físico"
+    description: "Admite diferencias positivas o negativas con motivo obligatorio y emite advertencia si afecta unidades reservadas (RF-58)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-inventario.yaml#/AjusteFisicoRequest"
+    responses:
+      "201":
+        description: "Ajuste registrado (incluye advertencia si afectó reservas)."
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - movimiento_id
+                - advertencias
+              properties:
+                movimiento_id:
+                  type: integer
+                  format: int64
+                advertencias:
+                  type: array
+                  items:
+                    type: string
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/inventario/bajas:
+  post:
+    tags: ["Admin - Inventario"]
+    operationId: registrarBajaInventario
+    summary: "Registrar baja manual por merma o autoconsumo"
+    description: "Descuenta existencias a costo promedio ponderado. Insumos con `es_consumible_menor = true` se excluyen de Pérdida por merma (RF-59, RF-60, RN-14)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-inventario.yaml#/BajaInventarioRequest"
+    responses:
+      "201":
+        description: "Baja registrada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-inventario.yaml#/MovimientoInventarioItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/inventario/alertas-stock:
+  get:
+    tags: ["Admin - Inventario"]
+    operationId: listarAlertasStockBajo
+    summary: "Consultar alertas activas de stock bajo"
+    description: "Compara stock libre de productos e insumos contra su umbral mínimo (RF-61)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Alertas de stock bajo."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "../components/schemas/admin-inventario.yaml#/AlertaStockItem"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/inventario/movimientos:
+  get:
+    tags: ["Admin - Inventario"]
+    operationId: listarMovimientosInventario
+    summary: "Consultar movimientos paginados de inventario"
+    description: "Libro mayor de solo lectura (`append-only`, regla XOR producto/insumo)."
+    security:
+      - CookieSession: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/PageParam"
+      - $ref: "../components/parameters/common.yaml#/PageSizeParam"
+      - name: producto_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: insumo_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: tipo
+        in: query
+        required: false
+        schema:
+          $ref: "../components/schemas/enums.yaml#/TipoMovimientoInventario"
+    responses:
+      "200":
+        description: "Página de movimientos de inventario."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-inventario.yaml#/MovimientosInventarioPaginadosResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"

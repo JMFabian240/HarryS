@@ -1,0 +1,40 @@
+RecompensaAdminRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - producto_id
+    - costo_puntos
+  properties:
+    producto_id:
+      type: integer
+      format: int64
+    costo_puntos:
+      type: integer
+      format: int32
+      minimum: 1
+
+RecompensaAdminPatchRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    costo_puntos:
+      type: integer
+      format: int32
+      minimum: 1
+    activa:
+      type: boolean
+
+SustituirCanjeRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - nueva_recompensa_id
+    - motivo
+  properties:
+    nueva_recompensa_id:
+      type: integer
+      format: int64
+    motivo:
+      type: string
+      minLength: 3
+      maxLength: 500

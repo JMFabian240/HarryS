@@ -1,0 +1,143 @@
+/api/v1/canjes/resumen-puntos:
+  get:
+    tags: ["Canjes"]
+    operationId: getResumenPuntos
+    summary: "Consultar saldo de puntos y sobrantes"
+    description: "Retorna puntos actuales (puede ser negativo temporal), sobrantes y faltante estimado (RF-91)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Resumen de fidelidad."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/canjes.yaml#/ResumenPuntosResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+
+/api/v1/canjes/movimientos:
+  get:
+    tags: ["Canjes"]
+    operationId: listarMovimientosPuntos
+    summary: "Consultar historial paginado de movimientos de puntos"
+    description: "Listado inmutable de abonos, canjes, devoluciones, ajustes y reversas propias (RF-91)."
+    security:
+      - CookieSession: []
+    parameters:
+      - $ref: "#/components/parameters/PageParam"
+      - $ref: "#/components/parameters/PageSizeParam"
+    responses:
+      "200":
+        description: "Página de movimientos de puntos."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/canjes.yaml#/MovimientosPuntosPaginadosResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+
+/api/v1/canjes/recompensas:
+  get:
+    tags: ["Canjes"]
+    operationId: listarRecompensasDisponibles
+    summary: "Consultar catálogo de recompensas canjeables"
+    description: "Solo expone stock regular comercial (excluye sub-stock de remate) (RF-92)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Recompensas activas."
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "../components/schemas/canjes.yaml#/RecompensaItem"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+
+/api/v1/canjes/activo:
+  get:
+    tags: ["Canjes"]
+    operationId: getCanjeActivo
+    summary: "Consultar canje activo y código corto"
+    description: "Cacheable en PWA para consulta offline (RF-97)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Canje activo o nulo."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/canjes.yaml#/CanjeActivoResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+
+/api/v1/canjes:
+  post:
+    tags: ["Canjes"]
+    operationId: crearCanje
+    summary: "Crear canje de recompensa (máx. 1 activo)"
+    description: "Permitido incluso con strikes bloqueados. Descuenta puntos y stock regular sin consumir cupo de ventana ni enviar comprobante por correo (RF-96, RN-22, RN-23)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/canjes.yaml#/CrearCanjeRequest"
+    responses:
+      "201":
+        description: "Canje confirmado con código corto."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/canjes.yaml#/CrearCanjeResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/canjes/{canjeId}/cancelar:
+  post:
+    tags: ["Canjes"]
+    operationId: cancelarCanjeCliente
+    summary: "Cancelar canje activo propio"
+    description: "Devuelve puntos y stock regular sin strike (RF-98, RN-15)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "#/components/parameters/CanjeIdPath"
+    responses:
+      "200":
+        description: "Canje cancelado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"

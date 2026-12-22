@@ -1,0 +1,50 @@
+ErrorEnvelope:
+  type: object
+  required:
+    - code
+    - message
+    - details
+  properties:
+    code:
+      type: string
+      description: "Identificador estable legible por máquina."
+      example: "STOCK_INSUFICIENTE"
+    message:
+      type: string
+      description: "Explicación legible para humanos."
+      example: "No hay suficiente stock libre para completar la orden."
+    details:
+      type:
+        - object
+        - "null"
+      additionalProperties: true
+      description: "Metadatos estructurados opcionales del error (sin PII ni secretos)."
+
+PaginacionMeta:
+  type: object
+  required:
+    - total
+    - page
+    - page_size
+  properties:
+    total:
+      type: integer
+      format: int64
+      minimum: 0
+    page:
+      type: integer
+      format: int32
+      minimum: 1
+    page_size:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 100
+
+MensajeGenericoResponse:
+  type: object
+  required:
+    - message
+  properties:
+    message:
+      type: string

@@ -1,0 +1,111 @@
+/api/v1/orders:
+  post:
+    tags: ["Orders"]
+    operationId: crearOrden
+    summary: "Confirmar orden anticipada (Compra, Apartado o Pedido)"
+    description: "Clasifica determinísticamente la modalidad, valida corte, cupo, strikes, tope combinado Regular+Remate (RN-07), órdenes activas, revalida remate (PS-16) y reserva stock atómicamente (CA-01). No envía comprobante por correo (RN-23, RF-62, RF-63)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "#/components/parameters/IdempotencyKeyHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/orders.yaml#/CrearOrdenRequest"
+    responses:
+      "201":
+        description: "Orden confirmada con código corto."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+          X-Request-ID:
+            $ref: "../components/headers/common.yaml#/XRequestId"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/orders.yaml#/CrearOrdenResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+      "422":
+        $ref: "../components/responses/errors.yaml#/Unprocessable422"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/orders/activas:
+  get:
+    tags: ["Orders"]
+    operationId: listarOrdenesActivas
+    summary: "Consultar órdenes activas y códigos cortos propios"
+    description: "Cacheable en modo offline PWA para presentar el código corto en mostrador (RF-64)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Órdenes activas propias."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/orders.yaml#/OrdenesActivasResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+
+/api/v1/orders/historial:
+  get:
+    tags: ["Orders"]
+    operationId: listarHistorialOrdenes
+    summary: "Consultar historial paginado de órdenes y ventas directas vinculadas"
+    description: "Orden cronológico inverso filtrado por cuenta autenticada anti-IDOR (RF-65)."
+    security:
+      - CookieSession: []
+    parameters:
+      - $ref: "#/components/parameters/PageParam"
+      - $ref: "#/components/parameters/PageSizeParam"
+    responses:
+      "200":
+        description: "Página de historial de órdenes."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/orders.yaml#/HistorialOrdenesResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+
+/api/v1/orders/{ordenId}/cancelar:
+  post:
+    tags: ["Orders"]
+    operationId: cancelarOrdenCliente
+    summary: "Cancelar orden propia sin strike"
+    description: "Permitida antes del límite previo, dentro del periodo de gracia configurable o si fue reprogramada. Anti-IDOR (`404` si es ajena) (RF-66, RN-15)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "#/components/parameters/OrdenIdPath"
+    responses:
+      "200":
+        description: "Orden cancelada sin strike."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"

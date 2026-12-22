@@ -1,0 +1,553 @@
+CsrfResponse:
+  type: object
+  required:
+    - token
+  properties:
+    token:
+      type: string
+      description: "Valor que debe enviarse en la cabecera `X-CSRF-TOKEN`."
+
+AvisoPrivacidadResponse:
+  type: object
+  required:
+    - version
+    - vigente_desde
+    - contenido
+  properties:
+    version:
+      type: string
+    vigente_desde:
+      type: string
+      format: date
+    contenido:
+      type: string
+
+RegistroRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - username
+    - nombre
+    - email
+    - telefono
+    - password
+    - acepta_privacidad
+  properties:
+    username:
+      type: string
+      minLength: 3
+      maxLength: 32
+    nombre:
+      type: string
+      minLength: 2
+      maxLength: 120
+    email:
+      type: string
+      format: email
+      maxLength: 254
+    telefono:
+      type: string
+      minLength: 10
+      maxLength: 15
+    password:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 128
+    acepta_privacidad:
+      type: boolean
+      const: true
+
+VerificarOtpRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - email
+    - codigo
+  properties:
+    email:
+      type: string
+      format: email
+      maxLength: 254
+    codigo:
+      type: string
+      pattern: "^[0-9]{6}$"
+
+VerificarOtpResponse:
+  type: object
+  required:
+    - correo_verificado
+    - message
+  properties:
+    correo_verificado:
+      type: boolean
+      const: true
+    message:
+      type: string
+
+ReenviarOtpRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - email
+  properties:
+    email:
+      type: string
+      format: email
+      maxLength: 254
+
+CorregirCorreoPendienteRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - username
+    - password
+    - nuevo_email
+  properties:
+    username:
+      type: string
+      minLength: 3
+      maxLength: 32
+    password:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 128
+    nuevo_email:
+      type: string
+      format: email
+      maxLength: 254
+
+CancelarRegistroRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - username
+    - email
+    - password
+  properties:
+    username:
+      type: string
+      minLength: 3
+      maxLength: 32
+    email:
+      type: string
+      format: email
+      maxLength: 254
+    password:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 128
+
+LoginRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - identificador
+    - password
+  properties:
+    identificador:
+      type: string
+      description: "Nombre de usuario o correo electrónico."
+      minLength: 3
+      maxLength: 254
+    password:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 128
+    codigo_arranque:
+      type: string
+      description: "Código de un solo uso emitido por `admin-bootstrap`, exclusivo para `ADMIN` sin TOTP activo (PS-39)."
+      minLength: 12
+      maxLength: 12
+
+LoginResponse:
+  type: object
+  required:
+    - requiere_segundo_factor
+    - requiere_cambio_password
+  properties:
+    requiere_segundo_factor:
+      type: boolean
+    metodo:
+      type:
+        - string
+        - "null"
+      enum:
+        - TOTP
+        - CORREO
+        - null
+    requiere_cambio_password:
+      type: boolean
+    enrolar_totp:
+      type: boolean
+      description: "Verdadero cuando `ADMIN` inició sesión con `codigo_arranque` y solo puede configurar/activar TOTP."
+    usuario:
+      oneOf:
+        - $ref: "#/components/schemas/UsuarioResumen"
+        - type: "null"
+
+UsuarioResumen:
+  type: object
+  required:
+    - id
+    - username
+    - rol
+    - correo_verificado
+    - totp_activo
+  properties:
+    id:
+      type: integer
+      format: int64
+    username:
+      type: string
+    nombre:
+      type: string
+    rol:
+      $ref: "./enums.yaml#/RolUsuario"
+    correo_verificado:
+      type: boolean
+    totp_activo:
+      type: boolean
+
+SegundoFactorRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - codigo
+  properties:
+    codigo:
+      type: string
+      description: "Código TOTP (6 dígitos), código por correo (6 dígitos) o código de recuperación (10 caracteres)."
+      minLength: 6
+      maxLength: 10
+    recordar_dispositivo:
+      type: boolean
+      default: true
+      description: "Si es verdadero emite cookie `__Host-harrys_device` (desmarcar en equipos públicos, PS-42)."
+
+SegundoFactorResponse:
+  type: object
+  required:
+    - usuario
+    - requiere_cambio_password
+    - dispositivo_recordado
+  properties:
+    usuario:
+      $ref: "#/UsuarioResumen"
+    requiere_cambio_password:
+      type: boolean
+    dispositivo_recordado:
+      type: boolean
+
+PasswordActualRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - password_actual
+  properties:
+    password_actual:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 128
+
+TotpConfigurarResponse:
+  type: object
+  required:
+    - secreto_base32
+    - otpauth_uri
+  properties:
+    secreto_base32:
+      type: string
+      description: "Clave secreta Base32 para carga manual (sin código QR)."
+    otpauth_uri:
+      type: string
+      description: "Enlace estándar `otpauth://totp/...`."
+
+TotpActivarRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - password_actual
+    - codigo_totp
+  properties:
+    password_actual:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 128
+    codigo_totp:
+      type: string
+      pattern: "^[0-9]{6}$"
+
+TotpActivarResponse:
+  type: object
+  required:
+    - totp_activo
+    - codigos_recuperacion
+  properties:
+    totp_activo:
+      type: boolean
+      const: true
+    codigos_recuperacion:
+      type: array
+      minItems: 10
+      maxItems: 10
+      description: "10 códigos de un solo uso mostrados una sola vez (PS-40)."
+      items:
+        type: string
+
+TotpDesactivarRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - password_actual
+    - codigo_totp
+  properties:
+    password_actual:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 128
+    codigo_totp:
+      type: string
+      pattern: "^[0-9]{6}$"
+
+DispositivoItem:
+  type: object
+  required:
+    - id
+    - creado_en
+    - ultimo_uso_en
+    - expira_en
+  properties:
+    id:
+      type: integer
+      format: int64
+    etiqueta:
+      type:
+        - string
+        - "null"
+    creado_en:
+      type: string
+      format: date-time
+    ultimo_uso_en:
+      type: string
+      format: date-time
+    expira_en:
+      type: string
+      format: date-time
+
+RecuperarPasswordRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - email
+  properties:
+    email:
+      type: string
+      format: email
+      maxLength: 254
+
+RestablecerPasswordRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - token
+    - password_nueva
+  properties:
+    token:
+      type: string
+      minLength: 16
+      maxLength: 128
+    password_nueva:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 128
+
+CambiarPasswordRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - password_actual
+    - password_nueva
+  properties:
+    password_actual:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 128
+    password_nueva:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 128
+      description: "Mínimo 8 caracteres para CLIENTE y 16 para ADMIN (PS-06, PS-14)."
+
+CambiarCorreoRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - password_actual
+    - nuevo_email
+  properties:
+    password_actual:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 128
+    nuevo_email:
+      type: string
+      format: email
+      maxLength: 254
+
+ConfirmarCorreoRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - codigo
+  properties:
+    codigo:
+      type: string
+      pattern: "^[0-9]{6}$"
+
+PerfilClienteResponse:
+  type: object
+  required:
+    - usuario
+    - email
+    - telefono
+    - strikes_compras
+    - strikes_apartados_pedidos
+    - bloqueo_compras
+    - bloqueo_apartados_pedidos
+    - fiado_activo
+    - limite_fiado_centavos
+    - adeudo_fiado_centavos
+    - puntos_actuales
+  properties:
+    usuario:
+      $ref: "#/UsuarioResumen"
+    email:
+      type: string
+      format: email
+    telefono:
+      type: string
+    strikes_compras:
+      type: integer
+      minimum: 0
+    strikes_apartados_pedidos:
+      type: integer
+      minimum: 0
+    bloqueo_compras:
+      type: boolean
+    bloqueo_apartados_pedidos:
+      type: boolean
+    progreso_rehab_compras:
+      type: integer
+      minimum: 0
+    progreso_rehab_apartados:
+      type: integer
+      minimum: 0
+    fiado_activo:
+      type: boolean
+    limite_fiado_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    adeudo_fiado_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    margen_fiado_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    adeudos_fiados:
+      type: array
+      items:
+        $ref: "#/AdeudoFiadoResumen"
+    puntos_actuales:
+      type: integer
+      format: int32
+      description: "Puede ser negativo de forma temporal tras anulaciones o reversas (RN-21)."
+
+AdeudoFiadoResumen:
+  type: object
+  required:
+    - pago_id
+    - orden_id
+    - codigo_corto
+    - fecha
+    - monto_centavos
+    - estado_pago
+  properties:
+    pago_id:
+      type: integer
+      format: int64
+    orden_id:
+      type: integer
+      format: int64
+    codigo_corto:
+      type: string
+    fecha:
+      type: string
+      format: date-time
+    monto_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    estado_pago:
+      $ref: "./enums.yaml#/EstadoPago"
+
+SolicitarArcoRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - tipo
+  properties:
+    tipo:
+      $ref: "./enums.yaml#/TipoSolicitudArco"
+    motivo:
+      type:
+        - string
+        - "null"
+      maxLength: 500
+
+SolicitudArcoItem:
+  type: object
+  required:
+    - id
+    - cliente_id
+    - tipo
+    - estado
+    - creado_en
+  properties:
+    id:
+      type: integer
+      format: int64
+    cliente_id:
+      type: integer
+      format: int64
+    tipo:
+      $ref: "./enums.yaml#/TipoSolicitudArco"
+    estado:
+      $ref: "./enums.yaml#/EstadoSolicitudArco"
+    motivo:
+      type:
+        - string
+        - "null"
+    tiene_strikes_activos:
+      type: boolean
+    creado_en:
+      type: string
+      format: date-time
+    atendida_por_admin_en:
+      type:
+        - string
+        - "null"
+      format: date-time

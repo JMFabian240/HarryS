@@ -1,0 +1,159 @@
+/api/v1/admin/horarios:
+  get:
+    tags: ["Admin - Horarios"]
+    operationId: getHorariosAdmin
+    summary: "Consultar configuración operativa semanal L-V"
+    description: "Retorna horarios, ventanas, excepción de viernes, pausa activa y estado actual en `America/Mexico_City` (RF-32..RF-37)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Agenda operativa vigente."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/catalogo.yaml#/EstadoTiendaResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/horarios/semana:
+  put:
+    tags: ["Admin - Horarios"]
+    operationId: actualizarHorariosSemana
+    summary: "Actualizar horarios, ventanas, cortes, cupos y excepción de viernes"
+    description: "Configuración independiente por día hábil L-V (sábados y domingos estrictamente bloqueados). Incluye `excepcion_viernes_activa` (RF-32..RF-34)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-horarios.yaml#/HorarioSemanaUpdateRequest"
+    responses:
+      "200":
+        description: "Horarios actualizados y auditados."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/horarios/dias-inhabiles:
+  get:
+    tags: ["Admin - Horarios"]
+    operationId: listarDiasInhabiles
+    summary: "Listar días inhábiles registrados"
+    description: "Consulta el calendario de fechas sin servicio (RF-35)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Fechas inhábiles."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "../components/schemas/admin-horarios.yaml#/DiaInhabilRequest"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+  post:
+    tags: ["Admin - Horarios"]
+    operationId: registrarDiaInhabil
+    summary: "Registrar día inhábil y reprogramar compromisos"
+    description: "Bloquea entregas en la fecha indicada y reprograma o cancela sin strike las órdenes y canjes afectados (RF-35, RF-106, RN-06)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-horarios.yaml#/DiaInhabilRequest"
+    responses:
+      "200":
+        description: "Día inhábil registrado y resumen de contingencia ejecutada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-horarios.yaml#/ResultadoContingenciaResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/horarios/pausa-emergencia:
+  post:
+    tags: ["Admin - Horarios"]
+    operationId: activarPausaEmergencia
+    summary: "Activar pausa de emergencia operativa"
+    description: "Suspende la expiración automática y reprograma o cancela sin strike las órdenes y canjes del día (RF-36, RF-106, RN-06)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-horarios.yaml#/PausaEmergenciaRequest"
+    responses:
+      "200":
+        description: "Pausa activada y resumen de compromisos afectados."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-horarios.yaml#/ResultadoContingenciaResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/horarios/pausa-emergencia/finalizar:
+  post:
+    tags: ["Admin - Horarios"]
+    operationId: finalizarPausaEmergencia
+    summary: "Desactivar pausa de emergencia activa"
+    description: "Reanuda la operación normal de ventanas del día hábil en curso y registra auditoría (RF-37)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    responses:
+      "200":
+        description: "Pausa finalizada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"

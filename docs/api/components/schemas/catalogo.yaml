@@ -1,0 +1,213 @@
+CategoriaPublica:
+  type: object
+  required:
+    - id
+    - nombre
+    - orden
+  properties:
+    id:
+      type: integer
+      format: int64
+    nombre:
+      type: string
+    orden:
+      type: integer
+      format: int32
+
+RematePublico:
+  type: object
+  required:
+    - precio_remate_centavos
+    - stock_remate_libre
+  properties:
+    precio_remate_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    stock_remate_libre:
+      type: integer
+      format: int32
+      minimum: 0
+    promo_tipo:
+      oneOf:
+        - $ref: "#/components/schemas/TipoPromoRemate"
+        - type: "null"
+    promo_cantidad:
+      type:
+        - integer
+        - "null"
+      format: int32
+    promo_precio_total_centavos:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+
+ProductoPublico:
+  type: object
+  description: "Proyección pública sin indicadores internos (no expone insignia 'del día' ni costos promedio)."
+  required:
+    - id
+    - categoria_id
+    - nombre
+    - precio_centavos
+    - stock_regular_libre
+    - elegible_puntos
+  properties:
+    id:
+      type: integer
+      format: int64
+    categoria_id:
+      type: integer
+      format: int64
+    nombre:
+      type: string
+    descripcion:
+      type:
+        - string
+        - "null"
+    imagen_url:
+      type:
+        - string
+        - "null"
+    precio_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    stock_regular_libre:
+      type: integer
+      format: int32
+      minimum: 0
+    elegible_puntos:
+      type: boolean
+    remate:
+      oneOf:
+        - $ref: "#/components/schemas/RematePublico"
+        - type: "null"
+
+CatalogoResponse:
+  type: object
+  required:
+    - actualizado_en
+    - categorias
+    - productos
+  properties:
+    actualizado_en:
+      type: string
+      format: date-time
+      description: "Marca de tiempo usada por la PWA offline: 'Actualizado el [fecha y hora]'."
+    categorias:
+      type: array
+      items:
+        $ref: "#/CategoriaPublica"
+    productos:
+      type: array
+      items:
+        $ref: "#/ProductoPublico"
+
+VentanaPublica:
+  type: object
+  required:
+    - id
+    - dia_semana
+    - hora_inicio
+    - hora_fin
+    - hora_corte
+    - disponible
+  properties:
+    id:
+      type: integer
+      format: int64
+    dia_semana:
+      $ref: "./enums.yaml#/DiaSemanaHabil"
+    nombre:
+      type: string
+    hora_inicio:
+      type: string
+      example: "09:00"
+    hora_fin:
+      type: string
+      example: "11:00"
+    hora_corte:
+      type: string
+      example: "08:30"
+    cupo_restante:
+      type:
+        - integer
+        - "null"
+      format: int32
+    disponible:
+      type: boolean
+
+HorarioDiaResumen:
+  type: object
+  required:
+    - dia_semana
+    - activo
+  properties:
+    dia_semana:
+      $ref: "./enums.yaml#/DiaSemanaHabil"
+    activo:
+      type: boolean
+    hora_apertura:
+      type:
+        - string
+        - "null"
+      example: "08:00"
+    hora_cierre:
+      type:
+        - string
+        - "null"
+      example: "18:00"
+    ventanas:
+      type: array
+      items:
+        $ref: "#/VentanaPublica"
+
+EstadoTiendaResponse:
+  type: object
+  required:
+    - estado
+    - punto_fijo
+    - pausa_activa
+    - dia_inhabil
+    - excepcion_viernes_activa
+    - actualizado_en
+    - horarios
+  properties:
+    estado:
+      $ref: "./enums.yaml#/EstadoTienda"
+    punto_fijo:
+      type: string
+    pausa_activa:
+      type: boolean
+    dia_inhabil:
+      type: boolean
+    excepcion_viernes_activa:
+      type: boolean
+    actualizado_en:
+      type: string
+      format: date-time
+    horarios:
+      type: array
+      items:
+        $ref: "#/HorarioDiaResumen"
+
+DatosBancariosResponse:
+  type: object
+  required:
+    - banco
+    - titular
+    - clabe_o_cuenta
+  properties:
+    banco:
+      type: string
+    titular:
+      type: string
+    clabe_o_cuenta:
+      type: string
+    referencia_instruccion:
+      type:
+        - string
+        - "null"

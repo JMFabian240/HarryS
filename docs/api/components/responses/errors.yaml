@@ -1,0 +1,81 @@
+BadRequest400:
+  description: "Solicitud inválida, validación fallida, dominio de correo sin DNS/MX válido o código inválido."
+  headers:
+    X-Request-ID:
+      $ref: "../headers/common.yaml#/XRequestId"
+  content:
+    application/json:
+      schema:
+        $ref: "../schemas/common.yaml#/ErrorEnvelope"
+
+Unauthorized401:
+  description: "Sesión ausente/expirada o credenciales inválidas."
+  headers:
+    X-Request-ID:
+      $ref: "../headers/common.yaml#/XRequestId"
+  content:
+    application/json:
+      schema:
+        $ref: "../schemas/common.yaml#/ErrorEnvelope"
+
+Forbidden403:
+  description: "Permisos insuficientes, cuenta no verificada, cambio de contraseña obligatorio (`CAMBIO_PASSWORD_REQUERIDO`), TOTP requerido (`TOTP_REQUERIDO`) o CSRF inválido."
+  headers:
+    X-Request-ID:
+      $ref: "../headers/common.yaml#/XRequestId"
+  content:
+    application/json:
+      schema:
+        $ref: "../schemas/common.yaml#/ErrorEnvelope"
+
+NotFound404:
+  description: "Recurso inexistente o perteneciente a otro usuario (anti-IDOR)."
+  headers:
+    X-Request-ID:
+      $ref: "../headers/common.yaml#/XRequestId"
+  content:
+    application/json:
+      schema:
+        $ref: "../schemas/common.yaml#/ErrorEnvelope"
+
+Conflict409:
+  description: "Conflicto de estado, concurrencia (`OCUPADO_REINTENTAR`), stock, cupo, corte, bloqueo o regla de negocio."
+  headers:
+    X-Request-ID:
+      $ref: "../headers/common.yaml#/XRequestId"
+  content:
+    application/json:
+      schema:
+        $ref: "../schemas/common.yaml#/ErrorEnvelope"
+
+Unprocessable422:
+  description: "Reutilización de `Idempotency-Key` con cuerpo de solicitud distinto."
+  headers:
+    X-Request-ID:
+      $ref: "../headers/common.yaml#/XRequestId"
+  content:
+    application/json:
+      schema:
+        $ref: "../schemas/common.yaml#/ErrorEnvelope"
+
+TooManyRequests429:
+  description: "Límite de tasa, bloqueo temporal o cuota diaria de correos anónimos excedida."
+  headers:
+    Retry-After:
+      $ref: "../headers/common.yaml#/RetryAfter"
+    X-Request-ID:
+      $ref: "../headers/common.yaml#/XRequestId"
+  content:
+    application/json:
+      schema:
+        $ref: "../schemas/common.yaml#/ErrorEnvelope"
+
+ServiceUnavailable503:
+  description: "Servicio no disponible (ej. conectividad con PostgreSQL degradada)."
+  headers:
+    X-Request-ID:
+      $ref: "../headers/common.yaml#/XRequestId"
+  content:
+    application/json:
+      schema:
+        $ref: "../schemas/common.yaml#/ErrorEnvelope"

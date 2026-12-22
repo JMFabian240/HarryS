@@ -1,0 +1,64 @@
+/api/v1/admin/avisos:
+  post:
+    tags: ["Admin - Avisos y Outbox"]
+    operationId: crearAvisoManual
+    summary: "Emitir aviso in-app manual"
+    description: "Publica un aviso global o dirigido a un usuario específico (RF-105)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-avisos.yaml#/CrearAvisoManualRequest"
+    responses:
+      "201":
+        description: "Aviso publicado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/avisos.yaml#/AvisoItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/avisos/outbox:
+  get:
+    tags: ["Admin - Avisos y Outbox"]
+    operationId: listarEstadoOutbox
+    summary: "Monitorear cola email_outbox y cuotas diarias/mensuales SMTP"
+    description: "Nunca devuelve cuerpos P1 ya depurados ni destinatarios redactados; los errores se entregan sin dirección de correo (RF-109, PS-26, PS-49)."
+    security:
+      - CookieSession: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/PageParam"
+      - $ref: "../components/parameters/common.yaml#/PageSizeParam"
+      - name: estado
+        in: query
+        required: false
+        schema:
+          $ref: "../components/schemas/enums.yaml#/EstadoCorreoOutbox"
+      - name: prioridad
+        in: query
+        required: false
+        schema:
+          $ref: "../components/schemas/enums.yaml#/PrioridadCorreo"
+    responses:
+      "200":
+        description: "Estado de la cola y cuotas por proveedor SMTP."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-avisos.yaml#/OutboxAdminResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"

@@ -1,0 +1,66 @@
+/api/v1/catalogo:
+  get:
+    tags: ["Catalogo"]
+    operationId: getCatalogoPublico
+    summary: "Consultar catálogo público y stock libre"
+    description: "Cacheable en PWA para lectura offline (`Actualizado el [fecha y hora]`). No expone insignia interna 'del día' ni costos (RF-40, RF-41, RNF-01)."
+    security: []
+    parameters:
+      - name: categoria_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: solo_remate
+        in: query
+        required: false
+        schema:
+          type: boolean
+    responses:
+      "200":
+        description: "Catálogo activo."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/catalogo.yaml#/CatalogoResponse"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/catalogo/estado-tienda:
+  get:
+    tags: ["Catalogo"]
+    operationId: getEstadoTienda
+    summary: "Consultar estado operativo L-V y punto fijo"
+    description: "Retorna etiquetas exactas RN-04 (`Abierta`, `Fuera de horario (Solo pedidos)`, `Cerrada / Modo consulta`) evaluadas en `America/Mexico_City` (RF-30)."
+    security: []
+    responses:
+      "200":
+        description: "Estado operativo actual."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/catalogo.yaml#/EstadoTiendaResponse"
+
+/api/v1/catalogo/datos-bancarios:
+  get:
+    tags: ["Catalogo"]
+    operationId: getDatosBancarios
+    summary: "Consultar datos bancarios (solo CLIENTE autenticado)"
+    description: "Información para transferencias presenciales directas al administrador (RF-31)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Datos bancarios vigentes."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/catalogo.yaml#/DatosBancariosResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"

@@ -1,0 +1,145 @@
+/api/v1/admin/fiados:
+  get:
+    tags: ["Admin - Fiados"]
+    operationId: listarFiadosAdmin
+    summary: "Listar adeudos fiados pendientes por cliente"
+    description: "Seguimiento paginado de cuentas por cobrar en estado `FIADO` (RF-78)."
+    security:
+      - CookieSession: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/PageParam"
+      - $ref: "../components/parameters/common.yaml#/PageSizeParam"
+      - name: cliente_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+    responses:
+      "200":
+        description: "Página de adeudos fiados."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "../components/schemas/common.yaml#/PaginacionMeta"
+                - type: object
+                  required:
+                    - items
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: "../components/schemas/auth.yaml#/AdeudoFiadoResumen"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/fiados/{pagoId}/liquidar:
+  post:
+    tags: ["Admin - Fiados"]
+    operationId: liquidarFiado
+    summary: "Liquidar íntegramente un adeudo fiado (sin abonos parciales)"
+    description: "Fija `estado_pago = PAGADO` y `pagado_en` (correspondencia COGS RN-26), acredita puntos y rehabilitación y encola correo P2 (RF-80, RN-20, RN-27)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/PagoIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/LiquidarFiadoRequest"
+    responses:
+      "200":
+        description: "Adeudo fiado liquidado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/AdeudoFiadoResumen"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/fiados/{pagoId}/revertir-liquidacion:
+  post:
+    tags: ["Admin - Fiados"]
+    operationId: revertirLiquidacionFiado
+    summary: "Revertir liquidación de fiado (solo mismo día del pago)"
+    description: "Aplica si `pago.pagado_en` corresponde al día actual (`America/Mexico_City`), sin importar si la orden original fue venta directa o app. Devuelve pago a `FIADO`, limpia `pagado_en` y revierte puntos/rehab (RF-81, RN-15)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/PagoIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/MotivoRequest"
+    responses:
+      "200":
+        description: "Liquidación revertida."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/AdeudoFiadoResumen"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/fiados/{pagoId}/condonar:
+  post:
+    tags: ["Admin - Fiados"]
+    operationId: condonarFiado
+    summary: "Condonar adeudo fiado como incobrable"
+    description: "Marca `estado_pago = CONDONADO_INCOBRABLE` con motivo obligatorio, imputa el `cogs_unitario_congelado` a Pérdida por incobrables sin puntos ni ingreso, audita y encola correo P2 (RF-82, RN-20, RN-26, RN-27)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/PagoIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/MotivoRequest"
+    responses:
+      "200":
+        description: "Adeudo condonado como incobrable."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/AdeudoFiadoResumen"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"

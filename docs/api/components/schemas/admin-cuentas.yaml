@@ -1,0 +1,81 @@
+RecuperacionManualAdminRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - identidad_verificada_presencial
+    - motivo
+    - codigo_totp_admin
+  properties:
+    identidad_verificada_presencial:
+      type: boolean
+      const: true
+    motivo:
+      type: string
+      minLength: 5
+      maxLength: 500
+    codigo_totp_admin:
+      type: string
+      pattern: "^[0-9]{6}$"
+      description: "Código TOTP vigente del ADMIN. Nunca se persiste ni se registra en logs/auditoría (PS-46)."
+
+LimiteFiadoRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - motivo
+  properties:
+    limite_fiado_centavos:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+      description: "Valor nulo elimina la excepción y restaura el límite general; 0 bloquea fiado."
+    motivo:
+      type: string
+      minLength: 3
+      maxLength: 500
+
+AjustarStrikesRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - modalidad
+    - accion
+    - motivo
+  properties:
+    modalidad:
+      $ref: "./enums.yaml#/ModalidadStrikes"
+    accion:
+      type: string
+      enum:
+        - SUMAR
+        - RESTAR
+        - REINICIAR
+        - DESBLOQUEAR
+    cantidad:
+      type: integer
+      format: int32
+      minimum: 1
+      default: 1
+    motivo:
+      type: string
+      minLength: 3
+      maxLength: 500
+
+ResolverArcoRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - decision
+    - motivo
+  properties:
+    decision:
+      type: string
+      enum:
+        - APROBAR
+        - RECHAZAR
+    motivo:
+      type: string
+      minLength: 3
+      maxLength: 500

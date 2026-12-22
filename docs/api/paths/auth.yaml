@@ -1,0 +1,566 @@
+/api/v1/auth/csrf:
+  get:
+    tags: ["Auth"]
+    operationId: getCsrfToken
+    summary: "Obtener token antiforgery CSRF"
+    description: "Emite el token requerido en la cabecera `X-CSRF-TOKEN` para métodos no seguros (PS-15)."
+    security: []
+    responses:
+      "200":
+        description: "Token CSRF emitido."
+        headers:
+          X-Request-ID:
+            $ref: "../components/headers/common.yaml#/XRequestId"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/CsrfResponse"
+
+/api/v1/auth/aviso-privacidad:
+  get:
+    tags: ["Auth"]
+    operationId: getAvisoPrivacidad
+    summary: "Consultar aviso de privacidad LFPDPPP"
+    description: "Retorna el aviso de privacidad básico visible en el registro y pie de la PWA (RF-01)."
+    security: []
+    responses:
+      "200":
+        description: "Aviso de privacidad vigente."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/AvisoPrivacidadResponse"
+
+/api/v1/auth/registro:
+  post:
+    tags: ["Auth"]
+    operationId: registrarCuenta
+    summary: "Solicitar registro universitario con OTP"
+    description: "Valida formato, política de contraseña (PS-06), DNS/MX y disponibilidad de `username`. Ante duplicados de correo/teléfono responde `202` uniforme y tiempo equivalente (RF-02, PS-13a)."
+    security:
+      - CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/RegistroRequest"
+    responses:
+      "202":
+        description: "Solicitud aceptada de forma uniforme (si los datos son válidos, se envía un código OTP)."
+        headers:
+          X-Request-ID:
+            $ref: "../components/headers/common.yaml#/XRequestId"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/auth/verificar-otp:
+  post:
+    tags: ["Auth"]
+    operationId: verificarOtpRegistro
+    summary: "Validar código OTP de registro"
+    description: "Consume atómicamente el OTP (PS-52) y activa `correo_verificado = true` sin abrir sesión ni marcar dispositivo. Fallos 1..5 responden `400` genérico indistinguible; tras agotarse responde `429` (RF-03, PS-10, PS-13b/d)."
+    security:
+      - CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/VerificarOtpRequest"
+    responses:
+      "200":
+        description: "Cuenta verificada; continuar con inicio de sesión."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/VerificarOtpResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/auth/registro/reenviar-otp:
+  post:
+    tags: ["Auth"]
+    operationId: reenviarOtpRegistro
+    summary: "Reenviar OTP de registro pendiente"
+    description: "Respuesta `200` uniforme y tiempo equivalente. Respeta cooldown de 60 s y tope diario compartido de 5 envíos (RF-04, PS-11, PS-13b/c)."
+    security:
+      - CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/ReenviarOtpRequest"
+    responses:
+      "200":
+        description: "Respuesta genérica uniforme."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/auth/registro/corregir-correo:
+  post:
+    tags: ["Auth"]
+    operationId: corregirCorreoPendiente
+    summary: "Corregir correo de registro pendiente"
+    description: "Valida DNS/MX del nuevo correo y responde `200` uniforme; solo credenciales válidas actualizan e invalidan el OTP previo (RF-05, PS-11, PS-13b/c)."
+    security:
+      - CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/CorregirCorreoPendienteRequest"
+    responses:
+      "200":
+        description: "Respuesta genérica uniforme."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/auth/registro/cancelar:
+  delete:
+    tags: ["Auth"]
+    operationId: cancelarRegistroPendiente
+    summary: "Cancelar registro pendiente no verificado"
+    description: "Elimina la solicitud pendiente liberando de inmediato `username` y `telefono` (RF-06)."
+    security:
+      - CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/CancelarRegistroRequest"
+    responses:
+      "204":
+        description: "Registro pendiente eliminado."
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+
+/api/v1/auth/login:
+  post:
+    tags: ["Auth"]
+    operationId: iniciarSesion
+    summary: "Iniciar sesión (dispositivo verificado, 2FA o arranque ADMIN)"
+    description: "Evalúa Argon2id constante (PS-08), bloqueo PS-07 y cookie `__Host-harrys_device`. Nunca devuelve `403 CAMBIO_PASSWORD_REQUERIDO` aquí: retorna `200` con `requiere_cambio_password: true` (RF-08..RF-10, PS-14, PS-39)."
+    security:
+      - CsrfToken: []
+      - CsrfToken: []
+        CookieDevice: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/LoginRequest"
+    responses:
+      "200":
+        description: "Sesión creada, sesión restringida de enrolamiento TOTP (`ADMIN`) o requerimiento de segundo factor (`__Host-harrys_2fa`)."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+          X-Request-ID:
+            $ref: "../components/headers/common.yaml#/XRequestId"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/LoginResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/auth/segundo-factor:
+  post:
+    tags: ["Auth"]
+    operationId: completarSegundoFactor
+    summary: "Completar verificación en dos pasos"
+    description: "Consume atómicamente TOTP (`totp_ultimo_paso`), código de recuperación o OTP de dispositivo (RF-11, PS-38, PS-40, PS-41, PS-44, PS-52)."
+    security:
+      - Cookie2FA: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/SegundoFactorRequest"
+    responses:
+      "200":
+        description: "Sesión completa creada; emite `__Host-harrys_device` si `recordar_dispositivo = true`."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+          X-Request-ID:
+            $ref: "../components/headers/common.yaml#/XRequestId"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/SegundoFactorResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/auth/logout:
+  post:
+    tags: ["Auth"]
+    operationId: cerrarSesion
+    summary: "Cerrar sesión activa"
+    description: "Revoca la sesión en servidor y el cliente purga su caché privada Workbox (RF-17, PS-23)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    responses:
+      "204":
+        description: "Sesión cerrada."
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+
+/api/v1/auth/totp/configurar:
+  post:
+    tags: ["Auth"]
+    operationId: configurarTotp
+    summary: "Iniciar configuración TOTP"
+    description: "Exige contraseña actual; devuelve clave Base32 y enlace `otpauth://` sin código QR (RF-12, PS-38, PS-51)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/PasswordActualRequest"
+    responses:
+      "200":
+        description: "Datos de configuración TOTP."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/TotpConfigurarResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/auth/totp/activar:
+  post:
+    tags: ["Auth"]
+    operationId: activarTotp
+    summary: "Activar TOTP y emitir códigos de recuperación"
+    description: "Exige contraseña actual y código TOTP válido; devuelve 10 códigos de recuperación una sola vez (RF-13, PS-40, PS-51)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/TotpActivarRequest"
+    responses:
+      "200":
+        description: "TOTP activado."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/TotpActivarResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+
+/api/v1/auth/totp/desactivar:
+  post:
+    tags: ["Auth"]
+    operationId: desactivarTotpCliente
+    summary: "Desactivar TOTP (solo CLIENTE)"
+    description: "Prohibido para `ADMIN` (PS-39). Revoca dispositivos verificados y encola alerta P1 (RF-14, PS-43)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/TotpDesactivarRequest"
+    responses:
+      "200":
+        description: "TOTP desactivado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/auth/dispositivos:
+  get:
+    tags: ["Auth"]
+    operationId: listarDispositivosVerificados
+    summary: "Listar dispositivos verificados propios"
+    description: "Retorna únicamente dispositivos del usuario autenticado (RF-15)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Dispositivos verificados."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "../components/schemas/auth.yaml#/DispositivoItem"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+
+/api/v1/auth/dispositivos/{dispositivoId}:
+  delete:
+    tags: ["Auth"]
+    operationId: revocarDispositivoVerificado
+    summary: "Revocar un dispositivo verificado propio"
+    description: "Anti-IDOR: devuelve `404` si el dispositivo no pertenece a la cuenta autenticada (RF-16, PS-43)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "#/components/parameters/DispositivoIdPath"
+    responses:
+      "204":
+        description: "Dispositivo revocado."
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+
+/api/v1/auth/recuperar-password:
+  post:
+    tags: ["Auth"]
+    operationId: solicitarRecuperacionPassword
+    summary: "Solicitar enlace/código de recuperación de contraseña"
+    description: "Respuesta `200` uniforme y tiempo equivalente exista o no la cuenta (RF-18, PS-12, PS-13e)."
+    security:
+      - CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/RecuperarPasswordRequest"
+    responses:
+      "200":
+        description: "Respuesta genérica uniforme."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/auth/restablecer-password:
+  post:
+    tags: ["Auth"]
+    operationId: restablecerPasswordConToken
+    summary: "Restablecer contraseña con token temporal"
+    description: "Consume atómicamente el token de 256 bits, revoca sesiones/dispositivos y encola alerta P1 (RF-19, PS-12, PS-43, PS-52)."
+    security:
+      - CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/RestablecerPasswordRequest"
+    responses:
+      "200":
+        description: "Contraseña actualizada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/auth/cambiar-password:
+  post:
+    tags: ["Auth"]
+    operationId: cambiarPasswordPropia
+    summary: "Cambiar contraseña autenticada"
+    description: "Apaga `debe_cambiar_password`, rota la sesión, revoca dispositivos y encola alerta P1 (RF-20, PS-02, PS-14, PS-43)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/CambiarPasswordRequest"
+    responses:
+      "200":
+        description: "Contraseña actualizada y sesión rotada."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+
+/api/v1/auth/cambiar-correo:
+  post:
+    tags: ["Auth"]
+    operationId: solicitarCambioCorreo
+    summary: "Solicitar cambio de correo electrónico"
+    description: "Exige contraseña actual y validación DNS/MX; encola OTP al nuevo correo (RF-21, PS-51)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/CambiarCorreoRequest"
+    responses:
+      "200":
+        description: "OTP encolado al nuevo correo."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
+/api/v1/auth/confirmar-correo:
+  post:
+    tags: ["Auth"]
+    operationId: confirmarCambioCorreo
+    summary: "Confirmar cambio de correo con OTP"
+    description: "Aplica el nuevo correo verificado y encola alerta al correo anterior (RF-22, PS-51, PS-52)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/ConfirmarCorreoRequest"
+    responses:
+      "200":
+        description: "Correo actualizado."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+
+/api/v1/auth/perfil:
+  get:
+    tags: ["Auth"]
+    operationId: getPerfilCliente
+    summary: "Consultar perfil, strikes y estado de fiado propios"
+    description: "Incluye contadores de strikes, progreso de rehabilitación, adeudos fiados y saldo de puntos (RF-23, RF-77)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Perfil de la cuenta autenticada."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/PerfilClienteResponse"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/auth/arco/solicitar:
+  post:
+    tags: ["Auth"]
+    operationId: solicitarBajaArco
+    summary: "Enviar solicitud ARCO (LFPDPPP)"
+    description: "Crea una solicitud `PENDIENTE`. Para baja (`CANCELACION`), bloquea con `409 BAJA_ARCO_BLOQUEADA` si hay órdenes/canjes activos, adeudo fiado o saldo negativo de puntos (RF-24)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/auth.yaml#/SolicitarArcoRequest"
+    responses:
+      "201":
+        description: "Solicitud ARCO registrada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/auth.yaml#/SolicitudArcoItem"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"

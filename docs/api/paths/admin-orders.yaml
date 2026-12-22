@@ -1,0 +1,226 @@
+/api/v1/admin/orders/buscar:
+  get:
+    tags: ["Admin - Orders"]
+    operationId: buscarCompromisosMostrador
+    summary: "Buscar órdenes o canjes activos por código corto, nombre o usuario"
+    description: "Respaldo operativo en mostrador cuando el estudiante no tiene su código visible (RF-67, RN-23)."
+    security:
+      - CookieSession: []
+    parameters:
+      - name: q
+        in: query
+        required: true
+        description: "Código corto Base32 (6 caracteres), nombre completo o `username`."
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 120
+    responses:
+      "200":
+        description: "Órdenes y canjes coincidentes."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - ordenes
+                - canjes
+              properties:
+                ordenes:
+                  type: array
+                  items:
+                    $ref: "../components/schemas/orders.yaml#/OrdenClienteItem"
+                canjes:
+                  type: array
+                  items:
+                    $ref: "../components/schemas/canjes.yaml#/CanjeDetalle"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/orders/{ordenId}/editar:
+  patch:
+    tags: ["Admin - Orders"]
+    operationId: editarOrdenPreCobro
+    summary: "Editar o sustituir artículos de una orden confirmada antes de cobrar"
+    description: "Permite quitar, reducir, agregar sin tope de app o sustituir por igual precio con aceptación presencial; recalcula promos de remate, congela COGS/puntos y audita (RF-71, RF-72, RN-19)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/OrdenIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/EditarOrdenPreCobroRequest"
+    responses:
+      "200":
+        description: "Orden actualizada previa al cobro."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/orders.yaml#/OrdenClienteItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/orders/{ordenId}/cancelar:
+  post:
+    tags: ["Admin - Orders"]
+    operationId: cancelarOrdenAdmin
+    summary: "Cancelar orden confirmada sin strike"
+    description: "Exige motivo obligatorio, libera stock/cupo, registra auditoría, emite aviso in-app y encola correo P2 (RF-73, RN-06, RN-27)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/OrdenIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/MotivoRequest"
+    responses:
+      "200":
+        description: "Orden cancelada administrativamente."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/common.yaml#/MensajeGenericoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/orders/{ordenId}/cobrar:
+  post:
+    tags: ["Admin - Orders"]
+    operationId: cobrarOrden
+    summary: "Entregar y cobrar orden (contado o fiado)"
+    description: "Marca `ENTREGADA` y pago `PAGADO` (acredita puntos y rehabilitación en tx) o `FIADO` (valida límite MXN en cuenta verificada y encola correo P2). Acepta `Idempotency-Key` (RF-74, RF-75, RN-20, RN-27)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/OrdenIdPath"
+      - $ref: "../components/parameters/common.yaml#/IdempotencyKeyHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/CobrarOrdenRequest"
+    responses:
+      "200":
+        description: "Entrega y cobro registrados."
+        headers:
+          X-Request-ID:
+            $ref: "../components/headers/common.yaml#/XRequestId"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/orders.yaml#/OrdenClienteItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+      "422":
+        $ref: "../components/responses/errors.yaml#/Unprocessable422"
+
+/api/v1/admin/orders/{ordenId}/revertir:
+  post:
+    tags: ["Admin - Orders"]
+    operationId: revertirEntregaOrden
+    summary: "Revertir entrega y cobro de orden (solo mismo día)"
+    description: "Exige motivo obligatorio y misma fecha operativa (`America/Mexico_City`). Devuelve la orden a `CONFIRMADA` (`revertida = true`, sin strike al expirar) y el pago a `PENDIENTE`, re-reserva stock y revierte puntos/rehab (RF-76, RN-15, CA-05)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/OrdenIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/MotivoRequest"
+    responses:
+      "200":
+        description: "Entrega revertida."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/orders.yaml#/OrdenClienteItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/admin/orders/{ordenId}/rescatar:
+  post:
+    tags: ["Admin - Orders"]
+    operationId: rescatarOrdenExpirada
+    summary: "Rescatar orden EXPIRADA del mismo día"
+    description: "Valida stock libre (devuelve `409 STOCK_INSUFICIENTE_RESCATE` si falta), descuenta stock, marca `ENTREGADA`, revierte 1 strike (`REVERSION_RESCATE`), registra cobro contado o fiado y encola correo P2 (RF-84, RN-16, RN-27)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/OrdenIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/CobrarOrdenRequest"
+    responses:
+      "200":
+        description: "Orden rescatada y entregada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/orders.yaml#/OrdenClienteItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"

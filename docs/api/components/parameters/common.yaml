@@ -1,0 +1,130 @@
+PageParam:
+  name: page
+  in: query
+  required: false
+  description: "Número de página (base 1)."
+  schema:
+    type: integer
+    format: int32
+    minimum: 1
+    default: 1
+
+PageSizeParam:
+  name: page_size
+  in: query
+  required: false
+  description: "Cantidad de elementos por página (máximo 100)."
+  schema:
+    type: integer
+    format: int32
+    minimum: 1
+    maximum: 100
+    default: 20
+
+IdempotencyKeyHeader:
+  name: "Idempotency-Key"
+  in: header
+  required: false
+  description: "Clave UUID v4 única por usuario y endpoint (vigencia 24 h). Reutilizarla con un cuerpo distinto devuelve `422`."
+  schema:
+    type: string
+    format: uuid
+
+OrdenIdPath:
+  name: ordenId
+  in: path
+  required: true
+  schema:
+    type: integer
+    format: int64
+    minimum: 1
+
+CanjeIdPath:
+  name: canjeId
+  in: path
+  required: true
+  schema:
+    type: integer
+    format: int64
+    minimum: 1
+
+PagoIdPath:
+  name: pagoId
+  in: path
+  required: true
+  schema:
+    type: integer
+    format: int64
+    minimum: 1
+
+CuentaIdPath:
+  name: cuentaId
+  in: path
+  required: true
+  schema:
+    type: integer
+    format: int64
+    minimum: 1
+
+ProductoIdPath:
+  name: productoId
+  in: path
+  required: true
+  schema:
+    type: integer
+    format: int64
+    minimum: 1
+
+CategoriaIdPath:
+  name: categoriaId
+  in: path
+  required: true
+  schema:
+    type: integer
+    format: int64
+    minimum: 1
+
+InsumoIdPath:
+  name: insumoId
+  in: path
+  required: true
+  schema:
+    type: integer
+    format: int64
+    minimum: 1
+
+RecompensaIdPath:
+  name: recompensaId
+  in: path
+  required: true
+  schema:
+    type: integer
+    format: int64
+    minimum: 1
+
+AvisoIdPath:
+  name: avisoId
+  in: path
+  required: true
+  schema:
+    type: integer
+    format: int64
+    minimum: 1
+
+DispositivoIdPath:
+  name: dispositivoId
+  in: path
+  required: true
+  schema:
+    type: integer
+    format: int64
+    minimum: 1
+
+SolicitudIdPath:
+  name: solicitudId
+  in: path
+  required: true
+  schema:
+    type: integer
+    format: int64
+    minimum: 1

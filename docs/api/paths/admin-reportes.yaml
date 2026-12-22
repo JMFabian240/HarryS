@@ -1,0 +1,190 @@
+/api/v1/admin/reportes/diario:
+  get:
+    tags: ["Admin - Reportes"]
+    operationId: getResumenDiario
+    summary: "Obtener resumen financiero diario por método de cobro"
+    description: "Total recaudado desglosado en efectivo, tarjeta terminal y transferencia, más Fiado / Por cobrar separado (`America/Mexico_City`, RF-112)."
+    security:
+      - CookieSession: []
+    parameters:
+      - name: fecha
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+    responses:
+      "200":
+        description: "Resumen diario."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-reportes.yaml#/ResumenDiarioResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/reportes/periodo:
+  get:
+    tags: ["Admin - Reportes"]
+    operationId: getReportePeriodo
+    summary: "Obtener reporte financiero semanal (L-V) o mensual"
+    description: "COGS atribuido por `pago.pagado_en`, Pérdida por incobrables sobre `cogs_unitario_congelado` en `condonado_en`, Pérdida por merma excluyendo `es_consumible_menor` y Ganancia neta (RF-113, RN-14, RN-26)."
+    security:
+      - CookieSession: []
+    parameters:
+      - name: desde
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: hasta
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+    responses:
+      "200":
+        description: "Reporte financiero del periodo."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-reportes.yaml#/ReportePeriodoResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/reportes/rotacion:
+  get:
+    tags: ["Admin - Reportes"]
+    operationId: getRankingRotacion
+    summary: "Obtener ranking de productos más y menos vendidos"
+    description: "Solo considera órdenes `ENTREGADA` dentro del rango solicitado (excluye `CONFIRMADA`, `EXPIRADA`, `CANCELADA_*` y `ANULADA`, RF-114)."
+    security:
+      - CookieSession: []
+    parameters:
+      - name: desde
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: hasta
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: orden
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - desc
+            - asc
+          default: desc
+    responses:
+      "200":
+        description: "Ranking de rotación."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "../components/schemas/admin-reportes.yaml#/RankingRotacionItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+
+/api/v1/admin/reportes/auditoria:
+  get:
+    tags: ["Admin - Reportes"]
+    operationId: listarBitacoraAuditoria
+    summary: "Consultar bitácora inmutable de auditoría (paginado)"
+    description: "Ordenamiento validado contra lista blanca Dapper (`PS-18`); filtro `actor_id` por identificador interno sin PII (`RN-01`, RF-116)."
+    security:
+      - CookieSession: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/PageParam"
+      - $ref: "../components/parameters/common.yaml#/PageSizeParam"
+      - name: desde
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: hasta
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: accion
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 80
+      - name: actor_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: sort_by
+        in: query
+        required: false
+        description: "Lista blanca permitida para ordenamiento (PS-18)."
+        schema:
+          type: string
+          enum:
+            - creado_en
+            - accion
+            - entidad
+          default: creado_en
+      - name: sort_dir
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - desc
+            - asc
+          default: desc
+    responses:
+      "200":
+        description: "Página de eventos de auditoría."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-reportes.yaml#/AuditoriaPaginadaResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"

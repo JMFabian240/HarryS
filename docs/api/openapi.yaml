@@ -1,0 +1,249 @@
+openapi: 3.1.0
+info:
+  title: "Harry'S API REST"
+  version: 1.0.0
+  description: |
+    Contrato REST *contract-first* de la tienda estudiantil universitaria **Harry'S** (Web App + PWA).
+    - **Zona horaria oficial:** `America/Mexico_City` (persistencia interna en UTC, serialización ISO 8601 con desplazamiento).
+    - **Moneda:** `MXN` serializada exclusivamente como enteros `int64` en centavos (`_centavos`).
+    - **Transporte y origen:** mismo origen detrás de Nginx bajo `/api/v1/` (sin CORS ni JWT en `localStorage`).
+    - **Seguridad:** cookies endurecidas `__Host-harrys_session`, `__Host-harrys_2fa`, `__Host-harrys_device` y cabecera `X-CSRF-TOKEN` obligatoria en todo `POST`/`PUT`/`PATCH`/`DELETE`.
+    - **Rutas:** especificadas sin barra final; ASP.NET Core normaliza la barra final opcional.
+    - **Exclusiones estrictas:** sin pasarelas de pago en línea, códigos QR/barras, OAuth, notificaciones push nativas, WhatsApp/SMS, CFDI, correos masivos, operación en sábados/domingos, abonos parciales de fiado, comprobantes por correo de orden/canje ni ruta HTTP para reiniciar el TOTP del `ADMIN`.
+  contact:
+    name: "Equipo Harry'S"
+servers:
+  - url: "/"
+    description: "Mismo origen servido por Nginx (API bajo /api/v1)"
+tags:
+  - name: "Health"
+    description: "Monitoreo operativo del proceso y conectividad con PostgreSQL."
+  - name: "Auth"
+    description: "Registro OTP, inicio de sesión, 2FA por dispositivo, TOTP, recuperación, perfil y solicitudes ARCO (RF-01..RF-24)."
+  - name: "Catalogo"
+    description: "Catálogo público en línea, estado operativo L-V y datos bancarios para clientes autenticados (RF-30, RF-31, RF-40, RF-41)."
+  - name: "Orders"
+    description: "Creación, consulta activa, historial y cancelación de órdenes del cliente (RF-62..RF-66)."
+  - name: "Canjes"
+    description: "Puntos de fidelidad, recompensas y gestión del canje activo del cliente (RF-91, RF-92, RF-96..RF-98)."
+  - name: "Avisos"
+    description: "Consulta de avisos in-app y marcado de lectura para clientes autenticados (RF-103, RF-104)."
+  - name: "Admin - Inventario"
+    description: "Gestión de categorías, productos, imágenes WebP, insumos, entradas, preparaciones, remates, ajustes y bajas (RF-42..RF-61)."
+  - name: "Admin - Horarios"
+    description: "Configuración semanal L-V, días inhábiles y pausa de emergencia (RF-32..RF-37, RF-106)."
+  - name: "Admin - Orders"
+    description: "Búsqueda en mostrador, edición previa al cobro, cobro presencial, cancelación, reversa y rescate (RF-67, RF-71..RF-76, RF-84)."
+  - name: "Admin - Ventas Directas"
+    description: "Registro de ventas presenciales sin orden previa y anulación del mismo día (RF-68, RF-70)."
+  - name: "Admin - Fiados"
+    description: "Seguimiento, liquidación íntegra, reversa del mismo día y condonación de adeudos fiados (RF-78, RF-80..RF-82)."
+  - name: "Admin - Cuentas y ARCO"
+    description: "Cuentas pendientes, recuperación manual de clientes, límites de fiado, strikes y bajas ARCO (RF-25..RF-27, RF-29, RF-79, RF-87, RF-88)."
+  - name: "Admin - Recompensas"
+    description: "CRUD de recompensas y operación en mostrador de canjes (RF-93..RF-95, RF-99..RF-102)."
+  - name: "Admin - Reportes"
+    description: "Resúmenes diarios, reportes financieros semanales/mensuales, ranking de rotación y bitácora (RF-112..RF-114, RF-116)."
+  - name: "Admin - Configuracion"
+    description: "Lectura y actualización auditada de parámetros globales del sistema (RF-39)."
+  - name: "Admin - Avisos y Outbox"
+    description: "Emisión de avisos in-app manuales y monitoreo de cola de correo y cuotas SMTP (RF-105, RF-109)."
+
+paths:
+  /api/v1/health:
+    $ref: "./paths/health.yaml#/~1api~1v1~1health"
+  /api/v1/auth/csrf:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1csrf"
+  /api/v1/auth/aviso-privacidad:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1aviso-privacidad"
+  /api/v1/auth/registro:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1registro"
+  /api/v1/auth/verificar-otp:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1verificar-otp"
+  /api/v1/auth/registro/reenviar-otp:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1registro~1reenviar-otp"
+  /api/v1/auth/registro/corregir-correo:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1registro~1corregir-correo"
+  /api/v1/auth/registro/cancelar:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1registro~1cancelar"
+  /api/v1/auth/login:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1login"
+  /api/v1/auth/segundo-factor:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1segundo-factor"
+  /api/v1/auth/logout:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1logout"
+  /api/v1/auth/totp/configurar:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1totp~1configurar"
+  /api/v1/auth/totp/activar:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1totp~1activar"
+  /api/v1/auth/totp/desactivar:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1totp~1desactivar"
+  /api/v1/auth/dispositivos:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1dispositivos"
+  /api/v1/auth/dispositivos/{dispositivoId}:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1dispositivos~1{dispositivoId}"
+  /api/v1/auth/recuperar-password:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1recuperar-password"
+  /api/v1/auth/restablecer-password:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1restablecer-password"
+  /api/v1/auth/cambiar-password:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1cambiar-password"
+  /api/v1/auth/cambiar-correo:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1cambiar-correo"
+  /api/v1/auth/confirmar-correo:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1confirmar-correo"
+  /api/v1/auth/perfil:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1perfil"
+  /api/v1/auth/arco/solicitar:
+    $ref: "./paths/auth.yaml#/~1api~1v1~1auth~1arco~1solicitar"
+  /api/v1/catalogo:
+    $ref: "./paths/catalogo.yaml#/~1api~1v1~1catalogo"
+  /api/v1/catalogo/estado-tienda:
+    $ref: "./paths/catalogo.yaml#/~1api~1v1~1catalogo~1estado-tienda"
+  /api/v1/catalogo/datos-bancarios:
+    $ref: "./paths/catalogo.yaml#/~1api~1v1~1catalogo~1datos-bancarios"
+  /api/v1/orders:
+    $ref: "./paths/orders.yaml#/~1api~1v1~1orders"
+  /api/v1/orders/activas:
+    $ref: "./paths/orders.yaml#/~1api~1v1~1orders~1activas"
+  /api/v1/orders/historial:
+    $ref: "./paths/orders.yaml#/~1api~1v1~1orders~1historial"
+  /api/v1/orders/{ordenId}/cancelar:
+    $ref: "./paths/orders.yaml#/~1api~1v1~1orders~1{ordenId}~1cancelar"
+  /api/v1/canjes/resumen-puntos:
+    $ref: "./paths/canjes.yaml#/~1api~1v1~1canjes~1resumen-puntos"
+  /api/v1/canjes/movimientos:
+    $ref: "./paths/canjes.yaml#/~1api~1v1~1canjes~1movimientos"
+  /api/v1/canjes/recompensas:
+    $ref: "./paths/canjes.yaml#/~1api~1v1~1canjes~1recompensas"
+  /api/v1/canjes/activo:
+    $ref: "./paths/canjes.yaml#/~1api~1v1~1canjes~1activo"
+  /api/v1/canjes:
+    $ref: "./paths/canjes.yaml#/~1api~1v1~1canjes"
+  /api/v1/canjes/{canjeId}/cancelar:
+    $ref: "./paths/canjes.yaml#/~1api~1v1~1canjes~1{canjeId}~1cancelar"
+  /api/v1/avisos:
+    $ref: "./paths/avisos.yaml#/~1api~1v1~1avisos"
+  /api/v1/avisos/{avisoId}/leer:
+    $ref: "./paths/avisos.yaml#/~1api~1v1~1avisos~1{avisoId}~1leer"
+  /api/v1/admin/avisos:
+    $ref: "./paths/admin-avisos.yaml#/~1api~1v1~1admin~1avisos"
+  /api/v1/admin/avisos/outbox:
+    $ref: "./paths/admin-avisos.yaml#/~1api~1v1~1admin~1avisos~1outbox"
+  /api/v1/admin/configuracion:
+    $ref: "./paths/admin-configuracion.yaml#/~1api~1v1~1admin~1configuracion"
+  /api/v1/admin/cuentas:
+    $ref: "./paths/admin-cuentas.yaml#/~1api~1v1~1admin~1cuentas"
+  /api/v1/admin/cuentas/{cuentaId}/corregir-correo:
+    $ref: "./paths/admin-cuentas.yaml#/~1api~1v1~1admin~1cuentas~1{cuentaId}~1corregir-correo"
+  /api/v1/admin/cuentas/{cuentaId}/pendiente:
+    $ref: "./paths/admin-cuentas.yaml#/~1api~1v1~1admin~1cuentas~1{cuentaId}~1pendiente"
+  /api/v1/admin/cuentas/{cuentaId}/restablecer-password:
+    $ref: "./paths/admin-cuentas.yaml#/~1api~1v1~1admin~1cuentas~1{cuentaId}~1restablecer-password"
+  /api/v1/admin/cuentas/{cuentaId}/reiniciar-totp:
+    $ref: "./paths/admin-cuentas.yaml#/~1api~1v1~1admin~1cuentas~1{cuentaId}~1reiniciar-totp"
+  /api/v1/admin/cuentas/{cuentaId}/limite-fiado:
+    $ref: "./paths/admin-cuentas.yaml#/~1api~1v1~1admin~1cuentas~1{cuentaId}~1limite-fiado"
+  /api/v1/admin/cuentas/{cuentaId}/strikes/ajustar:
+    $ref: "./paths/admin-cuentas.yaml#/~1api~1v1~1admin~1cuentas~1{cuentaId}~1strikes~1ajustar"
+  /api/v1/admin/cuentas/strikes/reinicio-semestral:
+    $ref: "./paths/admin-cuentas.yaml#/~1api~1v1~1admin~1cuentas~1strikes~1reinicio-semestral"
+  /api/v1/admin/cuentas/arco:
+    $ref: "./paths/admin-cuentas.yaml#/~1api~1v1~1admin~1cuentas~1arco"
+  /api/v1/admin/cuentas/arco/{solicitudId}/resolver:
+    $ref: "./paths/admin-cuentas.yaml#/~1api~1v1~1admin~1cuentas~1arco~1{solicitudId}~1resolver"
+  /api/v1/admin/fiados:
+    $ref: "./paths/admin-fiados.yaml#/~1api~1v1~1admin~1fiados"
+  /api/v1/admin/fiados/{pagoId}/liquidar:
+    $ref: "./paths/admin-fiados.yaml#/~1api~1v1~1admin~1fiados~1{pagoId}~1liquidar"
+  /api/v1/admin/fiados/{pagoId}/revertir-liquidacion:
+    $ref: "./paths/admin-fiados.yaml#/~1api~1v1~1admin~1fiados~1{pagoId}~1revertir-liquidacion"
+  /api/v1/admin/fiados/{pagoId}/condonar:
+    $ref: "./paths/admin-fiados.yaml#/~1api~1v1~1admin~1fiados~1{pagoId}~1condonar"
+  /api/v1/admin/horarios:
+    $ref: "./paths/admin-horarios.yaml#/~1api~1v1~1admin~1horarios"
+  /api/v1/admin/horarios/semana:
+    $ref: "./paths/admin-horarios.yaml#/~1api~1v1~1admin~1horarios~1semana"
+  /api/v1/admin/horarios/dias-inhabiles:
+    $ref: "./paths/admin-horarios.yaml#/~1api~1v1~1admin~1horarios~1dias-inhabiles"
+  /api/v1/admin/horarios/pausa-emergencia:
+    $ref: "./paths/admin-horarios.yaml#/~1api~1v1~1admin~1horarios~1pausa-emergencia"
+  /api/v1/admin/horarios/pausa-emergencia/finalizar:
+    $ref: "./paths/admin-horarios.yaml#/~1api~1v1~1admin~1horarios~1pausa-emergencia~1finalizar"
+  /api/v1/admin/inventario/categorias:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1categorias"
+  /api/v1/admin/inventario/categorias/{categoriaId}:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1categorias~1{categoriaId}"
+  /api/v1/admin/inventario/productos:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1productos"
+  /api/v1/admin/inventario/productos/{productoId}:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1productos~1{productoId}"
+  /api/v1/admin/inventario/productos/{productoId}/imagen:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1productos~1{productoId}~1imagen"
+  /api/v1/admin/inventario/insumos:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1insumos"
+  /api/v1/admin/inventario/insumos/{insumoId}:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1insumos~1{insumoId}"
+  /api/v1/admin/inventario/productos/{productoId}/insumos:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1productos~1{productoId}~1insumos"
+  /api/v1/admin/inventario/entradas:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1entradas"
+  /api/v1/admin/inventario/preparaciones:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1preparaciones"
+  /api/v1/admin/inventario/productos/{productoId}/remate:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1productos~1{productoId}~1remate"
+  /api/v1/admin/inventario/ajustes:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1ajustes"
+  /api/v1/admin/inventario/bajas:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1bajas"
+  /api/v1/admin/inventario/alertas-stock:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1alertas-stock"
+  /api/v1/admin/inventario/movimientos:
+    $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1movimientos"
+  /api/v1/admin/orders/buscar:
+    $ref: "./paths/admin-orders.yaml#/~1api~1v1~1admin~1orders~1buscar"
+  /api/v1/admin/orders/{ordenId}/editar:
+    $ref: "./paths/admin-orders.yaml#/~1api~1v1~1admin~1orders~1{ordenId}~1editar"
+  /api/v1/admin/orders/{ordenId}/cancelar:
+    $ref: "./paths/admin-orders.yaml#/~1api~1v1~1admin~1orders~1{ordenId}~1cancelar"
+  /api/v1/admin/orders/{ordenId}/cobrar:
+    $ref: "./paths/admin-orders.yaml#/~1api~1v1~1admin~1orders~1{ordenId}~1cobrar"
+  /api/v1/admin/orders/{ordenId}/revertir:
+    $ref: "./paths/admin-orders.yaml#/~1api~1v1~1admin~1orders~1{ordenId}~1revertir"
+  /api/v1/admin/orders/{ordenId}/rescatar:
+    $ref: "./paths/admin-orders.yaml#/~1api~1v1~1admin~1orders~1{ordenId}~1rescatar"
+  /api/v1/admin/recompensas:
+    $ref: "./paths/admin-recompensas.yaml#/~1api~1v1~1admin~1recompensas"
+  /api/v1/admin/recompensas/{recompensaId}:
+    $ref: "./paths/admin-recompensas.yaml#/~1api~1v1~1admin~1recompensas~1{recompensaId}"
+  /api/v1/admin/recompensas/canjes/{canjeId}/entregar:
+    $ref: "./paths/admin-recompensas.yaml#/~1api~1v1~1admin~1recompensas~1canjes~1{canjeId}~1entregar"
+  /api/v1/admin/recompensas/canjes/{canjeId}/sustituir:
+    $ref: "./paths/admin-recompensas.yaml#/~1api~1v1~1admin~1recompensas~1canjes~1{canjeId}~1sustituir"
+  /api/v1/admin/recompensas/canjes/{canjeId}/cancelar:
+    $ref: "./paths/admin-recompensas.yaml#/~1api~1v1~1admin~1recompensas~1canjes~1{canjeId}~1cancelar"
+  /api/v1/admin/recompensas/canjes/{canjeId}/revertir:
+    $ref: "./paths/admin-recompensas.yaml#/~1api~1v1~1admin~1recompensas~1canjes~1{canjeId}~1revertir"
+  /api/v1/admin/reportes/diario:
+    $ref: "./paths/admin-reportes.yaml#/~1api~1v1~1admin~1reportes~1diario"
+  /api/v1/admin/reportes/periodo:
+    $ref: "./paths/admin-reportes.yaml#/~1api~1v1~1admin~1reportes~1periodo"
+  /api/v1/admin/reportes/rotacion:
+    $ref: "./paths/admin-reportes.yaml#/~1api~1v1~1admin~1reportes~1rotacion"
+  /api/v1/admin/reportes/auditoria:
+    $ref: "./paths/admin-reportes.yaml#/~1api~1v1~1admin~1reportes~1auditoria"
+  /api/v1/admin/ventas-directas:
+    $ref: "./paths/admin-ventas-directas.yaml#/~1api~1v1~1admin~1ventas-directas"
+  /api/v1/admin/ventas-directas/{ordenId}/anular:
+    $ref: "./paths/admin-ventas-directas.yaml#/~1api~1v1~1admin~1ventas-directas~1{ordenId}~1anular"
+
+components:
+  securitySchemes:
+    CookieSession:
+      $ref: "./components/securitySchemes/auth.yaml#/CookieSession"
+    Cookie2FA:
+      $ref: "./components/securitySchemes/auth.yaml#/Cookie2FA"
+    CookieDevice:
+      $ref: "./components/securitySchemes/auth.yaml#/CookieDevice"
+    CsrfToken:
+      $ref: "./components/securitySchemes/auth.yaml#/CsrfToken"

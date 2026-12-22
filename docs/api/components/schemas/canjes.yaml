@@ -1,0 +1,209 @@
+ResumenPuntosResponse:
+  type: object
+  required:
+    - puntos_actuales
+    - pesos_sobrantes_centavos
+    - tasa_centavos_por_punto
+    - faltante_siguiente_punto_centavos
+  properties:
+    puntos_actuales:
+      type: integer
+      format: int32
+    pesos_sobrantes_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    tasa_centavos_por_punto:
+      type: integer
+      format: int64
+      minimum: 1
+    faltante_siguiente_punto_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+      description: "Estimación respecto a la tasa vigente; cada orden acredita con su tasa congelada (RN-21)."
+
+MovimientoPuntosItem:
+  type: object
+  required:
+    - id
+    - tipo
+    - puntos_delta
+    - sobrante_delta_centavos
+    - creado_en
+  properties:
+    id:
+      type: integer
+      format: int64
+    tipo:
+      $ref: "./enums.yaml#/TipoMovimientoPuntos"
+    puntos_delta:
+      type: integer
+      format: int32
+    sobrante_delta_centavos:
+      type: integer
+      format: int64
+    orden_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+    canje_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+    motivo:
+      type:
+        - string
+        - "null"
+    creado_en:
+      type: string
+      format: date-time
+
+MovimientosPuntosPaginadosResponse:
+  allOf:
+    - $ref: "#/components/schemas/PaginacionMeta"
+    - type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/MovimientoPuntosItem"
+
+RecompensaItem:
+  type: object
+  required:
+    - id
+    - producto_id
+    - nombre_producto
+    - costo_puntos
+    - activa
+    - stock_regular_libre
+  properties:
+    id:
+      type: integer
+      format: int64
+    producto_id:
+      type: integer
+      format: int64
+    nombre_producto:
+      type: string
+    costo_puntos:
+      type: integer
+      format: int32
+      minimum: 1
+    activa:
+      type: boolean
+    stock_regular_libre:
+      type: integer
+      format: int32
+      minimum: 0
+
+CrearCanjeRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - recompensa_id
+    - cantidad
+    - ventana_id
+    - fecha_entrega
+  properties:
+    recompensa_id:
+      type: integer
+      format: int64
+      minimum: 1
+    cantidad:
+      type: integer
+      format: int32
+      minimum: 1
+    ventana_id:
+      type: integer
+      format: int64
+      minimum: 1
+    fecha_entrega:
+      type: string
+      format: date
+
+CrearCanjeResponse:
+  type: object
+  required:
+    - canje_id
+    - codigo_corto
+    - estado_canje
+    - puntos_descontados
+  properties:
+    canje_id:
+      type: integer
+      format: int64
+    codigo_corto:
+      type: string
+      pattern: "^[A-HJ-NP-Z2-9]{6}$"
+    estado_canje:
+      $ref: "./enums.yaml#/EstadoCanje"
+    puntos_descontados:
+      type: integer
+      format: int32
+      minimum: 1
+
+CanjeActivoResponse:
+  type: object
+  required:
+    - actualizado_en
+    - canje
+  properties:
+    actualizado_en:
+      type: string
+      format: date-time
+    canje:
+      oneOf:
+        - $ref: "#/components/schemas/CanjeDetalle"
+        - type: "null"
+
+CanjeDetalle:
+  type: object
+  required:
+    - id
+    - codigo_corto
+    - recompensa_id
+    - nombre_recompensa
+    - cantidad
+    - puntos_descontados
+    - estado_canje
+    - ventana_id
+    - fecha_entrega
+    - reprogramado
+  properties:
+    id:
+      type: integer
+      format: int64
+    codigo_corto:
+      type: string
+    recompensa_id:
+      type: integer
+      format: int64
+    recompensa_entregada_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+    nombre_recompensa:
+      type: string
+    cantidad:
+      type: integer
+      format: int32
+    puntos_descontados:
+      type: integer
+      format: int32
+    estado_canje:
+      $ref: "./enums.yaml#/EstadoCanje"
+    ventana_id:
+      type: integer
+      format: int64
+    fecha_entrega:
+      type: string
+      format: date
+    reprogramado:
+      type: boolean

@@ -1,0 +1,17 @@
+XRequestId:
+  description: "Identificador de correlación generado o propagado para trazabilidad."
+  schema:
+    type: string
+
+RetryAfter:
+  description: "Segundos mínimos que el cliente debe esperar antes de reintentar tras un `429`."
+  schema:
+    type: integer
+    format: int32
+    minimum: 1
+
+CacheControlPrivateNoStore:
+  description: "Impide almacenamiento en caché compartida para respuestas autenticadas (`private, no-store`, PS-23)."
+  schema:
+    type: string
+    example: "private, no-store"

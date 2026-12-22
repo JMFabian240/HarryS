@@ -1,0 +1,72 @@
+/api/v1/admin/ventas-directas:
+  post:
+    tags: ["Admin - Ventas Directas"]
+    operationId: registrarVentaDirecta
+    summary: "Registrar venta directa presencial (sin tope de app)"
+    description: "Para cliente verificado o público general (`cliente_id = null`: solo `CONTADO`, sin puntos ni fiado). Acepta `Idempotency-Key` y acredita rehabilitación paralela de strikes si es `CONTADO` (RF-68, RN-18, RN-20, RNF-02)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/IdempotencyKeyHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/CrearVentaDirectaRequest"
+    responses:
+      "201":
+        description: "Venta directa registrada."
+        headers:
+          X-Request-ID:
+            $ref: "../components/headers/common.yaml#/XRequestId"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/orders.yaml#/OrdenClienteItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+      "422":
+        $ref: "../components/responses/errors.yaml#/Unprocessable422"
+
+/api/v1/admin/ventas-directas/{ordenId}/anular:
+  post:
+    tags: ["Admin - Ventas Directas"]
+    operationId: anularVentaDirecta
+    summary: "Anular venta directa del mismo día operativo"
+    description: "Exige motivo obligatorio y fecha actual (`America/Mexico_City`). Marca `ANULADA`/`REVERTIDO`, restablece stock, revierte fiado, rehabilitación y puntos (permite saldo negativo temporal + alerta P2) (RF-70, RN-15, CA-05)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/OrdenIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/MotivoRequest"
+    responses:
+      "200":
+        description: "Venta directa anulada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/orders.yaml#/OrdenClienteItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"

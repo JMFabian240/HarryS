@@ -1,0 +1,24 @@
+AvisoItem:
+  type: object
+  required:
+    - id
+    - titulo
+    - mensaje
+    - es_global
+    - leido
+    - creado_en
+  properties:
+    id:
+      type: integer
+      format: int64
+    titulo:
+      type: string
+    mensaje:
+      type: string
+    es_global:
+      type: boolean
+    leido:
+      type: boolean
+    creado_en:
+      type: string
+      format: date-time

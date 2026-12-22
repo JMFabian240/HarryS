@@ -1,0 +1,73 @@
+ConfiguracionSistemaDto:
+  type: object
+  additionalProperties: false
+  properties:
+    punto_fijo:
+      type: string
+      maxLength: 200
+    banco:
+      type: string
+      maxLength: 100
+    titular_cuenta:
+      type: string
+      maxLength: 150
+    clabe_o_cuenta:
+      type: string
+      maxLength: 32
+    corte_minutos_default:
+      type: integer
+      format: int32
+      minimum: 0
+    limite_cancelacion_min:
+      type: integer
+      format: int32
+      minimum: 0
+    gracia_cancelacion_min:
+      type: integer
+      format: int32
+      minimum: 0
+    expiracion_horas:
+      type: number
+      minimum: 1.0
+      maximum: 2.0
+    depuracion_cuentas_horas:
+      type: integer
+      format: int32
+      minimum: 24
+      maximum: 48
+    excepcion_viernes_activa:
+      type: boolean
+    max_unidades_por_producto_app:
+      type: integer
+      format: int32
+      minimum: 1
+    max_ordenes_activas_cliente:
+      type: integer
+      format: int32
+      minimum: 1
+    max_dias_reprogramacion:
+      type: integer
+      format: int32
+      minimum: 1
+    limite_strikes:
+      type: integer
+      format: int32
+      minimum: 1
+    meta_rehabilitacion_strikes:
+      type: integer
+      format: int32
+      minimum: 1
+    fiado_general_activo:
+      type: boolean
+    limite_fiado_general_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    tasa_centavos_por_punto:
+      type: integer
+      format: int64
+      minimum: 1
+    depuracion_correos_dias:
+      type: integer
+      format: int32
+      minimum: 1

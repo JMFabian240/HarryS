@@ -1,0 +1,16 @@
+/api/v1/health:
+  get:
+    tags: ["Health"]
+    operationId: getHealth
+    summary: "Verificar estado del proceso y PostgreSQL"
+    description: "Ejecuta validación real de conectividad con PostgreSQL (RNF-10, RNF-43)."
+    security: []
+    responses:
+      "200":
+        description: "Servicio saludable."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/health.yaml#/HealthResponse"
+      "503":
+        $ref: "../components/responses/errors.yaml#/ServiceUnavailable503"

@@ -1,0 +1,164 @@
+RolUsuario:
+  type: string
+  enum:
+    - CLIENTE
+    - ADMIN
+
+EstadoOrden:
+  type: string
+  enum:
+    - CONFIRMADA
+    - ENTREGADA
+    - CANCELADA_CLIENTE
+    - CANCELADA_ADMIN
+    - EXPIRADA
+    - ANULADA
+
+ModalidadOrden:
+  type: string
+  enum:
+    - COMPRA
+    - APARTADO
+    - PEDIDO
+    - VENTA_DIRECTA
+
+EstadoPago:
+  type: string
+  enum:
+    - PENDIENTE
+    - PAGADO
+    - FIADO
+    - CONDONADO_INCOBRABLE
+    - REVERTIDO
+
+MetodoPago:
+  type: string
+  enum:
+    - EFECTIVO
+    - TARJETA_TERMINAL
+    - TRANSFERENCIA
+
+TipoCobro:
+  type: string
+  enum:
+    - CONTADO
+    - FIADO
+
+EstadoCanje:
+  type: string
+  enum:
+    - CONFIRMADO
+    - ENTREGADO
+    - CANCELADO_CLIENTE
+    - CANCELADO_ADMIN
+    - EXPIRADO
+    - REVERTIDO
+
+EstadoTienda:
+  type: string
+  enum:
+    - "Abierta"
+    - "Fuera de horario (Solo pedidos)"
+    - "Cerrada / Modo consulta"
+
+EstadoSolicitudArco:
+  type: string
+  enum:
+    - PENDIENTE
+    - APROBADA
+    - RECHAZADA
+
+TipoSolicitudArco:
+  type: string
+  enum:
+    - ACCESO
+    - RECTIFICACION
+    - CANCELACION
+    - OPOSICION
+
+TipoEntradaSurtido:
+  type: string
+  enum:
+    - PAQUETE
+    - MIX
+
+TipoBajaInventario:
+  type: string
+  enum:
+    - BAJA_MERMA
+    - BAJA_AUTOCONSUMO
+
+TipoMovimientoInventario:
+  type: string
+  enum:
+    - ENTRADA_PAQUETE
+    - ENTRADA_MIX
+    - PREPARACION_DIA
+    - RESERVA
+    - LIBERACION
+    - VENTA
+    - CANJE
+    - BAJA_MERMA
+    - BAJA_AUTOCONSUMO
+    - AJUSTE_FISICO
+    - DEVOLUCION
+
+SubStock:
+  type: string
+  enum:
+    - REGULAR
+    - REMATE
+    - INSUMO
+
+TipoMovimientoPuntos:
+  type: string
+  enum:
+    - ABONO_COMPRA
+    - CANJE
+    - DEVOLUCION_CANJE
+    - AJUSTE_SUSTITUCION
+    - REVERSA_ANULACION
+
+TipoMovimientoStrikes:
+  type: string
+  enum:
+    - SUMA_EXPIRACION
+    - REVERSION_RESCATE
+    - PROGRESO_REHAB
+    - DESBLOQUEO_REHAB
+    - AJUSTE_ADMIN
+    - REINICIO_SEMESTRAL
+
+ModalidadStrikes:
+  type: string
+  enum:
+    - COMPRAS
+    - APARTADOS_PEDIDOS
+    - AMBAS
+
+TipoPromoRemate:
+  type: string
+  enum:
+    - NX1
+    - N_POR_PRECIO
+
+PrioridadCorreo:
+  type: string
+  enum:
+    - P1
+    - P2
+
+EstadoCorreoOutbox:
+  type: string
+  enum:
+    - PENDIENTE
+    - ENVIADO
+    - FALLIDO
+    - EXPIRADO
+
+DiaSemanaHabil:
+  type: integer
+  format: int32
+  minimum: 1
+  maximum: 5
+  description: "Día hábil: 1=Lunes, 2=Martes, 3=Miércoles, 4=Jueves, 5=Viernes (sábados y domingos bloqueados)."

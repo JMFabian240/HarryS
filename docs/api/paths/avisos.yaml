@@ -1,0 +1,39 @@
+/api/v1/avisos:
+  get:
+    tags: ["Avisos"]
+    operationId: listarAvisos
+    summary: "Consultar avisos in-app globales y personales"
+    description: "Visitantes sin sesión solo reciben avisos con `es_global = true`; clientes autenticados reciben globales y personales (RF-103)."
+    security: []
+    responses:
+      "200":
+        description: "Lista de avisos."
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "../components/schemas/avisos.yaml#/AvisoItem"
+
+/api/v1/avisos/{avisoId}/leer:
+  patch:
+    tags: ["Avisos"]
+    operationId: marcarAvisoLeido
+    summary: "Marcar aviso personal como leído (solo CLIENTE autenticado)"
+    description: "Anti-IDOR: devuelve `404` si el aviso no pertenece al usuario autenticado (RF-104)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "#/components/parameters/AvisoIdPath"
+    responses:
+      "200":
+        description: "Aviso marcado como leído."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/avisos.yaml#/AvisoItem"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"

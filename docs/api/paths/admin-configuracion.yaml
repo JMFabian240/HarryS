@@ -1,0 +1,49 @@
+/api/v1/admin/configuracion:
+  get:
+    tags: ["Admin - Configuracion"]
+    operationId: getConfiguracionSistema
+    summary: "Consultar parámetros globales operativos"
+    description: "Retorna la configuración vigente (`singleton id = 1`): datos bancarios, punto fijo, cortes, límites, strikes, fiado y tasa de puntos (RF-39)."
+    security:
+      - CookieSession: []
+    responses:
+      "200":
+        description: "Parámetros globales vigentes."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-configuracion.yaml#/ConfiguracionSistemaDto"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+  patch:
+    tags: ["Admin - Configuracion"]
+    operationId: actualizarConfiguracionSistema
+    summary: "Actualizar parámetros globales (auditado)"
+    description: "Aplica JSON Merge Patch (RFC 7396) sobre los parámetros configurables y registra el cambio en `registro_auditoria` (RF-39, RF-115)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-configuracion.yaml#/ConfiguracionSistemaDto"
+    responses:
+      "200":
+        description: "Configuración actualizada."
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-configuracion.yaml#/ConfiguracionSistemaDto"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"

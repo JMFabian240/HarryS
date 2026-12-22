@@ -1,0 +1,173 @@
+LineaOrdenInput:
+  type: object
+  additionalProperties: false
+  required:
+    - producto_id
+    - cantidad
+    - es_remate
+  properties:
+    producto_id:
+      type: integer
+      format: int64
+      minimum: 1
+    cantidad:
+      type: integer
+      format: int32
+      minimum: 1
+    es_remate:
+      type: boolean
+
+CrearOrdenRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - ventana_id
+    - fecha_entrega
+    - items
+  properties:
+    ventana_id:
+      type: integer
+      format: int64
+      minimum: 1
+    fecha_entrega:
+      type: string
+      format: date
+    items:
+      type: array
+      minItems: 1
+      items:
+        $ref: "#/LineaOrdenInput"
+
+CrearOrdenResponse:
+  type: object
+  required:
+    - orden_id
+    - codigo_corto
+    - modalidad
+    - estado
+    - total_centavos
+    - gracia_hasta
+  properties:
+    orden_id:
+      type: integer
+      format: int64
+    codigo_corto:
+      type: string
+      description: "Código alfanumérico Base32 de 6 caracteres sin 0/O/1/I (RN-23)."
+      pattern: "^[A-HJ-NP-Z2-9]{6}$"
+    modalidad:
+      $ref: "./enums.yaml#/ModalidadOrden"
+    estado:
+      $ref: "./enums.yaml#/EstadoOrden"
+    total_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    gracia_hasta:
+      type: string
+      format: date-time
+
+OrdenLineaResumen:
+  type: object
+  required:
+    - producto_id
+    - nombre_producto
+    - cantidad
+    - es_remate
+    - precio_unitario_congelado_centavos
+  properties:
+    producto_id:
+      type: integer
+      format: int64
+    nombre_producto:
+      type: string
+    cantidad:
+      type: integer
+      format: int32
+      minimum: 1
+    es_remate:
+      type: boolean
+    precio_unitario_congelado_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+
+OrdenClienteItem:
+  type: object
+  required:
+    - orden_id
+    - codigo_corto
+    - fecha
+    - fecha_entrega
+    - modalidad
+    - estado
+    - estado_pago
+    - total_centavos
+    - lineas
+  properties:
+    orden_id:
+      type: integer
+      format: int64
+    codigo_corto:
+      type: string
+    fecha:
+      type: string
+      format: date-time
+    fecha_entrega:
+      type: string
+      format: date
+    ventana_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+    modalidad:
+      $ref: "./enums.yaml#/ModalidadOrden"
+    estado:
+      $ref: "./enums.yaml#/EstadoOrden"
+    estado_pago:
+      $ref: "./enums.yaml#/EstadoPago"
+    total_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    puntos_acreditados:
+      type: integer
+      format: int32
+    reprogramada:
+      type: boolean
+    gracia_hasta:
+      type:
+        - string
+        - "null"
+      format: date-time
+    lineas:
+      type: array
+      items:
+        $ref: "#/OrdenLineaResumen"
+
+OrdenesActivasResponse:
+  type: object
+  required:
+    - actualizado_en
+    - items
+  properties:
+    actualizado_en:
+      type: string
+      format: date-time
+    items:
+      type: array
+      items:
+        $ref: "#/OrdenClienteItem"
+
+HistorialOrdenesResponse:
+  allOf:
+    - $ref: "#/components/schemas/PaginacionMeta"
+    - type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/OrdenClienteItem"

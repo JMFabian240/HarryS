@@ -1,0 +1,146 @@
+ResumenDiarioResponse:
+  type: object
+  required:
+    - fecha
+    - total_recaudado_centavos
+    - efectivo_centavos
+    - tarjeta_terminal_centavos
+    - transferencia_centavos
+    - fiado_por_cobrar_centavos
+    - ordenes_entregadas
+    - anulaciones
+  properties:
+    fecha:
+      type: string
+      format: date
+    total_recaudado_centavos:
+      type: integer
+      format: int64
+    efectivo_centavos:
+      type: integer
+      format: int64
+    tarjeta_terminal_centavos:
+      type: integer
+      format: int64
+    transferencia_centavos:
+      type: integer
+      format: int64
+    fiado_por_cobrar_centavos:
+      type: integer
+      format: int64
+    ordenes_entregadas:
+      type: integer
+      format: int32
+    anulaciones:
+      type: integer
+      format: int32
+
+ReportePeriodoResponse:
+  type: object
+  required:
+    - desde
+    - hasta
+    - total_recaudado_centavos
+    - cogs_centavos
+    - costo_recompensas_canjeadas_centavos
+    - perdida_incobrables_centavos
+    - ganancia_neta_centavos
+    - perdida_merma_informativa_centavos
+    - autoconsumo_informativo_centavos
+  properties:
+    desde:
+      type: string
+      format: date
+    hasta:
+      type: string
+      format: date
+    total_recaudado_centavos:
+      type: integer
+      format: int64
+    cogs_centavos:
+      type: integer
+      format: int64
+    costo_recompensas_canjeadas_centavos:
+      type: integer
+      format: int64
+    perdida_incobrables_centavos:
+      type: integer
+      format: int64
+    ganancia_neta_centavos:
+      type: integer
+      format: int64
+    perdida_merma_informativa_centavos:
+      type: integer
+      format: int64
+    autoconsumo_informativo_centavos:
+      type: integer
+      format: int64
+
+RankingRotacionItem:
+  type: object
+  required:
+    - producto_id
+    - nombre
+    - unidades_vendidas
+    - ingresos_centavos
+  properties:
+    producto_id:
+      type: integer
+      format: int64
+    nombre:
+      type: string
+    unidades_vendidas:
+      type: integer
+      format: int32
+    ingresos_centavos:
+      type: integer
+      format: int64
+
+RegistroAuditoriaItem:
+  type: object
+  required:
+    - id
+    - accion
+    - entidad
+    - creado_en
+  properties:
+    id:
+      type: integer
+      format: int64
+    actor_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+    actor_sistema:
+      type:
+        - string
+        - "null"
+    accion:
+      type: string
+    entidad:
+      type: string
+    entidad_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+    motivo:
+      type:
+        - string
+        - "null"
+    creado_en:
+      type: string
+      format: date-time
+
+AuditoriaPaginadaResponse:
+  allOf:
+    - $ref: "#/components/schemas/PaginacionMeta"
+    - type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/RegistroAuditoriaItem"
