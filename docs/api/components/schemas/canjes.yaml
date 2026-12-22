@@ -63,7 +63,7 @@ MovimientoPuntosItem:
 
 MovimientosPuntosPaginadosResponse:
   allOf:
-    - $ref: "#/components/schemas/PaginacionMeta"
+    - $ref: "./common.yaml#/PaginacionMeta"
     - type: object
       required:
         - items
@@ -159,7 +159,7 @@ CanjeActivoResponse:
       format: date-time
     canje:
       oneOf:
-        - $ref: "#/components/schemas/CanjeDetalle"
+        - $ref: "#/CanjeDetalle"
         - type: "null"
 
 CanjeDetalle:

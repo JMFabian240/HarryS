@@ -1,3 +1,82 @@
+CuentaAdminItem:
+  type: object
+  required:
+    - cuenta_id
+    - usuario_id
+    - cliente_id
+    - username
+    - nombre
+    - email
+    - rol
+    - correo_verificado
+    - totp_activo
+    - activo
+    - strikes_compras
+    - strikes_apartados_pedidos
+    - bloqueo_compras
+    - bloqueo_apartados_pedidos
+    - adeudo_fiado_centavos
+    - puntos_disponibles
+  properties:
+    cuenta_id:
+      type: integer
+      format: int64
+      description: "Identificador de la cuenta de acceso usado en rutas `/api/v1/admin/cuentas/{cuentaId}`."
+    usuario_id:
+      type: integer
+      format: int64
+      description: "Identificador del usuario usado en avisos personales (`usuario_destino_id`)."
+    cliente_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+      description: "Identificador de cliente usado en ventas directas y fiados (null solo si el rol es ADMIN)."
+    username:
+      type: string
+    nombre:
+      type: string
+    email:
+      type: string
+      format: email
+    telefono:
+      type:
+        - string
+        - "null"
+    rol:
+      $ref: "./enums.yaml#/RolUsuario"
+    correo_verificado:
+      type: boolean
+    verificacion_expira_en:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: "Plazo límite antes de depuración automática para cuentas pendientes (RF-25)."
+    totp_activo:
+      type: boolean
+    activo:
+      type: boolean
+    strikes_compras:
+      type: integer
+      format: int32
+      minimum: 0
+    strikes_apartados_pedidos:
+      type: integer
+      format: int32
+      minimum: 0
+    bloqueo_compras:
+      type: boolean
+    bloqueo_apartados_pedidos:
+      type: boolean
+    adeudo_fiado_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+    puntos_disponibles:
+      type: integer
+      format: int32
+
 RecuperacionManualAdminRequest:
   type: object
   additionalProperties: false
@@ -22,6 +101,7 @@ LimiteFiadoRequest:
   type: object
   additionalProperties: false
   required:
+    - limite_fiado_centavos
     - motivo
   properties:
     limite_fiado_centavos:

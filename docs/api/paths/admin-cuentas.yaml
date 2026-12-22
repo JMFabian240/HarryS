@@ -38,11 +38,13 @@
                     items:
                       type: array
                       items:
-                        $ref: "../components/schemas/auth.yaml#/UsuarioResumen"
+                        $ref: "../components/schemas/admin-cuentas.yaml#/CuentaAdminItem"
       "401":
         $ref: "../components/responses/errors.yaml#/Unauthorized401"
       "403":
         $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
 
 /api/v1/admin/cuentas/{cuentaId}/corregir-correo:
   patch:
@@ -68,7 +70,7 @@
               nuevo_email:
                 type: string
                 format: email
-                maxLength: 254
+                maxLength: 160
     responses:
       "200":
         description: "Correo corregido y OTP reencolado."
@@ -154,6 +156,8 @@
         $ref: "../components/responses/errors.yaml#/Forbidden403"
       "404":
         $ref: "../components/responses/errors.yaml#/NotFound404"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
 
 /api/v1/admin/cuentas/{cuentaId}/reiniciar-totp:
   post:
@@ -183,6 +187,8 @@
         $ref: "../components/responses/errors.yaml#/Forbidden403"
       "404":
         $ref: "../components/responses/errors.yaml#/NotFound404"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
 
 /api/v1/admin/cuentas/{cuentaId}/limite-fiado:
   patch:

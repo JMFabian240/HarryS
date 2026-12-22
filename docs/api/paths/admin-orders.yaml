@@ -32,17 +32,19 @@
                 ordenes:
                   type: array
                   items:
-                    $ref: "../components/schemas/orders.yaml#/OrdenClienteItem"
+                    $ref: "../components/schemas/admin-operacion.yaml#/OrdenAdminItem"
                 canjes:
                   type: array
                   items:
-                    $ref: "../components/schemas/canjes.yaml#/CanjeDetalle"
+                    $ref: "../components/schemas/admin-operacion.yaml#/CanjeAdminItem"
       "400":
         $ref: "../components/responses/errors.yaml#/BadRequest400"
       "401":
         $ref: "../components/responses/errors.yaml#/Unauthorized401"
       "403":
         $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
 
 /api/v1/admin/orders/{ordenId}/editar:
   patch:

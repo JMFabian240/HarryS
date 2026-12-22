@@ -8,7 +8,7 @@
       - CookieSession: []
         CsrfToken: []
     parameters:
-      - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      - $ref: "../components/parameters/common.yaml#/IdempotencyKeyHeader"
     requestBody:
       required: true
       content:
@@ -70,8 +70,8 @@
     security:
       - CookieSession: []
     parameters:
-      - $ref: "#/components/parameters/PageParam"
-      - $ref: "#/components/parameters/PageSizeParam"
+      - $ref: "../components/parameters/common.yaml#/PageParam"
+      - $ref: "../components/parameters/common.yaml#/PageSizeParam"
     responses:
       "200":
         description: "Página de historial de órdenes."
@@ -95,7 +95,7 @@
       - CookieSession: []
         CsrfToken: []
     parameters:
-      - $ref: "#/components/parameters/OrdenIdPath"
+      - $ref: "../components/parameters/common.yaml#/OrdenIdPath"
     responses:
       "200":
         description: "Orden cancelada sin strike."

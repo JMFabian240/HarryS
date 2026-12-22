@@ -1,3 +1,86 @@
+DiaHorarioAdminConfig:
+  type: object
+  additionalProperties: false
+  required:
+    - dia_semana
+    - activo
+    - ventanas
+  properties:
+    dia_semana:
+      $ref: "./enums.yaml#/DiaSemanaHabil"
+    activo:
+      type: boolean
+    hora_apertura:
+      type:
+        - string
+        - "null"
+      example: "08:00"
+    hora_cierre:
+      type:
+        - string
+        - "null"
+      example: "18:00"
+    ventanas:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - nombre
+          - hora_inicio
+          - hora_fin
+          - corte_minutos_previo
+          - activa
+        properties:
+          id:
+            type:
+              - integer
+              - "null"
+            format: int64
+          nombre:
+            type: string
+            minLength: 1
+            maxLength: 60
+          hora_inicio:
+            type: string
+          hora_fin:
+            type: string
+          corte_minutos_previo:
+            type: integer
+            format: int32
+            minimum: 0
+          cupo_maximo:
+            type:
+              - integer
+              - "null"
+            format: int32
+            minimum: 1
+          activa:
+            type: boolean
+
+AgendaAdminResponse:
+  type: object
+  required:
+    - estado_actual
+    - pausa_emergencia_activa
+    - excepcion_viernes_activa
+    - dias
+  properties:
+    estado_actual:
+      $ref: "./enums.yaml#/EstadoTienda"
+    pausa_emergencia_activa:
+      type: boolean
+    pausa_motivo:
+      type:
+        - string
+        - "null"
+    excepcion_viernes_activa:
+      type: boolean
+    dias:
+      type: array
+      items:
+        $ref: "#/DiaHorarioAdminConfig"
+
 HorarioSemanaUpdateRequest:
   type: object
   additionalProperties: false
@@ -12,62 +95,23 @@ HorarioSemanaUpdateRequest:
       minItems: 1
       maxItems: 5
       items:
-        type: object
-        additionalProperties: false
-        required:
-          - dia_semana
-          - activo
-          - ventanas
-        properties:
-          dia_semana:
-            $ref: "./enums.yaml#/DiaSemanaHabil"
-          activo:
-            type: boolean
-          hora_apertura:
-            type:
-              - string
-              - "null"
-            example: "08:00"
-          hora_cierre:
-            type:
-              - string
-              - "null"
-            example: "18:00"
-          ventanas:
-            type: array
-            items:
-              type: object
-              additionalProperties: false
-              required:
-                - nombre
-                - hora_inicio
-                - hora_fin
-                - corte_minutos_previo
-                - activa
-              properties:
-                id:
-                  type:
-                    - integer
-                    - "null"
-                  format: int64
-                nombre:
-                  type: string
-                hora_inicio:
-                  type: string
-                hora_fin:
-                  type: string
-                corte_minutos_previo:
-                  type: integer
-                  format: int32
-                  minimum: 0
-                cupo_maximo:
-                  type:
-                    - integer
-                    - "null"
-                  format: int32
-                  minimum: 1
-                activa:
-                  type: boolean
+        $ref: "#/DiaHorarioAdminConfig"
+
+DiaInhabilItem:
+  type: object
+  required:
+    - id
+    - fecha
+    - motivo
+  properties:
+    id:
+      type: integer
+      format: int64
+    fecha:
+      type: string
+      format: date
+    motivo:
+      type: string
 
 DiaInhabilRequest:
   type: object

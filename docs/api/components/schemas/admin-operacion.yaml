@@ -29,6 +29,11 @@ EditarOrdenPreCobroRequest:
               - integer
               - "null"
             format: int64
+          sustituye_es_remate:
+            type:
+              - boolean
+              - "null"
+            description: "Indica si la línea sustituida era de remate (`true`) o regular (`false`); obligatorio cuando `sustituye_producto_id` no es nulo para desambiguar líneas mixtas del mismo producto (RN-13)."
           aceptacion_presencial:
             type: boolean
             description: "Obligatorio en true cuando sustituye un producto por otro del mismo precio (RF-72)."
@@ -54,7 +59,7 @@ CobrarOrdenRequest:
       $ref: "./enums.yaml#/TipoCobro"
     metodo_pago:
       oneOf:
-        - $ref: "#/components/schemas/MetodoPago"
+        - $ref: "./enums.yaml#/MetodoPago"
         - type: "null"
       description: "Obligatorio cuando `tipo` es `CONTADO`."
 
@@ -80,7 +85,7 @@ CrearVentaDirectaRequest:
       $ref: "./enums.yaml#/TipoCobro"
     metodo_pago:
       oneOf:
-        - $ref: "#/components/schemas/MetodoPago"
+        - $ref: "./enums.yaml#/MetodoPago"
         - type: "null"
 
 LiquidarFiadoRequest:
@@ -91,3 +96,46 @@ LiquidarFiadoRequest:
   properties:
     metodo_pago:
       $ref: "./enums.yaml#/MetodoPago"
+
+ClienteIdentidadResumen:
+  type: object
+  required:
+    - cliente_id
+    - nombre
+    - username
+  properties:
+    cliente_id:
+      type: integer
+      format: int64
+    nombre:
+      type: string
+    username:
+      type: string
+
+AdeudoFiadoAdminItem:
+  allOf:
+    - $ref: "./auth.yaml#/AdeudoFiadoResumen"
+    - $ref: "#/ClienteIdentidadResumen"
+
+OrdenAdminItem:
+  allOf:
+    - $ref: "./orders.yaml#/OrdenClienteItem"
+    - type: object
+      required:
+        - cliente
+      properties:
+        cliente:
+          oneOf:
+            - $ref: "#/ClienteIdentidadResumen"
+            - type: "null"
+          description: "Identidad del estudiante (null solo en ventas directas a público general)."
+
+CanjeAdminItem:
+  allOf:
+    - $ref: "./canjes.yaml#/CanjeDetalle"
+    - type: object
+      required:
+        - cliente
+      properties:
+        cliente:
+          $ref: "#/ClienteIdentidadResumen"

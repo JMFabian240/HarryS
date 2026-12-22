@@ -15,11 +15,13 @@
         content:
           application/json:
             schema:
-              $ref: "../components/schemas/catalogo.yaml#/EstadoTiendaResponse"
+              $ref: "../components/schemas/admin-horarios.yaml#/AgendaAdminResponse"
       "401":
         $ref: "../components/responses/errors.yaml#/Unauthorized401"
       "403":
         $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
 
 /api/v1/admin/horarios/semana:
   put:
@@ -69,7 +71,7 @@
             schema:
               type: array
               items:
-                $ref: "../components/schemas/admin-horarios.yaml#/DiaInhabilRequest"
+                $ref: "../components/schemas/admin-horarios.yaml#/DiaInhabilItem"
       "401":
         $ref: "../components/responses/errors.yaml#/Unauthorized401"
       "403":

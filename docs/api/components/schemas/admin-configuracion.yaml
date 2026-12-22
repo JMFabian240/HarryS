@@ -1,6 +1,7 @@
-ConfiguracionSistemaDto:
+ConfiguracionSistemaPatchRequest:
   type: object
   additionalProperties: false
+  description: "Cuerpo JSON Merge Patch (RFC 7396) con los parámetros globales a modificar."
   properties:
     punto_fijo:
       type: string
@@ -8,12 +9,16 @@ ConfiguracionSistemaDto:
     banco:
       type: string
       maxLength: 100
-    titular_cuenta:
+    titular:
       type: string
       maxLength: 150
     clabe_o_cuenta:
       type: string
       maxLength: 32
+    referencia_instruccion:
+      type: string
+      maxLength: 250
+      description: "Instrucción visible al estudiante para referenciar transferencias SPEI (coincide con DatosBancariosResponse)."
     corte_minutos_default:
       type: integer
       format: int32
@@ -71,3 +76,29 @@ ConfiguracionSistemaDto:
       type: integer
       format: int32
       minimum: 1
+
+ConfiguracionSistemaDto:
+  allOf:
+    - $ref: "#/ConfiguracionSistemaPatchRequest"
+    - type: object
+      required:
+        - punto_fijo
+        - banco
+        - titular
+        - clabe_o_cuenta
+        - referencia_instruccion
+        - corte_minutos_default
+        - limite_cancelacion_min
+        - gracia_cancelacion_min
+        - expiracion_horas
+        - depuracion_cuentas_horas
+        - excepcion_viernes_activa
+        - max_unidades_por_producto_app
+        - max_ordenes_activas_cliente
+        - max_dias_reprogramacion
+        - limite_strikes
+        - meta_rehabilitacion_strikes
+        - fiado_general_activo
+        - limite_fiado_general_centavos
+        - tasa_centavos_por_punto
+        - depuracion_correos_dias

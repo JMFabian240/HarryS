@@ -30,7 +30,7 @@ RematePublico:
       minimum: 0
     promo_tipo:
       oneOf:
-        - $ref: "#/components/schemas/TipoPromoRemate"
+        - $ref: "./enums.yaml#/TipoPromoRemate"
         - type: "null"
     promo_cantidad:
       type:
@@ -83,7 +83,7 @@ ProductoPublico:
       type: boolean
     remate:
       oneOf:
-        - $ref: "#/components/schemas/RematePublico"
+        - $ref: "#/RematePublico"
         - type: "null"
 
 CatalogoResponse:

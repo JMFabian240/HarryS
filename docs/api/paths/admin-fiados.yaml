@@ -33,11 +33,13 @@
                     items:
                       type: array
                       items:
-                        $ref: "../components/schemas/auth.yaml#/AdeudoFiadoResumen"
+                        $ref: "../components/schemas/admin-operacion.yaml#/AdeudoFiadoAdminItem"
       "401":
         $ref: "../components/responses/errors.yaml#/Unauthorized401"
       "403":
         $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
 
 /api/v1/admin/fiados/{pagoId}/liquidar:
   post:

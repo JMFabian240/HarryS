@@ -48,6 +48,26 @@ Conflict409:
       schema:
         $ref: "../schemas/common.yaml#/ErrorEnvelope"
 
+PayloadTooLarge413:
+  description: "Archivo excede el tamaño máximo permitido (3 MB en aplicación / 4 MB en Nginx, PS-24)."
+  headers:
+    X-Request-ID:
+      $ref: "../headers/common.yaml#/XRequestId"
+  content:
+    application/json:
+      schema:
+        $ref: "../schemas/common.yaml#/ErrorEnvelope"
+
+UnsupportedMediaType415:
+  description: "Tipo de contenido o firma de archivo no soportada (solo JPG, PNG o WebP válidos, PS-25)."
+  headers:
+    X-Request-ID:
+      $ref: "../headers/common.yaml#/XRequestId"
+  content:
+    application/json:
+      schema:
+        $ref: "../schemas/common.yaml#/ErrorEnvelope"
+
 Unprocessable422:
   description: "Reutilización de `Idempotency-Key` con cuerpo de solicitud distinto."
   headers:

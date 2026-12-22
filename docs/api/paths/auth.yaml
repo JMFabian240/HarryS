@@ -159,6 +159,10 @@
         $ref: "../components/responses/errors.yaml#/BadRequest400"
       "401":
         $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
 
 /api/v1/auth/login:
   post:
@@ -368,7 +372,7 @@
       - CookieSession: []
         CsrfToken: []
     parameters:
-      - $ref: "#/components/parameters/DispositivoIdPath"
+      - $ref: "../components/parameters/common.yaml#/DispositivoIdPath"
     responses:
       "204":
         description: "Dispositivo revocado."
@@ -462,7 +466,7 @@
     tags: ["Auth"]
     operationId: solicitarCambioCorreo
     summary: "Solicitar cambio de correo electrónico"
-    description: "Exige contraseña actual y validación DNS/MX; encola OTP al nuevo correo (RF-21, PS-51)."
+    description: "Exige contraseña actual y validación DNS/MX; encola OTP al nuevo correo (RF-21, PS-51). Anti-enumeración (PS-13): si `nuevo_email` ya pertenece a otra cuenta, responde `200` genérico con tiempo equivalente sin revelar existencia y notifica al titular."
     security:
       - CookieSession: []
         CsrfToken: []
@@ -474,7 +478,7 @@
             $ref: "../components/schemas/auth.yaml#/CambiarCorreoRequest"
     responses:
       "200":
-        description: "OTP encolado al nuevo correo."
+        description: "Solicitud procesada (OTP encolado o respuesta uniforme anti-enumeración)."
         content:
           application/json:
             schema:
@@ -483,6 +487,8 @@
         $ref: "../components/responses/errors.yaml#/BadRequest400"
       "401":
         $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
       "429":
         $ref: "../components/responses/errors.yaml#/TooManyRequests429"
 
@@ -491,7 +497,7 @@
     tags: ["Auth"]
     operationId: confirmarCambioCorreo
     summary: "Confirmar cambio de correo con OTP"
-    description: "Aplica el nuevo correo verificado y encola alerta al correo anterior (RF-22, PS-51, PS-52)."
+    description: "Aplica el nuevo correo verificado (máximo 5 fallos por OTP según PS-10) y encola alerta al correo anterior (RF-22, PS-51, PS-52)."
     security:
       - CookieSession: []
         CsrfToken: []
@@ -512,6 +518,10 @@
         $ref: "../components/responses/errors.yaml#/BadRequest400"
       "401":
         $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
 
 /api/v1/auth/perfil:
   get:

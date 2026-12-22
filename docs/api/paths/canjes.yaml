@@ -28,8 +28,8 @@
     security:
       - CookieSession: []
     parameters:
-      - $ref: "#/components/parameters/PageParam"
-      - $ref: "#/components/parameters/PageSizeParam"
+      - $ref: "../components/parameters/common.yaml#/PageParam"
+      - $ref: "../components/parameters/common.yaml#/PageSizeParam"
     responses:
       "200":
         description: "Página de movimientos de puntos."
@@ -127,7 +127,7 @@
       - CookieSession: []
         CsrfToken: []
     parameters:
-      - $ref: "#/components/parameters/CanjeIdPath"
+      - $ref: "../components/parameters/common.yaml#/CanjeIdPath"
     responses:
       "200":
         description: "Canje cancelado."

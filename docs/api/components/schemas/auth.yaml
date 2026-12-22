@@ -44,7 +44,7 @@ RegistroRequest:
     email:
       type: string
       format: email
-      maxLength: 254
+      maxLength: 160
     telefono:
       type: string
       minLength: 10
@@ -68,7 +68,7 @@ VerificarOtpRequest:
     email:
       type: string
       format: email
-      maxLength: 254
+      maxLength: 160
     codigo:
       type: string
       pattern: "^[0-9]{6}$"
@@ -94,7 +94,7 @@ ReenviarOtpRequest:
     email:
       type: string
       format: email
-      maxLength: 254
+      maxLength: 160
 
 CorregirCorreoPendienteRequest:
   type: object
@@ -116,7 +116,7 @@ CorregirCorreoPendienteRequest:
     nuevo_email:
       type: string
       format: email
-      maxLength: 254
+      maxLength: 160
 
 CancelarRegistroRequest:
   type: object
@@ -133,7 +133,7 @@ CancelarRegistroRequest:
     email:
       type: string
       format: email
-      maxLength: 254
+      maxLength: 160
     password:
       type: string
       format: password
@@ -151,7 +151,7 @@ LoginRequest:
       type: string
       description: "Nombre de usuario o correo electrónico."
       minLength: 3
-      maxLength: 254
+      maxLength: 160
     password:
       type: string
       format: password
@@ -186,7 +186,7 @@ LoginResponse:
       description: "Verdadero cuando `ADMIN` inició sesión con `codigo_arranque` y solo puede configurar/activar TOTP."
     usuario:
       oneOf:
-        - $ref: "#/components/schemas/UsuarioResumen"
+        - $ref: "#/UsuarioResumen"
         - type: "null"
 
 UsuarioResumen:
@@ -350,7 +350,7 @@ RecuperarPasswordRequest:
     email:
       type: string
       format: email
-      maxLength: 254
+      maxLength: 160
 
 RestablecerPasswordRequest:
   type: object
@@ -403,7 +403,7 @@ CambiarCorreoRequest:
     nuevo_email:
       type: string
       format: email
-      maxLength: 254
+      maxLength: 160
 
 ConfirmarCorreoRequest:
   type: object

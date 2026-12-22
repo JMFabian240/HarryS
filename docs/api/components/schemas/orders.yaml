@@ -75,10 +75,17 @@ OrdenLineaResumen:
     - cantidad
     - es_remate
     - precio_unitario_congelado_centavos
+    - subtotal_centavos
   properties:
     producto_id:
       type: integer
       format: int64
+    producto_entregado_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+      description: "ID del producto realmente entregado cuando hubo sustitución pre-cobro (RF-72)."
     nombre_producto:
       type: string
     cantidad:
@@ -91,6 +98,16 @@ OrdenLineaResumen:
       type: integer
       format: int64
       minimum: 0
+    promocion_aplicada:
+      type:
+        - string
+        - "null"
+      description: "Descripción de la promoción de remate aplicada a la línea (ej. 2x1 o N por precio), si corresponde."
+    subtotal_centavos:
+      type: integer
+      format: int64
+      minimum: 0
+      description: "Importe neto de la línea en centavos tras aplicar promociones de remate."
 
 OrdenClienteItem:
   type: object
@@ -162,7 +179,7 @@ OrdenesActivasResponse:
 
 HistorialOrdenesResponse:
   allOf:
-    - $ref: "#/components/schemas/PaginacionMeta"
+    - $ref: "./common.yaml#/PaginacionMeta"
     - type: object
       required:
         - items

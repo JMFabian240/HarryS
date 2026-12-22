@@ -237,6 +237,10 @@
         $ref: "../components/responses/errors.yaml#/Forbidden403"
       "404":
         $ref: "../components/responses/errors.yaml#/NotFound404"
+      "413":
+        $ref: "../components/responses/errors.yaml#/PayloadTooLarge413"
+      "415":
+        $ref: "../components/responses/errors.yaml#/UnsupportedMediaType415"
       "429":
         $ref: "../components/responses/errors.yaml#/TooManyRequests429"
 
@@ -326,6 +330,35 @@
         $ref: "../components/responses/errors.yaml#/NotFound404"
 
 /api/v1/admin/inventario/productos/{productoId}/insumos:
+  get:
+    tags: ["Admin - Inventario"]
+    operationId: listarVinculosInsumosProducto
+    summary: "Consultar insumos vinculados a un producto preparado"
+    description: "Retorna los vínculos actuales de consumo exacto o variable del producto para editarlos antes de reemplazarlos con `PUT` (RF-51, RN-11)."
+    security:
+      - CookieSession: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/ProductoIdPath"
+    responses:
+      "200":
+        description: "Vínculos vigentes del producto."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "../components/schemas/admin-inventario.yaml#/ProductoInsumoVinculoItem"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
   put:
     tags: ["Admin - Inventario"]
     operationId: reemplazarVinculosInsumosProducto
@@ -475,6 +508,10 @@
         $ref: "../components/responses/errors.yaml#/Forbidden403"
       "404":
         $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
 
 /api/v1/admin/inventario/ajustes:
   post:

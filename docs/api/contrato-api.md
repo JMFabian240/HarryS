@@ -257,6 +257,7 @@ La especificación completa vive modularizada en [`docs/api/openapi.yaml`](./ope
   - Dispositivo verificado (`PS-42`): `180 d` (`CLIENTE`) / `30 d` (`ADMIN`), renovado hasta un máximo absoluto de `365 d`.
   - Arranque del `ADMIN` sin TOTP (`PS-39`): exige `codigo_arranque` de un solo uso emitido en servidor por CLI `admin-bootstrap` (`12` chars, `15 min`); la sesión restringida solo permite configurar/activar TOTP (`403 TOTP_REQUERIDO` en el resto).
   - Cambio obligatorio de contraseña (`PS-14`, `RF-26`): el login responde **`200`** con `requiere_cambio_password: true` (nunca `403` en login); el resto de rutas protegidas (salvo `cambiar-password` y `logout`) devuelven `403 CAMBIO_PASSWORD_REQUERIDO`.
+  - **Precedencia de arranque (`PS-39` > `PS-14`):** cuando el `ADMIN` inicial sembrado entra por primera vez con `totp_activo = false` y `debe_cambiar_password = true`, la sesión restringida de `PS-39` tiene prioridad y permite completar `totp/configurar` y `totp/activar` (y `logout`); una vez activado TOTP y emitida la sesión completa, aplica `PS-14` exigiendo `cambiar-password` antes de operar el resto del panel (evitando *deadlock*).
 - **Autorización y anti-IDOR:**
   - `FallbackPolicy` autenticada por defecto y política `AdminOnly` en `/api/v1/admin/*` (`RNF-29`).
   - Aislamiento estricto por usuario propietario en consultas/mutaciones de `CLIENTE` (devuelve `404` anti-IDOR ante recursos ajenos).
@@ -293,6 +294,7 @@ Todos los límites de aplicación se aplican mediante ASP.NET Core `RateLimiter`
 | Registro | `POST /api/v1/auth/registro` | `3 / h` por correo y `3 / h` por teléfono (reales o sombra) + techo `40 %` diario anónimo (`PS-34`) | `60 / h` | `429` + `Retry-After` |
 | Verificación OTP | `POST /api/v1/auth/verificar-otp` | `5` fallos por código/desafío real o sombra (`PS-10`) | `60 / min` | `429` + `Retry-After` |
 | Reenvío y corrección OTP | `reenviar-otp`, `corregir-correo` | `60 s` *cooldown* y `5` envíos/día compartidos (`PS-11`) + techo `40 %` (`PS-34`) | `60 / h` | `429` + `Retry-After` |
+| Cancelación de registro | `DELETE /api/v1/auth/registro/cancelar` | `5` fallos / `15 min` por correo normalizado (`PS-33`, protege verificación Argon2id) | `60 / h` | `429` + `Retry-After` |
 | Recuperación de clave | `recuperar-password`, `restablecer-password` | `3 / h` por correo normalizado (`PS-12`) | `30 / h` | `429` + `Retry-After` |
 | Lectura pública | `GET /api/v1/catalogo*`, `/avisos` | Sin límite por cuenta (cacheable) | `300 / min` | `429` + `Retry-After` |
 | Lectura del cliente | `GET` perfil, órdenes, puntos, canjes, dispositivos | `120 / min` por cuenta | — | `429` + `Retry-After` |
@@ -344,7 +346,7 @@ Sobre JSON uniforme para todo `4xx` / `5xx`:
 | `FUERA_DE_VENTANA_MISMO_DIA` | `409` | Solo se permiten anulaciones o reversas el mismo día operativo. | Fecha distinta al día actual en `America/Mexico_City` (`RN-15`). |
 | `CANJE_ACTIVO` | `409` | Ya cuentas con un canje activo simultáneo. | Violación de máximo `1` canje `CONFIRMADO` (`RN-22`). |
 | `SALDO_INSUFICIENTE` | `409` | Tu saldo de puntos no alcanza para esta operación. | Creación de canje o sustitución a mayor costo (`RN-24`). |
-| `BAJA_ARCO_BLOQUEADA` | `409` | No es posible dar de baja la cuenta con operaciones o saldos pendientes. | Órdenes/canjes activos, adeudo fiado o saldo negativo de puntos (`RF-24`, `RF-29`). |
+| `BAJA_BLOQUEADA` | `409` | No es posible dar de baja la cuenta con operaciones o saldos pendientes. | Órdenes/canjes activos, adeudo fiado o saldo negativo de puntos (`RF-24`, `RF-29`). |
 | `OCUPADO_REINTENTAR` | `409` | El sistema está procesando una solicitud concurrente; intenta de nuevo. | Expiración de `lock_timeout = 2 s` en PostgreSQL (`RNF-11`). |
 | `IDEMPOTENCY_KEY_REUTILIZADA` | `422` | La clave `Idempotency-Key` ya se usó con un cuerpo diferente. | Reuso incompatible dentro de `24 h` (`S-12`). |
 | `LIMITE_EXCEDIDO` | `429` | Demasiadas solicitudes; espera antes de reintentar. | Límite de tasa, bloqueo `PS-07`/`PS-10` o techo `PS-34` (+ `Retry-After`). |

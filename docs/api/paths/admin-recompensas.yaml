@@ -116,8 +116,8 @@
   post:
     tags: ["Admin - Recompensas"]
     operationId: sustituirCanje
-    summary: "Sustituir producto de un canje confirmado (RN-24)"
-    description: "Permite igual, mayor (validando saldo suficiente) o menor costo en puntos, registrando `AJUSTE_SUSTITUCION`, liberando stock original y congelando el COGS del producto entregado (RF-100)."
+    summary: "Sustituir producto y entregar un canje confirmado (RN-24)"
+    description: "Permite igual, mayor (validando saldo suficiente) o menor costo en puntos, registrando `AJUSTE_SUSTITUCION`, liberando stock original, congelando el COGS del producto entregado y transicionando `estado_canje` de `CONFIRMADO` a `ENTREGADO` en la misma transacción (RF-100, SM02)."
     security:
       - CookieSession: []
         CsrfToken: []

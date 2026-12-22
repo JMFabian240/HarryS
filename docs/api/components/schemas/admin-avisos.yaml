@@ -90,7 +90,7 @@ EmailOutboxItem:
 
 OutboxAdminResponse:
   allOf:
-    - $ref: "#/components/schemas/PaginacionMeta"
+    - $ref: "./common.yaml#/PaginacionMeta"
     - type: object
       required:
         - items

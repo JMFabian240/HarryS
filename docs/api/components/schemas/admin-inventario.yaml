@@ -219,13 +219,13 @@ InsumoAdminRequest:
     unidad:
       type: string
       minLength: 1
-      maxLength: 32
+      maxLength: 24
     es_consumible_menor:
       type: boolean
     umbral_stock_bajo:
-      type: integer
-      format: int32
+      type: number
       minimum: 0
+      description: "Umbral de alerta de stock bajo para insumo fraccionable (NUMERIC(12,3))."
 
 InsumoAdminPatchRequest:
   type: object
@@ -238,13 +238,13 @@ InsumoAdminPatchRequest:
     unidad:
       type: string
       minLength: 1
-      maxLength: 32
+      maxLength: 24
     es_consumible_menor:
       type: boolean
     umbral_stock_bajo:
-      type: integer
-      format: int32
+      type: number
       minimum: 0
+      description: "Umbral de alerta de stock bajo para insumo fraccionable (NUMERIC(12,3))."
     activo:
       type: boolean
 
@@ -270,14 +270,14 @@ InsumoAdminItem:
     es_consumible_menor:
       type: boolean
     stock_fisico:
-      type: integer
-      format: int32
+      type: number
+      description: "Existencia física actual del insumo (NUMERIC(12,3))."
     costo_promedio_centavos:
       type: integer
       format: int64
     umbral_stock_bajo:
-      type: integer
-      format: int32
+      type: number
+      description: "Umbral de stock bajo del insumo (NUMERIC(12,3))."
     activo:
       type: boolean
 
@@ -287,7 +287,6 @@ ProductoInsumoVinculoItem:
   required:
     - insumo_id
     - modo_consumo
-    - cantidad_por_unidad
   properties:
     insumo_id:
       type: integer
@@ -298,14 +297,38 @@ ProductoInsumoVinculoItem:
         - EXACTO
         - VARIABLE
     cantidad_por_unidad:
-      type: number
+      type:
+        - number
+        - "null"
       exclusiveMinimum: 0
+      description: "Obligatoria (> 0, NUMERIC(10,3)) cuando modo_consumo = EXACTO; debe ser null en modo VARIABLE (ck_producto_insumo_modo)."
     rendimiento_estimado:
       type:
-        - integer
+        - number
         - "null"
-      format: int32
-      minimum: 1
+      exclusiveMinimum: 0
+      description: "Obligatorio (> 0, NUMERIC(10,2)) cuando modo_consumo = VARIABLE; debe ser null en modo EXACTO (ck_producto_insumo_modo)."
+  oneOf:
+    - required:
+        - cantidad_por_unidad
+      properties:
+        modo_consumo:
+          const: EXACTO
+        cantidad_por_unidad:
+          type: number
+          exclusiveMinimum: 0
+        rendimiento_estimado:
+          type: "null"
+    - required:
+        - rendimiento_estimado
+      properties:
+        modo_consumo:
+          const: VARIABLE
+        cantidad_por_unidad:
+          type: "null"
+        rendimiento_estimado:
+          type: number
+          exclusiveMinimum: 0
 
 EntradaSurtidoRequest:
   type: object
@@ -341,9 +364,9 @@ EntradaSurtidoRequest:
               - "null"
             format: int64
           cantidad:
-            type: integer
-            format: int32
-            minimum: 1
+            type: number
+            exclusiveMinimum: 0
+            description: "Cantidad ingresada: entero >= 1 para producto; decimal NUMERIC(12,3) > 0 para insumo."
           costo_asignado_centavos:
             type:
               - integer
@@ -421,7 +444,7 @@ RemateConfigRequest:
       minimum: 0
     promo_tipo:
       oneOf:
-        - $ref: "#/components/schemas/TipoPromoRemate"
+        - $ref: "./enums.yaml#/TipoPromoRemate"
         - type: "null"
     promo_cantidad:
       type:
@@ -454,9 +477,9 @@ AjusteFisicoRequest:
         - "null"
       format: int64
     existencia_contada:
-      type: integer
-      format: int32
+      type: number
       minimum: 0
+      description: "Conteo físico: entero >= 0 para producto; decimal NUMERIC(12,3) >= 0 para insumo."
     motivo:
       type: string
       minLength: 3
@@ -483,9 +506,9 @@ BajaInventarioRequest:
         - "null"
       format: int64
     cantidad:
-      type: integer
-      format: int32
-      minimum: 1
+      type: number
+      exclusiveMinimum: 0
+      description: "Cantidad dada de baja: entero >= 1 para producto; decimal NUMERIC(12,3) > 0 para insumo."
     motivo:
       type: string
       minLength: 3
@@ -519,8 +542,8 @@ MovimientoInventarioItem:
         - "null"
       format: int64
     cantidad_delta:
-      type: integer
-      format: int32
+      type: number
+      description: "Variación neta de inventario (NUMERIC(12,3); entero para producto, decimal para insumo)."
     costo_unitario_centavos:
       type: integer
       format: int64
@@ -534,7 +557,7 @@ MovimientoInventarioItem:
 
 MovimientosInventarioPaginadosResponse:
   allOf:
-    - $ref: "#/components/schemas/PaginacionMeta"
+    - $ref: "./common.yaml#/PaginacionMeta"
     - type: object
       required:
         - items
@@ -564,8 +587,8 @@ AlertaStockItem:
     nombre:
       type: string
     stock_actual:
-      type: integer
-      format: int32
+      type: number
+      description: "Existencia actual (entero para PRODUCTO; decimal NUMERIC(12,3) para INSUMO)."
     umbral_stock_bajo:
-      type: integer
-      format: int32
+      type: number
+      description: "Umbral configurado (entero para PRODUCTO; decimal NUMERIC(12,3) para INSUMO)."
