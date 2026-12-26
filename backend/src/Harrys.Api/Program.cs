@@ -1,6 +1,10 @@
 using System.Text.Json;
-using Microsoft.AspNetCore.Diagnostics;
+using Harrys.Api.Common.Errors;
+using Harrys.Api.Common.Idempotency;
+using Harrys.Api.Data;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Scalar.AspNetCore;
 using Serilog;
 using Serilog.Formatting.Json;
@@ -26,7 +30,22 @@ var defaultConnection = builder.Configuration["CONNECTION_STRINGS__DEFAULT"]
 var healthChecks = builder.Services.AddHealthChecks();
 if (!string.IsNullOrWhiteSpace(defaultConnection))
 {
-    healthChecks.AddNpgSql(defaultConnection, name: "postgresql");
+    var csBuilder = new NpgsqlConnectionStringBuilder(defaultConnection);
+    if (!defaultConnection.Contains("Maximum Pool Size", StringComparison.OrdinalIgnoreCase)
+        && !defaultConnection.Contains("MaxPoolSize", StringComparison.OrdinalIgnoreCase))
+    {
+        csBuilder.MaxPoolSize = 50;
+    }
+
+    var pooledConnection = csBuilder.ConnectionString;
+    builder.Services.AddDbContext<HarrysDbContext>(options =>
+        options.UseNpgsql(pooledConnection));
+    healthChecks.AddNpgSql(pooledConnection, name: "postgresql");
+}
+else
+{
+    builder.Services.AddDbContext<HarrysDbContext>(options =>
+        options.UseNpgsql());
 }
 
 if (builder.Environment.IsDevelopment())
@@ -36,8 +55,10 @@ if (builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
+app.UseMiddleware<RequestIdMiddleware>();
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
+app.UseMiddleware<IdempotencyMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
@@ -62,30 +83,3 @@ app.MapHealthChecks("/api/v1/health", new HealthCheckOptions
 app.Run();
 
 public partial class Program;
-
-internal sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
-{
-    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception for {Method} {Path}")]
-    private partial void LogUnhandledException(Exception exception, string method, PathString path);
-
-    public async ValueTask<bool> TryHandleAsync(
-        HttpContext httpContext,
-        Exception exception,
-        CancellationToken cancellationToken)
-    {
-        LogUnhandledException(exception, httpContext.Request.Method, httpContext.Request.Path);
-
-        httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
-        httpContext.Response.ContentType = "application/json";
-
-        var envelope = new
-        {
-            code = "ERROR_INTERNO",
-            message = "Ocurrió un error inesperado al procesar la solicitud.",
-            details = new { },
-        };
-
-        await httpContext.Response.WriteAsJsonAsync(envelope, cancellationToken);
-        return true;
-    }
-}
