@@ -151,11 +151,13 @@ class ConfiguracionSistema <<configuracion>> {
   + corteMinutosDefault : int = 10 {>= 0}
   + limiteCancelacionMin : int = 30 {>= 0}
   + graciaCancelacionMin : short = 5 {>= 0}
+  + expiracionVentanaMin : short = 15 {5..120}
   + expiracionHoras : decimal = 1.0 {1.0..2.0}
   + depuracionCuentasHoras : int = 24 {24..48}
   + excepcionViernesActiva : bool = true
   + maxUnidadesPorProductoApp : short = 5 {>= 1}
   + maxOrdenesActivasCliente : short = 2 {>= 1}
+  + maxCanjesActivosCliente : short = 1 {>= 1}
   + maxDiasReprogramacion : short = 5 {>= 1}
   + limiteStrikes : short = 3 {>= 1}
   + metaRehabilitacionStrikes : short = 3 {>= 1}

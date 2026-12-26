@@ -1,6 +1,6 @@
 # Plan de Pruebas — Harry´S (Web App + PWA)
 
-> **Fuentes de verdad:** [Alcance v2.12](./alcance-harrys.md) · [Requisitos Funcionales](./requisitos/requisitos-funcionales.md) · [Requisitos No Funcionales](./requisitos/requisitos-no-funcionales.md) · [Arquitectura v3.6](./arquitectura-harrys.md) · [Política de Seguridad v1.2](./politica-seguridad-harrys.md) · [Stack Tecnológico v1.7](./stack-tecnologico-harrys.md) · [Contrato de API](./api/contrato-api.md) · [DDL PostgreSQL](./modelado-de-datos/esquema-referencia-postgresql.sql)
+> **Fuentes de verdad:** [Alcance v2.13](./alcance-harrys.md) · [Requisitos Funcionales](./requisitos/requisitos-funcionales.md) · [Requisitos No Funcionales](./requisitos/requisitos-no-funcionales.md) · [Arquitectura v3.7](./arquitectura-harrys.md) · [Política de Seguridad v1.2](./politica-seguridad-harrys.md) · [Stack Tecnológico v1.7](./stack-tecnologico-harrys.md) · [Contrato de API](./api/contrato-api.md) · [DDL PostgreSQL](./modelado-de-datos/esquema-referencia-postgresql.sql)
 
 ---
 

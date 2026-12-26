@@ -1,6 +1,6 @@
 # Especificación de Requerimientos No Funcionales - Harry'S (PWA)
 
-> **Fuentes de verdad:** [Documento de Alcance v2.12](../alcance-harrys.md) · [Arquitectura de Software v3.6](../arquitectura-harrys.md) · [Política de Seguridad v1.2](../politica-seguridad-harrys.md) · [Stack Tecnológico v1.7](../stack-tecnologico-harrys.md)  
+> **Fuentes de verdad:** [Documento de Alcance v2.13](../alcance-harrys.md) · [Arquitectura de Software v3.7](../arquitectura-harrys.md) · [Política de Seguridad v1.2](../politica-seguridad-harrys.md) · [Stack Tecnológico v1.7](../stack-tecnologico-harrys.md)  
 > **Norma de clasificación:** ISO/IEC 25010. Todas las métricas, umbrales y restricciones derivan de los documentos rectores vigentes.
 
 ## Categoría 1: Eficiencia de Desempeño

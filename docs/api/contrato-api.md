@@ -6,7 +6,7 @@
 | **Especificación formal** | [`openapi.yaml`](./openapi.yaml) (OpenAPI `3.1.0` modularizado en `paths/` y `components/`) |
 | **Versión del contrato** | `v1.0.0` |
 | **Estado** | Revisado (*contract-first*) |
-| **Artefactos base** | [Alcance v2.12](../alcance-harrys.md) · [Requisitos Funcionales](../requisitos/requisitos-funcionales.md) · [Requisitos No Funcionales](../requisitos/requisitos-no-funcionales.md) · [Arquitectura v3.6](../arquitectura-harrys.md) · [Política de Seguridad v1.2](../politica-seguridad-harrys.md) · [Modelo de Datos](../modelado-de-datos/modelo-datos.md) |
+| **Artefactos base** | [Alcance v2.13](../alcance-harrys.md) · [Requisitos Funcionales](../requisitos/requisitos-funcionales.md) · [Requisitos No Funcionales](../requisitos/requisitos-no-funcionales.md) · [Arquitectura v3.7](../arquitectura-harrys.md) · [Política de Seguridad v1.2](../politica-seguridad-harrys.md) · [Modelo de Datos](../modelado-de-datos/modelo-datos.md) |
 
 > **Exclusiones estrictas (Sección 4 del alcance):** este contrato no define ni admite pasarelas de pago en línea, códigos QR ni de barras, OAuth, notificaciones *push* nativas, WhatsApp/SMS, CFDI, correos masivos, operación en sábados/domingos, abonos parciales de fiado, comprobantes por correo para órdenes o canjes ni ruta HTTP para reiniciar el TOTP del `ADMIN`.
 
