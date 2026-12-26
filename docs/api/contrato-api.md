@@ -272,7 +272,7 @@ La especificación completa vive modularizada en [`docs/api/openapi.yaml`](./ope
 
 ## 4. Convenciones Transversales
 
-- **Idempotencia:** `PUT` es idempotente por diseño (`imagen`, `insumos`, `remate`, `horarios/semana`). Las operaciones críticas `POST /api/v1/orders`, `POST /api/v1/admin/ventas-directas` y `POST /api/v1/admin/orders/{ordenId}/cobrar` aceptan la cabecera `Idempotency-Key` (UUID v4, única por usuario y endpoint, vigencia `24 h`); reutilizarla con un cuerpo distinto devuelve `422`.
+- **Idempotencia:** `PUT` es idempotente por diseño (`imagen`, `insumos`, `remate`, `horarios/semana`). Las operaciones críticas `POST /api/v1/orders`, `POST /api/v1/admin/ventas-directas`, `POST /api/v1/admin/orders/{ordenId}/cobrar` y `POST /api/v1/admin/orders/entregar-lote` aceptan la cabecera `Idempotency-Key` (UUID v4, única por usuario y endpoint, vigencia `24 h`); reutilizarla con un cuerpo distinto devuelve `422`.
 - **Semántica `PATCH`:** JSON Merge Patch (RFC 7396); los campos omitidos no se modifican, y `null` explícito limpia campos anulables (ej. `limite_fiado_centavos: null` restaura el límite general).
 - **Operaciones asíncronas:** `POST /api/v1/auth/registro` devuelve `202 Accepted` encolando el OTP en `email_outbox` dentro de la misma transacción SQL (`RN-27`); el despacho SMTP ocurre en `OutboxWorker` (`15–30 s`, prioridad `P1 > P2`, reserva `SMTP__P1_RESERVE`, *lease* anti-duplicado).
 - **Paginación, filtrado y ordenamiento:** `page` (defecto `1`, mín. `1`) y `page_size` (defecto `20`, mín. `1`, máx. `100`), devolviendo `{ items, total, page, page_size }`. Los filtros y ordenamientos Dapper (`reportes/auditoria`) validan estrictamente listas blancas (`PS-18`).
@@ -298,7 +298,7 @@ Todos los límites de aplicación se aplican mediante ASP.NET Core `RateLimiter`
 | Recuperación de clave | `recuperar-password`, `restablecer-password` | `3 / h` por correo normalizado (`PS-12`) | `30 / h` | `429` + `Retry-After` |
 | Lectura pública | `GET /api/v1/catalogo*`, `/avisos` | Sin límite por cuenta (cacheable) | `300 / min` | `429` + `Retry-After` |
 | Lectura del cliente | `GET` perfil, órdenes, puntos, canjes, dispositivos | `120 / min` por cuenta | — | `429` + `Retry-After` |
-| Operaciones del cliente | `POST /api/v1/orders`, `POST /api/v1/canjes`, cancelaciones | `1` petición simultánea (`PS-37`) y `20 / min` por cuenta | — | `429` + `Retry-After` |
+| Operaciones del cliente | `POST /api/v1/orders`, `POST /api/v1/orders/{ordenId}/reasignar`, `POST /api/v1/canjes`, cancelaciones | `1` petición simultánea (`PS-37`) y `20 / min` por cuenta | — | `429` + `Retry-After` |
 | Cambios de cuenta | Clave, correo, TOTP, dispositivos, ARCO | `10 / h` por cuenta | — | `429` + `Retry-After` |
 | Administración | `/api/v1/admin/*` | `600 / min` por cuenta | — | `429` + `Retry-After` |
 | Subida de imágenes | `PUT .../productos/{productoId}/imagen` | `30 / min` por cuenta | Nginx `2 / s` (`PS-35`) | `429` + `Retry-After` |
@@ -344,7 +344,7 @@ Sobre JSON uniforme para todo `4xx` / `5xx`:
 | `TOPE_FIADO_EXCEDIDO` | `409` | El adeudo supera el límite de fiado vigente del cliente. | Cobro o venta directa `FIADO` sobre el tope en centavos (`RN-20`). |
 | `FIADO_NO_PERMITIDO` | `409` | El fiado no está habilitado para esta venta. | Público general o `fiado_general_activo = false` / límite `0`. |
 | `FUERA_DE_VENTANA_MISMO_DIA` | `409` | Solo se permiten anulaciones o reversas el mismo día operativo. | Fecha distinta al día actual en `America/Mexico_City` (`RN-15`). |
-| `CANJE_ACTIVO` | `409` | Ya cuentas con un canje activo simultáneo. | Violación de máximo `1` canje `CONFIRMADO` (`RN-22`). |
+| `CANJE_ACTIVO` | `409` | Ya alcanzaste el máximo de canjes activos simultáneos permitido. | Violación de `max_canjes_activos_cliente` (`1` por defecto, editable en `configuracion_sistema`, `RN-08`/`RN-22`). |
 | `SALDO_INSUFICIENTE` | `409` | Tu saldo de puntos no alcanza para esta operación. | Creación de canje o sustitución a mayor costo (`RN-24`). |
 | `BAJA_BLOQUEADA` | `409` | No es posible dar de baja la cuenta con operaciones o saldos pendientes. | Órdenes/canjes activos, adeudo fiado o saldo negativo de puntos (`RF-24`, `RF-29`). |
 | `OCUPADO_REINTENTAR` | `409` | El sistema está procesando una solicitud concurrente; intenta de nuevo. | Expiración de `lock_timeout = 2 s` en PostgreSQL (`RNF-11`). |

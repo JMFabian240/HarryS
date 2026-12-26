@@ -13,7 +13,7 @@ state "CANCELADO_CLIENTE" as CANCELADO_CLIENTE
 state "CONFIRMADO" as CONFIRMADO
 CONFIRMADO : entry / descontar_puntos, reservar_stock_reg
 CONFIRMADO :   [cliente_verificado, recompensa.activa, cant <= max_uds_app,
-CONFIRMADO :   saldo >= costo, sin_canje_activo, stock_reg_libre]
+CONFIRMADO :   saldo >= costo, activos < max_canjes_activos, stock_reg_libre]
 CONFIRMADO : reprogramar [(dia_inhabil or pausa_activa) and not (pausa_activa and pausa_elige_cancelar)
 CONFIRMADO :   and desplaz <= max_dias_reprog] / orig_id_y_fecha (si null), reprogramado = TRUE, avisar, correo
 state "CANCELADO_ADMIN" as CANCELADO_ADMIN
@@ -25,7 +25,7 @@ CONFIRMADO -left-> ENTREGADO : entregar_canje\n[not sust or (stock_reg and saldo
 CONFIRMADO -down-> CANCELADO_CLIENTE : cancelar_cliente\n[antes_de_entrega or reprogramado]\n/ devolver_puntos, liberar_stock_reg
 CONFIRMADO -down-> CANCELADO_ADMIN : cancelar_admin [motivo]\n/ devolver_puntos, liberar_stock_reg, avisar, correo
 CONFIRMADO -down-> CANCELADO_ADMIN : cancelar_por_reprog_o_pausa\n[((dia_inhabil or pausa_activa) and desplaz > max_dias_reprog)\nor (pausa_activa and pausa_elige_cancelar)]\n/ devolver_puntos, liberar_stock_reg, avisar, correo
-CONFIRMADO -right-> EXPIRADO : expirar_cron\n[fecha_entrega == hoy and\nahora >= cierre + exp_h and not pausa]\n/ devolver_puntos, liberar_stock_reg, correo
+CONFIRMADO -right-> EXPIRADO : expirar_cron\n[fecha == hoy and (ultima ? cierre + exp_h : fin + exp_min)\nand not pausa] / devolver_puntos, liberar_stock_reg, correo
 
 ENTREGADO -down-> REVERTIDO : revertir_admin\n[mismo_dia and motivo]\n/ devolver_puntos, restablecer_stock_reg, retirar_costo
 

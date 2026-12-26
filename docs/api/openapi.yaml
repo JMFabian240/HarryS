@@ -110,6 +110,8 @@ paths:
     $ref: "./paths/orders.yaml#/~1api~1v1~1orders~1historial"
   /api/v1/orders/{ordenId}/cancelar:
     $ref: "./paths/orders.yaml#/~1api~1v1~1orders~1{ordenId}~1cancelar"
+  /api/v1/orders/{ordenId}/reasignar:
+    $ref: "./paths/orders.yaml#/~1api~1v1~1orders~1{ordenId}~1reasignar"
   /api/v1/canjes/resumen-puntos:
     $ref: "./paths/canjes.yaml#/~1api~1v1~1canjes~1resumen-puntos"
   /api/v1/canjes/movimientos:
@@ -132,6 +134,8 @@ paths:
     $ref: "./paths/admin-avisos.yaml#/~1api~1v1~1admin~1avisos~1outbox"
   /api/v1/admin/configuracion:
     $ref: "./paths/admin-configuracion.yaml#/~1api~1v1~1admin~1configuracion"
+  /api/v1/admin/configuracion/restablecer:
+    $ref: "./paths/admin-configuracion.yaml#/~1api~1v1~1admin~1configuracion~1restablecer"
   /api/v1/admin/cuentas:
     $ref: "./paths/admin-cuentas.yaml#/~1api~1v1~1admin~1cuentas"
   /api/v1/admin/cuentas/{cuentaId}/corregir-correo:
@@ -202,6 +206,8 @@ paths:
     $ref: "./paths/admin-inventario.yaml#/~1api~1v1~1admin~1inventario~1movimientos"
   /api/v1/admin/orders/buscar:
     $ref: "./paths/admin-orders.yaml#/~1api~1v1~1admin~1orders~1buscar"
+  /api/v1/admin/orders/entregar-lote:
+    $ref: "./paths/admin-orders.yaml#/~1api~1v1~1admin~1orders~1entregar-lote"
   /api/v1/admin/orders/{ordenId}/editar:
     $ref: "./paths/admin-orders.yaml#/~1api~1v1~1admin~1orders~1{ordenId}~1editar"
   /api/v1/admin/orders/{ordenId}/cancelar:

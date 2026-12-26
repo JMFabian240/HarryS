@@ -100,8 +100,8 @@ K_REV --> E_AUD
 K_REV --> K_MAIL : ESTATUS_PUNTOS_NEGATIVOS P2
 
 B_JOB --> K_EXP : RF-83 (fecha == hoy)
-K_EXP --> E_CFG : expiracion_horas
-K_EXP --> E_HOR : cierre del día
+K_EXP --> E_CFG : expiracion_ventana_min / expiracion_horas
+K_EXP --> E_HOR : cierre y ventanas del día
 K_EXP --> E_PAU : suspende si activa
 K_EXP --> E_ORD : EXPIRADA / CANCELADA_ADMIN
 K_EXP --> E_CNJ : EXPIRADO (sin strike)

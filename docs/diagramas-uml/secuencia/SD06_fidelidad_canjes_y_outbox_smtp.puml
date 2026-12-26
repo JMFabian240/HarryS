@@ -18,7 +18,7 @@ boundary "AdminRecompensasView" as B_ADM
 boundary "TareaOutboxYDepuracion" as B_JOB
 control "Consultar avisos públicos (es_global)" as K_AVIP
 control "Consultar y marcar avisos propios" as K_AVIC
-control "Crear o cancelar canje (1 activo)" as K_CNJ
+control "Crear o cancelar canje (máx. editable)" as K_CNJ
 control "Entregar, sustituir o revertir canje" as K_OPE
 control "Gestionar recompensas y avisos manuales" as K_ADM
 control "Acreditar/recalcular puntos en tx" as K_PTS
@@ -62,8 +62,8 @@ C -> B_CLI : Solicita crear o cancelar canje propio
 B_CLI -> K_CNJ ++ : operarCanjeCliente(clienteId, dto)
 critical <color:black>[transacción atómica · lock_timeout=2s · cliente -> ventana -> canje -> producto id ASC]</color>
   K_CNJ -> E_CLI : SELECT FOR UPDATE (anti-IDOR)
-  alt <color:black>[crear canje (máx. 1 CONFIRMADO · ux_canje_activo_cliente)]</color>
-    K_CNJ -> E_CFG : leer max_unidades_por_producto_app (RN-07)
+  alt <color:black>[crear canje (COUNT(*) < max_canjes_activos_cliente bajo lock cliente)]</color>
+    K_CNJ -> E_CFG : leer max_unidades_por_producto_app y max_canjes_activos_cliente (RN-07, RN-08)
     K_CNJ -> E_HOR : validar día hábil L–V
     K_CNJ -> E_VEN : validar ventana válida (sin consumir cupo)
     K_CNJ -> E_REW : validar recompensa activa y costo_puntos * cantidad
