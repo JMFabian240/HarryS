@@ -4,7 +4,10 @@
 # Task Large (ODD) — Entrega 1: Operar (Harry´S)
 
 - **Clasificación:** `Large` (multi-sesión, 16 unidades de trabajo en backend, frontend, base de datos e infraestructura; falla el *Resume test*).
-- **Rama objetivo:** `feat/entrega-1-operar` (o ramas encadenadas por fase con *work-unit commits* autorizados por el usuario).
+- **Estrategia de ramas y worktrees ([`worktrees-y-ramas.md`](../../../.agents/rules/worktrees-y-ramas.md)):**
+  - **Carril A (Secuencial en `Harry´S`):** `T1` → `T12` en ramas cortas secuenciales, y convergencia final `T16` tras integrar Carril A y Carril B en `main`.
+  - **Carril B (Paralelo en `C:\Users\josem\Desktop\harrys-wt\<modulo>`):** `T13` (`e1-ui-base`) → `T14` (`e1-ui-tienda`) → `T15` (`e1-ui-admin`), paralelos al backend pero secuenciales entre sí para no colisionar en `frontend/src/app/`.
+  - **Parada obligatoria:** toda unidad `T#` (secuencial o worktree) se detiene al pasar sus pruebas locales para esperar aprobación humana antes de `git commit`, `git push`, PR/merge o `git worktree remove`.
 
 ## Specs
 
@@ -17,27 +20,28 @@
 
 ## Tasks
 
-| ID | Tarea | Specs | Ruta ODD | Riesgo | Estado | Commit |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `T1` | `Common` + `HarrysDbContext` + migración inicial 28 tablas E1 + permisos `harrys_app` | `S1, S2, S3` | `inline` (por definir en ejecución) | Alto (`1, 4`) | `[ ] Pendiente` | — |
-| `T2` | `Auditoria` + `Configuracion` + CLI (`seed-base`, `seed-demo`, `admin-bootstrap`, `admin-reset-totp`) + `NetArchTest` | `S1, S2, S3` | `inline` | Alto (`1, 2`) | `[ ] Pendiente` | — |
-| `T3` | `Notifications` + `MailKit` + cuota SMTP + `OutboxWorker` (`SKIP LOCKED`, purga P1/30d) + `CONC-05` | `S1, S3, S4` | `inline` | Alto (`4`) | `[ ] Pendiente` | — |
-| `T4` | `Auth` infraestructura (Argon2id, Data Protection, DNS/MX, cookies `__Host-*`, CSRF, RBAC, RateLimiter) | `S2, S4` | `inline` | Alto (`2`) | `[ ] Pendiente` | — |
-| `T5` | `Auth` registro, OTP, corrección/cancelación, `CleanupPendientesWorker` + `CA-02` | `S1, S3, S4` | `inline` | Alto (`2, 4`) | `[ ] Pendiente` | — |
-| `T6` | `Auth` login, 2FA TOTP/dispositivos, recuperación, cambio clave/correo, perfil, `evento_seguridad` + `CONC-04`/`CA-08` | `S1, S3, S4` | `inline` | Alto (`2, 4`) | `[ ] Pendiente` | — |
-| `T7` | `admin-cuentas` (pendientes, reset clave/TOTP con `PS-46`) + flujo ARCO con `IRestriccionBajaArco` | `S1, S4` | `inline` | Alto (`1, 2`) | `[ ] Pendiente` | — |
-| `T8` | `Schedule` base L–V (`horario_dia`, `ventana_entrega`, `estado-tienda`, bloqueo sáb/dom) + `TIME-01` | `S1, S2, S3` | `inline` | Ninguno | `[ ] Pendiente` | — |
-| `T9` | `Inventory` catálogo público + CRUD categorías/productos + carga WebP `ImageSharp` (`PS-24`/`PS-25`) | `S1, S2, S4` | `inline` | Alto (`2`) | `[ ] Pendiente` | — |
-| `T10` | `Inventory` insumos, vínculos XOR, entradas `PAQUETE`/`MIX` (`DATA-01`), preparaciones, ajustes, bajas, alertas y movimientos | `S1, S2, S3` | `inline` | Alto (`1, 4`) | `[ ] Pendiente` | — |
-| `T11` | `Orders` base: ventas directas `CONTADO` (`Idempotency-Key`, lock ordenado, Base32) + anulación mismo día + `CONC-03`/`CA-05`/`CA-08` | `S1, S2, S3` | `inline` | Alto (`1, 4`) | `[ ] Pendiente` | — |
-| `T12` | `Reports` base en Dapper (`diario`, `periodo`, `rotacion`, `auditoria`) con allowlist `PS-18` | `S1, S2, S4` | `inline` | Alto (`2`) | `[ ] Pendiente` | — |
-| `T13` | `frontend/` base: tokens `@theme` Gipsy Claro, primitivas UI, cliente `fetch`+CSRF, stores Pinia y router lazy `/admin/*` | `S2, S5` | `inline` | Ninguno | `[ ] Pendiente` | — |
-| `T14` | `frontend/` vistas Tienda y Cuenta E1 (`/`, `/login`, `/registro`, `/verificar-2fa`, recuperación, `/cuenta`) + `Vitest` (`FE-02`/`FE-04`) | `S1, S5` | `inline` | Ninguno | `[ ] Pendiente` | — |
-| `T15` | `frontend/` vistas Admin E1 en *chunk* diferido (`venta-directa`, `inventario`, `horarios`, `configuracion`, `cuentas`, `finanzas`, `outbox`) + `Vitest` | `S1, S5` | `inline` | Ninguno | `[ ] Pendiente` | — |
-| `T16` | Endurecimiento `nginx.conf`, `docker-compose.prod.yml`, `.github/workflows/ci.yml` (`postgres:18`, `docker build`, `Trivy`), puertas E1 y `walkthrough` | `S4, S6` | `inline` | Alto (`2, 5`) | `[ ] Pendiente` | — |
+| ID | Tarea | Modalidad / Rama | Specs | Ruta ODD | Riesgo | Estado | Commit |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `T1` | `Common` + `HarrysDbContext` + migración inicial 28 tablas E1 + permisos `harrys_app` | Secuencial (`feat/e1-f0-data-base`) | `S1, S2, S3` | `inline` | Alto (`1, 4`) | `[ ] Pendiente` | — |
+| `T2` | `Auditoria` + `Configuracion` + CLI (`seed-base`, `seed-demo`, `admin-bootstrap`, `admin-reset-totp`) + `NetArchTest` | Secuencial (`feat/e1-f0-base-cli`) | `S1, S2, S3` | `inline` | Alto (`1, 2`) | `[ ] Pendiente` | — |
+| `T3` | `Notifications` + `MailKit` + cuota SMTP + `OutboxWorker` (`SKIP LOCKED`, purga P1/30d) + `CONC-05` | Secuencial (`feat/e1-f1-notifications`) | `S1, S3, S4` | `inline` | Alto (`4`) | `[ ] Pendiente` | — |
+| `T4` | `Auth` infraestructura (Argon2id, Data Protection, DNS/MX, cookies `__Host-*`, CSRF, RBAC, RateLimiter) | Secuencial (`feat/e1-f2-auth-infra`) | `S2, S4` | `inline` | Alto (`2`) | `[ ] Pendiente` | — |
+| `T5` | `Auth` registro, OTP, corrección/cancelación, `CleanupPendientesWorker` + `CA-02` | Secuencial (`feat/e1-f2-auth-registro`) | `S1, S3, S4` | `inline` | Alto (`2, 4`) | `[ ] Pendiente` | — |
+| `T6` | `Auth` login, 2FA TOTP/dispositivos, recuperación, cambio clave/correo, perfil, `evento_seguridad` + `CONC-04`/`CA-08` | Secuencial (`feat/e1-f2-auth-2fa`) | `S1, S3, S4` | `inline` | Alto (`2, 4`) | `[ ] Pendiente` | — |
+| `T7` | `admin-cuentas` (pendientes, reset clave/TOTP con `PS-46`) + flujo ARCO con `IRestriccionBajaArco` | Secuencial (`feat/e1-f2-admin-arco`) | `S1, S4` | `inline` | Alto (`1, 2`) | `[ ] Pendiente` | — |
+| `T8` | `Schedule` base L–V (`horario_dia`, `ventana_entrega`, `estado-tienda`, bloqueo sáb/dom) + `TIME-01` | Secuencial (`feat/e1-f3-schedule`) | `S1, S2, S3` | `inline` | Ninguno | `[ ] Pendiente` | — |
+| `T9` | `Inventory` catálogo público + CRUD categorías/productos + carga WebP `ImageSharp` (`PS-24`/`PS-25`) | Secuencial (`feat/e1-f4-catalogo-productos`) | `S1, S2, S4` | `inline` | Alto (`2`) | `[ ] Pendiente` | — |
+| `T10` | `Inventory` insumos, vínculos XOR, entradas `PAQUETE`/`MIX` (`DATA-01`), preparaciones, ajustes, bajas, alertas y movimientos | Secuencial (`feat/e1-f4-insumos-costeo`) | `S1, S2, S3` | `inline` | Alto (`1, 4`) | `[ ] Pendiente` | — |
+| `T11` | `Orders` base: ventas directas `CONTADO` (`Idempotency-Key`, lock ordenado, Base32) + anulación mismo día + `CONC-03`/`CA-05`/`CA-08` | Secuencial (`feat/e1-f5-ventas-directas`) | `S1, S2, S3` | `inline` | Alto (`1, 4`) | `[ ] Pendiente` | — |
+| `T12` | `Reports` base en Dapper (`diario`, `periodo`, `rotacion`, `auditoria`) con allowlist `PS-18` | Secuencial (`feat/e1-f6-reportes-base`) | `S1, S2, S4` | `inline` | Alto (`2`) | `[ ] Pendiente` | — |
+| `T13` | `frontend/` base: tokens `@theme` Gipsy Claro, primitivas UI, cliente `fetch`+CSRF, stores Pinia y router lazy `/admin/*` | Worktree (`harrys-wt\e1-ui-base` · `feat/e1-ui-base`) | `S2, S5` | `inline` | Ninguno | `[ ] Pendiente` | — |
+| `T14` | `frontend/` vistas Tienda y Cuenta E1 (`/`, `/login`, `/registro`, `/verificar-2fa`, recuperación, `/cuenta`) + `Vitest` (`FE-02`/`FE-04`) | Worktree (`harrys-wt\e1-ui-tienda` · `feat/e1-ui-tienda`) | `S1, S5` | `inline` | Ninguno | `[ ] Pendiente` | — |
+| `T15` | `frontend/` vistas Admin E1 en *chunk* diferido (`venta-directa`, `inventario`, `horarios`, `configuracion`, `cuentas`, `finanzas`, `outbox`) + `Vitest` | Worktree (`harrys-wt\e1-ui-admin` · `feat/e1-ui-admin`) | `S1, S5` | `inline` | Ninguno | `[ ] Pendiente` | — |
+| `T16` | Endurecimiento `nginx.conf`, `docker-compose.prod.yml`, `.github/workflows/ci.yml` (`postgres:18`, `docker build`, `Trivy`), puertas E1 y `walkthrough` | Secuencial de convergencia (`feat/e1-f9-hardening-ci`) | `S4, S6` | `inline` | Alto (`2, 5`) | `[ ] Pendiente` | — |
 
 ## Log
 
 - **L1 (2026-12-26):** Solicitud original del usuario: *"crea un plan de implementacion pra la entrega 1 utilizando la rule workflow"*.
 - **L2 (2026-12-26):** Relevamiento completo de fuentes de verdad `v2.13` (`docs/alcance-harrys.md`, `docs/plan-pruebas.md`, `docs/requisitos/`, `docs/api/`, `docs/modelado-de-datos/`, `docs/politica-seguridad-harrys.md`, `docs/design/`, `DESIGN.md`) y baseline real de `backend/`, `frontend/`, `database/`, `nginx/`, `docker-compose*.yml` y `.github/workflows/ci.yml`.
 - **L3 (2026-12-26):** Creación de la estructura `docs/workflow/` (`README.md`, `planes/`, `checklists/`, `tasks-large/`) con `Flujo ID: entrega-1-operar-2026-12-26`, pendiente de aprobación del usuario para comenzar la Fase 0 (`T1`–`T2`).
+- **L4 (2026-12-26):** Solicitud del usuario para especificar explícitamente qué unidades van en secuencia, cuáles en `git worktree`, su diagrama de carriles y el protocolo de parada y aprobación por unidad; actualizado en `plan`, `task-large` y `checklist`.

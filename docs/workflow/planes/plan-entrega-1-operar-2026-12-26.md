@@ -89,7 +89,78 @@ Plan ejecutable de extremo a extremo para construir la **Entrega 1: Operar** (op
 
 ---
 
-## 5. Estrategia de Verificación y Puertas de Salida de Entrega 1
+## 5. Especificación de Ejecución: Secuencial y `git worktree`
+
+Conforme a [`.agents/rules/worktrees-y-ramas.md`](../../../.agents/rules/worktrees-y-ramas.md), la Entrega 1 se organiza en **dos carriles de ejecución** que convergen en el cierre (`T16`), evitando colisiones sobre archivos calientes (`HarrysDbContext`, `Migrations/`, `Program.cs`, `frontend/src/app/`, *lockfiles*, `docker-compose*.yml`, `.github/workflows/ci.yml`) y puertos de Docker.
+
+### 5.1 Qué partes van en Secuencial (Repositorio Principal)
+
+Se ejecutan **estrictamente en secuencia** dentro de `C:\Users\josem\Desktop\Harry´S` (una unidad a la vez, nunca en paralelo entre sí):
+
+| Unidad | Rama Sugerida | Por qué es obligatoriamente secuencial |
+| :--- | :--- | :--- |
+| **`T1`** (`Common` + `Data` + Migración) | `feat/e1-f0-data-base` | Dueño exclusivo de `HarrysDbContext`, `Data/Migrations/`, `ModelSnapshot` y permisos SQL de `harrys_app`. |
+| **`T2`** (`Auditoria` + `Configuracion` + CLI + `NetArchTest`) | `feat/e1-f0-base-cli` | Modifica `Program.cs` (CLI + DI base) y depende directamente de `T1`. |
+| **`T3`** (`Notifications` + `OutboxWorker`) | `feat/e1-f1-notifications` | Registra *worker* y servicios en `Program.cs`; pruebas `CONC-05` requieren PostgreSQL 18 en Docker. |
+| **`T4` → `T5` → `T6` → `T7`** (`Auth` + `admin-cuentas` + ARCO) | `feat/e1-f2-auth-infra`, `feat/e1-f2-auth-registro`, `feat/e1-f2-auth-2fa`, `feat/e1-f2-admin-arco` | Cadena dependiente entre sí; toca `Program.cs`, cookies/middleware global, `HarrysDbContext` y pruebas de integración en PostgreSQL 18. |
+| **`T8`** (`Schedule` base L–V) | `feat/e1-f3-schedule` | Registra `IEstadoTiendaService` en `Program.cs` y prueba `TIME-01` en PostgreSQL 18. |
+| **`T9` → `T10`** (`Inventory` catálogo, imágenes, insumos y costeo) | `feat/e1-f4-catalogo-productos`, `feat/e1-f4-insumos-costeo` | `T10` extiende entidades/movimientos de `T9`; ambos tocan `Program.cs` y pruebas de integración. |
+| **`T11`** (`Orders` base: ventas directas) | `feat/e1-f5-ventas-directas` | Depende de `Inventory` (`T9`–`T10`) y `Auth` (`T4`–`T6`); pruebas de concurrencia `CONC-03` y `CA-05`/`CA-08` en PostgreSQL 18. |
+| **`T12`** (`Reports` base Dapper) | `feat/e1-f6-reportes-base` | Consulta tablas pobladas y consolidadas por `T1`–`T11`; registra endpoints en `Program.cs`. |
+| **`T16`** (Convergencia: Nginx, Docker prod, CI y Cierre) | `feat/e1-f9-hardening-ci` | **Punto de convergencia obligatorio:** arranca únicamente cuando Carril A (`T1`–`T12`) y Carril B (`T13`–`T15`) ya están fusionados en `main`; modifica archivos calientes de infraestructura raíz y ejecuta todas las puertas de salida. |
+
+### 5.2 Qué partes van en `git worktree` (Paralelo al Backend)
+
+Se ejecutan en *worktrees* dedicados fuera del repositorio principal (`C:\Users\josem\Desktop\harrys-wt\<modulo>`), **en paralelo con Carril A (Backend)** pero **secuenciales entre sí** para no colisionar en el archivo caliente `frontend/src/app/`:
+
+| Unidad | Carpeta Worktree | Rama | Cuándo se abre | Validación local sin colisionar con Docker |
+| :--- | :--- | :--- | :--- | :--- |
+| **`T13`** (Base UI Gipsy Claro, primitivas, cliente `fetch`+CSRF, stores, router lazy) | `C:\Users\josem\Desktop\harrys-wt\e1-ui-base` | `feat/e1-ui-base` | Desde el inicio (en paralelo con `T1`–`T3`), contra `origin/main`. | `npm run lint`, `npx vue-tsc --noEmit`, `npm run test` (`Vitest`), `npm run build` (sin levantar otro stack Docker). |
+| **`T14`** (Vistas Tienda y Cuenta E1) | `C:\Users\josem\Desktop\harrys-wt\e1-ui-tienda` | `feat/e1-ui-tienda` | Tras fusionar `feat/e1-ui-base` (`T13`) a `main`; en paralelo con `T4`–`T8`. | Misma batería local + pruebas `FE-02`/`FE-04` con *mocks* alineados al contrato congelado `docs/api/`. |
+| **`T15`** (Panel Administrativo E1 en *chunk* diferido) | `C:\Users\josem\Desktop\harrys-wt\e1-ui-admin` | `feat/e1-ui-admin` | Tras fusionar `feat/e1-ui-tienda` (`T14`) a `main`; en paralelo con `T9`–`T12`. | Misma batería local + verificación de separación del *chunk* `/admin/*`. |
+
+> **Regla de no colisión:** Si en algún momento un cambio de `T13`–`T15` requiere instalar o actualizar dependencias (`package.json` / `package-lock.json`), debe solicitar autorización previa al usuario y coordinarse como único dueño de *lockfiles* antes de fusionar.
+
+### 5.3 Flujo Operativo y Puntos de Parada
+
+```mermaid
+flowchart LR
+  subgraph A["Carril A — Secuencial (repo principal Harry´S)"]
+    direction LR
+    T1["T1: Common + Data"] --> T2["T2: Auditoria + Config + CLI"]
+    T2 --> T3["T3: Notifications + Outbox"]
+    T3 --> T47["T4..T7: Auth + 2FA + ARCO"]
+    T47 --> T8["T8: Schedule L-V"]
+    T8 --> T910["T9..T10: Inventory + Costeo"]
+    T910 --> T11["T11: Ventas Directas"]
+    T11 --> T12["T12: Reports Dapper"]
+  end
+
+  subgraph B["Carril B — Paralelo por git worktree (harrys-wt/)"]
+    direction LR
+    T13["T13: e1-ui-base"] --> M1(("Merge main"))
+    M1 --> T14["T14: e1-ui-tienda"]
+    T14 --> M2(("Merge main"))
+    M2 --> T15["T15: e1-ui-admin"]
+  end
+
+  T12 --> C(("Convergencia en main"))
+  T15 --> C
+  C --> T16["T16: Hardening Nginx/Docker/CI + Walkthrough"]
+```
+
+### 5.4 Protocolo de Parada y Aprobación (Aplica igual a Secuencial y a Worktree)
+
+Al finalizar **cada unidad `T#`** (sea en rama secuencial o en un *worktree*), el flujo sigue obligatoriamente este ciclo y **se detiene antes de cualquier operación Git destructiva o de integración**:
+
+1. **Implementación y verificación local:** se codifica la unidad, se ejecutan los checks y pruebas de esa unidad y se actualizan [`checklist-entrega-1-operar-2026-12-26.md`](../checklists/checklist-entrega-1-operar-2026-12-26.md) y [`task-entrega-1-operar-2026-12-26.md`](../tasks-large/task-entrega-1-operar-2026-12-26.md).
+2. **Parada obligatoria y reporte al usuario:** el agente se detiene, reporta qué cambió, los resultados verificados de pruebas/checks, la línea de riesgo ODD y el mensaje de commit sugerido (Conventional Commits).
+3. **Autorización explícita del usuario (`AGENTS.md` §3 y `worktrees-y-ramas.md` §5):** solo tras el visto bueno expreso se ejecutan `git commit`, `git push`, creación/merge de PR y, en el caso de *worktrees*, el `git rebase origin/main` previo al merge y la limpieza final (`git worktree remove` + `git worktree prune` + `git branch -d`).
+4. **Avance a la siguiente unidad:** una vez cerrada e integrada la unidad (o aprobada explícitamente su continuación), se inicia la siguiente `T#` del carril correspondiente.
+
+---
+
+## 6. Estrategia de Verificación y Puertas de Salida de Entrega 1
 
 La Entrega 1 solo se marca como **`Completado`** cuando pasan todas estas puertas en verde:
 
@@ -106,8 +177,6 @@ La Entrega 1 solo se marca como **`Completado`** cuando pasan todas estas puerta
 
 ---
 
-## 6. Convenciones de Ejecución y Control de Versiones
+## 7. Siguiente Paso
 
-- **Ramas y commits:** Trabajar sobre una rama de entrega (p. ej. `feat/entrega-1-operar`) o ramas por fase encadenadas (`feat/e1-f0-base`, `feat/e1-f2-auth`, etc.), con *work-unit commits* en Conventional Commits (~400 líneas autoradas).
-- **Autorización humana estricta (`AGENTS.md` §3):** Ningún `git commit`, `git push`, instalación de paquetes o eliminación de archivos se ejecuta sin confirmación explícita del usuario.
-- **Siguiente paso:** Revisar y aprobar este plan y las decisiones de frontera (§3); tras la confirmación, iniciar la ejecución con **Fase 0 (`T1` y `T2`)** registrando el progreso en [`checklist-entrega-1-operar-2026-12-26.md`](../checklists/checklist-entrega-1-operar-2026-12-26.md) y [`task-entrega-1-operar-2026-12-26.md`](../tasks-large/task-entrega-1-operar-2026-12-26.md).
+Revisar y aprobar este plan, las decisiones de frontera (§3) y la distribución de carriles secuencial/`git worktree` (§5). Tras la confirmación, iniciar **Carril A con `T1`** (y, si se desea paralelizar desde el inicio, abrir el worktree `C:\Users\josem\Desktop\harrys-wt\e1-ui-base` para **`T13`**) registrando cada avance en [`checklist-entrega-1-operar-2026-12-26.md`](../checklists/checklist-entrega-1-operar-2026-12-26.md) y [`task-entrega-1-operar-2026-12-26.md`](../tasks-large/task-entrega-1-operar-2026-12-26.md).
