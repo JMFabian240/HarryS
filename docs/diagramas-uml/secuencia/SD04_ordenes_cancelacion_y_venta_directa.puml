@@ -131,6 +131,8 @@ else <color:black>[cancelación por cliente]</color>
 end
 B_ORD --> C : Actualiza vista de órdenes
 
+note right of B_ORD : RF-119/120: POST /api/v1/orders/{ordenId}/reasignar\n(solo CLIENTE, CONFIRMADA, máx. 1; salto > 1 ventana -> REEMPLAZADA + nuevo APARTADO)
+
 == UC3 · Búsqueda, venta directa y anulación del mismo día (RF-67..70, RN-15, RN-18, RN-20, RN-21, RN-27, CA-05) ==
 A -> B_ADM : Busca por código corto o nombre/username
 B_ADM -> K_BUS ++ : buscarCompromiso(criterio)

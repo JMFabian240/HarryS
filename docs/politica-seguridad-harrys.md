@@ -5,7 +5,7 @@
 | **Proyecto** | Harry'S — Tienda Estudiantil Universitaria (Web App + PWA) |
 | **Versión** | 1.2 (ver historial en la sección 12) |
 | **Fecha** | 16 de diciembre de 2026 |
-| **Alineada con** | Alcance v2.12 ([`alcance-harrys.md`](./alcance-harrys.md)), Stack v1.7 ([`stack-tecnologico-harrys.md`](./stack-tecnologico-harrys.md)), Arquitectura v3.6 ([`arquitectura-harrys.md`](./arquitectura-harrys.md)) |
+| **Alineada con** | Alcance v2.13 ([`alcance-harrys.md`](./alcance-harrys.md)), Stack v1.7 ([`stack-tecnologico-harrys.md`](./stack-tecnologico-harrys.md)), Arquitectura v3.7 ([`arquitectura-harrys.md`](./arquitectura-harrys.md)) |
 | **Origen** | [Auditoría de seguridad del diseño 2026-12-16](./reportes/seguridad/auditoria-diseno-seguridad-2026-12-16.md) y re-auditorías [v2](./reportes/seguridad/auditoria-diseno-seguridad-2026-12-16-v2.md) y [v3](./reportes/seguridad/auditoria-diseno-seguridad-2026-12-16-v3.md) |
 
 ## 1. Propósito y Alcance

@@ -142,6 +142,7 @@ class MovimientoInventario <<inventario>> {
 class Orden <<ordenes>> {
   + id : long {PK}
   + clienteId : long [0..1] {FK lógica}
+  + ordenOrigenId : long [0..1] {FK}
   + ventanaEntregaId : long [0..1] {FK}
   + ventanaOriginalId : long [0..1] {FK}
   + codigoCorto : string {UQ, len=6}
@@ -150,6 +151,7 @@ class Orden <<ordenes>> {
   + fechaEntrega : DateOnly
   + fechaOriginal : DateOnly [0..1]
   + reprogramada : bool = false
+  + reasignada : bool = false
   + revertida : bool = false
   + graciaHasta : DateTimeOffset [0..1]
   + totalCentavos : long {>= 0}
