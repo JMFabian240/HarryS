@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T00:10:00-06:00",
+  "title": "Design System: Harry´S — Modo claro Gipsy Danger",
+  "extensions": {
+    "colorMeta": {
+      "amber-core": {
+        "role": "primary",
+        "displayName": "Ámbar Núcleo",
+        "canonical": "#ffae55",
+        "tonalRamp": ["#2d1604", "#542a08", "#7d3f0d", "#a85312", "#d67a29", "#ffae55", "#ffd08a", "#fff1d6"]
+      },
+      "amber-bone": {
+        "role": "primary",
+        "displayName": "Ámbar sobre Hueso (AA)",
+        "canonical": "#9a4b04",
+        "tonalRamp": ["#2b1401", "#4d2402", "#723703", "#9a4b04", "#c26410", "#e68834", "#f5b878", "#fce6cc"]
+      },
+      "holo-cyan": {
+        "role": "secondary",
+        "displayName": "Cian Holográfico",
+        "canonical": "#8ee8ff",
+        "tonalRamp": ["#06222c", "#0c3d4d", "#145c73", "#1e7e9c", "#34a5c7", "#5ccae8", "#8ee8ff", "#d9f8ff"]
+      },
+      "cyan-bone": {
+        "role": "secondary",
+        "displayName": "Cian sobre Hueso (AA)",
+        "canonical": "#0e6274",
+        "tonalRamp": ["#041d22", "#08353f", "#0b4b59", "#0e6274", "#1b8096", "#3da3b8", "#79cfd1", "#cdeef0"]
+      },
+      "naval-hull": {
+        "role": "neutral",
+        "displayName": "Casco Naval",
+        "canonical": "#11263b",
+        "tonalRamp": ["#060e18", "#0b1826", "#0f2134", "#11263b", "#1a3550", "#2f506e", "#5b7d99", "#9ab0bd"]
+      },
+      "bone-canvas": {
+        "role": "neutral",
+        "displayName": "Lienzo Hueso",
+        "canonical": "#f4f0e5",
+        "tonalRamp": ["#2e2b24", "#524d41", "#787263", "#9e9786", "#c4bdb0", "#e6e0d2", "#f4f0e5", "#faf8f2"]
+      },
+      "alert-dark": {
+        "role": "semantic-danger",
+        "displayName": "Alerta sobre Oscuro",
+        "canonical": "#ff5c78",
+        "tonalRamp": ["#380812", "#660f20", "#941830", "#c42342", "#e83b5c", "#ff5c78", "#ff99ab", "#ffd9e0"]
+      },
+      "ok-dark": {
+        "role": "semantic-ok",
+        "displayName": "Operativo sobre Oscuro",
+        "canonical": "#4fd1a5",
+        "tonalRamp": ["#07291e", "#0e4a36", "#166e51", "#20946d", "#33b88b", "#4fd1a5", "#8ce5c7", "#d4f7eb"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display Stencil",
+        "purpose": "Títulos de vista (h1), KPIs principales y totales de cobro."
+      },
+      "headline": {
+        "displayName": "Headline Stencil",
+        "purpose": "Encabezados de panel (h2), palabra de marca y título de producto centrado."
+      },
+      "body": {
+        "displayName": "Body Chakra Petch",
+        "purpose": "Texto operativo de interfaz, formularios, filas de tabla y navegación."
+      },
+      "label": {
+        "displayName": "Label Mono",
+        "purpose": "Sobretítulos contextuales, encabezados de tabla, tags y metadatos en mayúsculas."
+      },
+      "mono": {
+        "displayName": "Mono Tabular",
+        "purpose": "Códigos cortos de entrega, horarios de ventana, cantidades e importes MXN."
+      }
+    },
+    "shadows": [
+      {
+        "name": "holo-glow",
+        "value": "0 0 6px rgba(142, 232, 255, 0.55)",
+        "purpose": "Resplandor contenido para corchetes HUD, punto de estado e ícono activo."
+      },
+      {
+        "name": "active-panel-glow",
+        "value": "inset 0 0 0 1px #8ee8ff, 0 0 12px rgba(142, 232, 255, 0.18)",
+        "purpose": "Resaltado de ventana de entrega en curso o tarjeta seleccionada."
+      },
+      {
+        "name": "reactor-core-glow",
+        "value": "0 0 22px rgba(255, 174, 85, 0.55)",
+        "purpose": "Brillo radial exclusivo del emblema de marca."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-fan",
+        "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "purpose": "Desplazamiento del abanico de catálogo y transiciones de estado."
+      },
+      {
+        "name": "duration-fast",
+        "value": "200ms",
+        "purpose": "Hover, foco y cambio de pestaña."
+      },
+      {
+        "name": "duration-fan",
+        "value": "500ms",
+        "purpose": "Rotación y centrado de tarjetas del abanico."
+      }
+    ],
+    "breakpoints": [
+      { "name": "mobile-min", "value": "360px" },
+      { "name": "phone-ref", "value": "390px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "desktop-ref", "value": "1440px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal de pantalla (confirmar orden, cobrar, entregar lote).",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">CONFIRMAR ORDEN</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; border: 0; background: #ffae55; color: #060e18; font: 700 13px/1 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); transition: background 0.2s, transform 0.15s; } .ds-btn-primary:hover { background: #ffd08a; } .ds-btn-primary:focus-visible { outline: 2px solid #0e6274; outline-offset: 2px; } .ds-btn-primary:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Holo Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Acción secundaria sobre placas oscuras (reasignar ventana, ver detalle).",
+      "html": "<button type=\"button\" class=\"ds-btn-outline\">REASIGNAR VENTANA</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; border: 0; background: #0f2134; color: #8ee8ff; box-shadow: inset 0 0 0 1px rgba(142, 232, 255, 0.38); font: 700 13px/1 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); transition: box-shadow 0.2s, background 0.2s; } .ds-btn-outline:hover { background: #1a3550; box-shadow: inset 0 0 0 1px #8ee8ff, 0 0 12px rgba(142, 232, 255, 0.22); } .ds-btn-outline:focus-visible { outline: 2px solid #8ee8ff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Armor Plate HUD Card",
+      "kind": "card",
+      "refersTo": "plate-card",
+      "description": "Contenedor principal para KPIs, comprobante y paneles de datos.",
+      "html": "<section class=\"ds-plate-hud\"><span class=\"ds-plate-label\">VENTANA ACTIVA</span><strong class=\"ds-plate-value\">10:50</strong><span class=\"ds-plate-meta\">12 órdenes confirmadas</span></section>",
+      "css": ".ds-plate-hud { position: relative; display: grid; gap: 4px; padding: 16px 20px; background: #0f2134; color: #f4f0e5; box-shadow: inset 0 0 0 1px rgba(121, 207, 209, 0.12); clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); font-family: 'Chakra Petch', system-ui, sans-serif; } .ds-plate-hud::before, .ds-plate-hud::after { content: ''; position: absolute; width: 14px; height: 14px; pointer-events: none; } .ds-plate-hud::before { top: 6px; left: 6px; border-top: 1px solid #8ee8ff; border-left: 1px solid #8ee8ff; filter: drop-shadow(0 0 6px rgba(142, 232, 255, 0.55)); } .ds-plate-hud::after { right: 6px; bottom: 6px; border-right: 1px solid #8ee8ff; border-bottom: 1px solid #8ee8ff; filter: drop-shadow(0 0 6px rgba(142, 232, 255, 0.55)); } .ds-plate-label { font: 700 11px 'JetBrains Mono', monospace; letter-spacing: 0.14em; color: #79cfd1; } .ds-plate-value { font: 800 36px/1 'Big Shoulders Stencil Display', Impact, sans-serif; color: #f4f0e5; } .ds-plate-meta { font-size: 12px; color: #9ab0bd; }"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "tag-cyan",
+      "description": "Etiqueta de estado operativo o filtro activo con contraste AA sobre hueso.",
+      "html": "<span class=\"ds-tag-cyan\">CONFIRMADA</span>",
+      "css": ".ds-tag-cyan { display: inline-flex; align-items: center; padding: 4px 11px; background: #11263b; color: #8ee8ff; font: 700 11px 'JetBrains Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Buscador operativo sobre lienzo hueso para productos, códigos cortos o clientes.",
+      "html": "<label class=\"ds-search\"><svg class=\"ds-search-ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m10 3 6 3.5v7L10 17l-6-3.5v-7z\"/><path d=\"m15 15 6 6\"/></svg><input type=\"search\" class=\"ds-search-input\" placeholder=\"Buscar código o producto...\"></label>",
+      "css": ".ds-search { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; background: rgba(17, 38, 59, 0.06); box-shadow: inset 0 -2px 0 #11263b; } .ds-search:focus-within { box-shadow: inset 0 -2px 0 #0e6274; background: rgba(17, 38, 59, 0.1); } .ds-search-ico { width: 18px; height: 18px; stroke: #11263b; fill: none; stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter; flex: none; } .ds-search-input { width: 100%; border: 0; background: transparent; color: #11263b; font: 500 14px 'Chakra Petch', system-ui, sans-serif; outline: none; } .ds-search-input::placeholder { color: #465866; }"
+    },
+    {
+      "name": "Topbar Navigation",
+      "kind": "nav",
+      "refersTo": "topbar-admin",
+      "description": "Barra de navegación superior en casco naval con indicador inferior holográfico.",
+      "html": "<nav class=\"ds-topbar\" aria-label=\"Navegación\"><a href=\"#\" class=\"ds-topbar-link ds-on\">OPERACIÓN</a><a href=\"#\" class=\"ds-topbar-link\">ÓRDENES</a><a href=\"#\" class=\"ds-topbar-link\">VENTA DIRECTA</a></nav>",
+      "css": ".ds-topbar { display: flex; align-items: stretch; gap: 8px; height: 56px; padding: 0 20px; background: #11263b; position: relative; } .ds-topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, #ffae55 0 120px, rgba(142, 232, 255, 0.38) 120px); } .ds-topbar-link { display: flex; align-items: center; padding: 0 10px; color: #9ab0bd; text-decoration: none; font: 600 12px 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.04em; text-transform: uppercase; transition: color 0.2s; } .ds-topbar-link:hover, .ds-topbar-link.ds-on { color: #f4f0e5; } .ds-topbar-link.ds-on { box-shadow: inset 0 -2px 0 #8ee8ff; } .ds-topbar-link:focus-visible { outline: 2px solid #8ee8ff; outline-offset: -2px; }"
+    },
+    {
+      "name": "Power-Cell Meter",
+      "kind": "custom",
+      "refersTo": "plate-card",
+      "description": "Medidor segmentado para tiempo de expiración, capacidad de puntos o stock.",
+      "html": "<div class=\"ds-meter\" role=\"progressbar\" aria-valuenow=\"68\" aria-valuemin=\"0\" aria-valuemax=\"100\"><i style=\"width: 68%\"></i></div>",
+      "css": ".ds-meter { position: relative; height: 4px; width: 100%; background: repeating-linear-gradient(90deg, rgba(17, 38, 59, 0.18) 0 6px, transparent 6px 8px); } .ds-meter > i { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(90deg, #0e6274 0 6px, transparent 6px 8px); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Consola Jaeger a Luz de Día",
+    "overview": "Harry´S combina la claridad de un lienzo claro tipo papel hueso (#f4f0e5) con la precisión operativa de placas blindadas en acero naval (#11263b / #0f2134 / #060e18), acentos ámbar para decisiones y dinero, y líneas holográficas cian reservadas para foco, estado activo y códigos cortos. La base visual oficial surge de docs/design/mockups/harrys-gipsy/05-admin-gipsy-claro.html (panel administrativo) y docs/design/mockups/harrys-gipsy/06-tienda-gipsy-claro.html (tienda estudiantil).",
+    "keyCharacteristics": [
+      "Lienzo hueso de alto descanso visual con componentes de datos encapsulados en placas oscuras biseladas.",
+      "Doble juego de tintas semánticas: brillantes sobre placa oscura y oscurecidas (*-bone) sobre lienzo hueso para garantizar WCAG AA (>= 4.5:1).",
+      "Geometría angular con chaflanes en esquina (clip-path), trazos rectos de 2px en íconos y corchetes HUD de 1px únicamente en paneles clave.",
+      "Ámbar reservado para acciones primarias, totales y puntos; cian reservado para foco, navegación activa y códigos cortos."
+    ],
+    "rules": [
+      {
+        "name": "Regla de la Doble Tinta",
+        "body": "Nunca usar amber-core, holo-cyan, ok-dark ni alert-dark como texto directo sobre bone-canvas; sobre fondo claro usar siempre sus pares amber-bone, cyan-bone, ok-bone y alert-bone.",
+        "section": "colors"
+      },
+      {
+        "name": "Regla del Acento Único",
+        "body": "El ámbar señala dinero, puntos y la acción principal de la pantalla (<= 10% del área visible); el cian señala estado activo y telemetría. No mezclar ambos en el mismo botón.",
+        "section": "colors"
+      },
+      {
+        "name": "Regla de Cifras Tabulares",
+        "body": "Todo importe en MXN (formateado con Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })), stock, contador de tiempo y código corto debe renderizarse en JetBrains Mono o con font-variant-numeric: tabular-nums y alineación a la derecha en tablas.",
+        "section": "typography"
+      },
+      {
+        "name": "Regla de Profundidad por Tono, No por Sombra",
+        "body": "No aplicar drop-shadow ni sombras grises genéricas a tarjetas sobre hueso; la placa oscura con costura de 1px ya establece el plano. Reservar el brillo (holo-glow) únicamente para el ítem activo, el código corto y los corchetes HUD.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do consumir todos los colores mediante variables CSS semánticas en @theme para permitir los temas futuros (gipsy-oscuro, crimson, karasuno, tacit-ronin) sin editar componentes.",
+      "Do verificar contraste WCAG AA (>= 4.5:1) por separado en elementos sobre hueso (*-bone) y elementos sobre placas oscuras.",
+      "Do mantener toda pantalla usable desde 360px de ancho sin scroll horizontal y con áreas táctiles mínimas de 44px x 44px en acciones primarias.",
+      "Do mostrar siempre la leyenda \"Actualizado el [fecha y hora]\" en la franja offline (strip.offline) cuando el usuario consulte catálogo o códigos cortos sin conexión.",
+      "Do formatear todo importe en MXN con Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }) y evaluar horarios/ventanas en America/Mexico_City."
+    ],
+    "donts": [
+      "Don't usar border-radius redondeados genéricos (rounded-lg, rounded-xl) en tarjetas, botones o inputs; el lenguaje de forma del tema es biselado/angular.",
+      "Don't colocar texto en amber-core (#ffae55) o holo-cyan (#8ee8ff) directamente sobre el lienzo hueso (#f4f0e5): falla contraste AA.",
+      "Don't abusar de la franja diagonal .hazard ni de los corchetes .plate.hud; pierden señalética si aparecen en cada componente.",
+      "Don't inventar controles fuera del alcance de docs/alcance-harrys.md §4 (botones de pago en línea, códigos QR/barras, inicio con Google/OAuth, switches de notificaciones push o selector de múltiples administradores).",
+      "Don't usar v-html en Vue ni hardcodear hexadecimales fuera del archivo central de tokens."
+    ]
+  }
+}

@@ -101,6 +101,8 @@ else <color:black>[excede límite de fiado o fiado inactivo]</color>
 end
 B_ADM --> A : Confirma entrega o error
 
+note right of B_ADM : RF-121: POST /api/v1/admin/orders/entregar-lote\n(Idempotency-Key, tx individual por orden, resumen entregadas/omitidas/errores)
+
 == UC3 · Liquidación o condonación de adeudo fiado (RF-80, RF-82, RN-26) ==
 A -> B_ADM : Liquida (metodo_pago) o condona adeudo fiado (+ motivo)
 B_ADM -> K_LIQ ++ : cerrarFiado(pagoId, accion, metodoPago, motivo)

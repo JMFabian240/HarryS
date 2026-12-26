@@ -4,10 +4,10 @@
 | :--- | :--- |
 | **Versión** | `1.0` (alineada a ER `v0.5` y MR `v0.1`) |
 | **Motor objetivo** | PostgreSQL `18.7` (`Npgsql.EntityFrameworkCore.PostgreSQL 10.0.4` + `Dapper` solo lectura en `Reports`) |
-| **Diagrama ER vigente** | [harrys-er-v0.5.drawio](./er/harrys-er-v0.5.drawio) (`40` entidades, `50` relaciones binarias) |
-| **Diagrama MR vigente** | [harrys-mr-v0.1.drawio](./mr/harrys-mr-v0.1.drawio) (`40` tablas, `50` relaciones FK en notación *Crow's Foot*) |
+| **Diagrama ER vigente** | [harrys-er-v0.6.drawio](./er/harrys-er-v0.6.drawio) (`40` entidades, `51` relaciones binarias) |
+| **Diagrama MR vigente** | [harrys-mr-v0.1.drawio](./mr/harrys-mr-v0.1.drawio) (`40` tablas, `51` relaciones FK en notación *Crow's Foot*) |
 | **DDL SQL de referencia** | [esquema-referencia-postgresql.sql](./esquema-referencia-postgresql.sql) *(consulta/validación; la fuente ejecutable serán las migraciones EF Core 10)* |
-| **Fuentes de verdad** | [Alcance v2.12](../alcance-harrys.md), [Arquitectura](../arquitectura-harrys.md), [Política de Seguridad v1.2](../politica-seguridad-harrys.md), [Stack Tecnológico v1.7](../stack-tecnologico-harrys.md), [RF](../requisitos/requisitos-funcionales.md), [RNF](../requisitos/requisitos-no-funcionales.md) |
+| **Fuentes de verdad** | [Alcance v2.13](../alcance-harrys.md), [Arquitectura v3.7](../arquitectura-harrys.md), [Política de Seguridad v1.2](../politica-seguridad-harrys.md), [Stack Tecnológico v1.7](../stack-tecnologico-harrys.md), [RF](../requisitos/requisitos-funcionales.md), [RNF](../requisitos/requisitos-no-funcionales.md) |
 
 ---
 

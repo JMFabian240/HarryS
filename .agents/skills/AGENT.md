@@ -11,14 +11,14 @@ Cada *skill* o regla implementa y respeta las fuentes de verdad oficiales del pr
 | Área | Fuentes de Verdad | Skill / Regla Encargada |
 | :--- | :--- | :--- |
 | **Alcance y Reglas de Negocio** | `docs/alcance-harrys.md` (v2.12 congelada: `RN-01`–`RN-27`, `CA-01`–`CA-09`, entregas 1–3 y exclusiones de sección 4) | Todas las *skills* deben respetarlo sin contradicciones |
-| **Diseño Visual y UI/UX** | `design/harrys-gipsy/design.json`, `01-tienda.html`, `02-admin.html`, `docs/alcance-harrys.md` | `impeccable` |
+| **Diseño Visual y UI/UX** | `DESIGN.md`, `.impeccable/design.json`, `docs/design/mockups/harrys-gipsy/05-admin-gipsy-claro.html`, `06-tienda-gipsy-claro.html`, `docs/alcance-harrys.md` | `impeccable` |
 | **Ingeniería de Requisitos (`RF` / `RNF`)** | `docs/alcance-harrys.md` → `docs/requisitos/` | `ooad-generador-requisitos` |
 | **Modelado Entidad-Relación (ER)** | `docs/alcance-harrys.md`, `docs/requisitos/`, `docs/arquitectura-harrys.md`, `docs/politica-seguridad-harrys.md` → `docs/modelado-de-datos/er/` | `er-drawio-iterativo` |
 | **Contratos de API (REST / GraphQL / Eventos)** | `docs/alcance-harrys.md`, `docs/requisitos/`, `docs/arquitectura-harrys.md`, `docs/politica-seguridad-harrys.md` → `docs/api/` | `api-contract-design` |
 | **Máquinas de Estado UML** | `docs/alcance-harrys.md` (`RN-25`), `docs/requisitos/`, `docs/modelado-de-datos/modelo-datos.md` → `docs/maquinas-de-estado.md` y `docs/maquinas-de-estado/` | `plantuml-maquinas-estado` |
 | **Diagramas de Casos de Uso UML** | `docs/alcance-harrys.md`, `docs/requisitos/requisitos-funcionales.md` → `docs/diagramas-uml/casos-de-uso/` | `plantuml-casos-de-uso` |
 | **Diagramas de Clases UML** | `docs/alcance-harrys.md`, `docs/arquitectura-harrys.md`, `docs/modelado-de-datos/modelo-datos.md` y `docs/maquinas-de-estado.md` → `docs/diagramas-uml/` | `plantuml-diagrama-clases` |
-| **Diagramas de Robustez y Secuencia** | `docs/alcance-harrys.md`, `design/harrys-gipsy/`, casos de uso (`NN_`), `docs/maquinas-de-estado.md` y `docs/api/` → `docs/diagramas-uml/` | `plantuml-diagrama-robustez`, `plantuml-diagrama-secuencia` |
+| **Diagramas de Robustez y Secuencia** | `docs/alcance-harrys.md`, `docs/design/mockups/harrys-gipsy/`, casos de uso (`NN_`), `docs/maquinas-de-estado.md` y `docs/api/` → `docs/diagramas-uml/` | `plantuml-diagrama-robustez`, `plantuml-diagrama-secuencia` |
 | **Seguridad** | `docs/alcance-harrys.md` (`RN-01`, `RN-02`, `RN-27`, Sec. 3.7 `LFPDPPP`/ARCO) y `docs/politica-seguridad-harrys.md` (`PS-xx`, incluida la verificación en dos pasos por dispositivo) | `security-audit` |
 | **Control de Versiones** | `AGENTS.md` (autorización humana estricta para commit/push) | `git-workflow` |
 | **Auditorías** | `.agents/rules/auditorias-docs.md` → `docs/reportes/<tipo>/` | `auditorias-docs` (regla) |
@@ -34,7 +34,7 @@ Cuando dos o más guías coincidan sobre una misma pantalla, artefacto o flujo, 
 1. **Alcance y Reglas de Negocio (`docs/alcance-harrys.md`, Máxima prioridad):**
    - Ninguna vista, requerimiento, diagrama o prueba puede contradecir `RN-01`–`RN-27` ni introducir funcionalidades listadas en la **Sección 4 (Fuera del Alcance)** (por ejemplo: pagos en línea, códigos QR o de barras, correos promocionales, segundo factor en cada inicio de sesión desde un dispositivo verificado, push nativas, WhatsApp/SMS, OAuth, CFDI o múltiples administradores).
 2. **Diseño Visual y Experiencia (`impeccable`):**
-   - Respeta el *brief* visual establecido en `design/harrys-gipsy/design.json` y sus prototipos (`01-tienda.html` público editorial y `02-admin.html` consola operativa densa; paleta acero naval `#11263b`, medianoche `#0b1826`, hueso `#f4f0e5`, núcleo ámbar `#ffae55`, cian `#79cfd1`).
+   - Respeta el *brief* visual establecido en `DESIGN.md` y sus artboards base en `docs/design/mockups/harrys-gipsy/` (`05-admin-gipsy-claro.html` y `06-tienda-gipsy-claro.html`; Modo claro Gipsy Danger: lienzo hueso `#f4f0e5`, casco naval `#11263b`, placas `#0f2134`/`#060e18`, ámbar `#ffae55`, cian `#8ee8ff`).
    - **Límites de dominio:** `impeccable` no puede alterar las etiquetas obligatorias de estado de tienda (**Abierta**, **Fuera de horario (Solo pedidos)**, **Cerrada / Modo consulta**), el aviso de modo offline (*"Actualizado el [fecha y hora]"*), los avisos de cancelación y gracia de 5 min previos a confirmar, el aviso de privacidad (`LFPDPPP`), ni sacrificar legibilidad operativa desde `360px` o contraste WCAG AA.
 3. **Ingeniería de Requisitos (`ooad-generador-requisitos`):**
    - Genera documentos independientes en `./docs/requisitos/requisitos-funcionales.md` (`RF`) y `./docs/requisitos/requisitos-no-funcionales.md` (`RNF` bajo ISO/IEC 25010), aplicando desambiguación previa si el usuario no especificó el modo.

@@ -10,7 +10,7 @@ Todo archivo Markdown (`.md`) o diagrama nuevo o reorganizado dentro de `docs/` 
 1. **Raíz de `docs/` (solo documentos rectores únicos):**
    * Únicamente los documentos transversales únicos permanecen en la raíz de `docs/`: `alcance-harrys.md` (congelado v2.12), `arquitectura-harrys.md`, `stack-tecnologico-harrys.md`, `politica-seguridad-harrys.md` y los futuros documentos rectores únicos como `maquinas-de-estado.md`, `plan-pruebas.md` y `README.md`.
    * Un documento nuevo solo debe colocarse en la raíz si es un documento rector único del sistema y no pertenece a ninguna familia temática ni es reporte/informe.
-   * Los prototipos visuales y su `design.json` viven fuera de `docs/` en `design/harrys-gipsy/` (salvo que el usuario decida migrarlos).
+   * Los prototipos visuales y su `design.json` viven en `docs/design/mockups/` (base oficial en `docs/design/mockups/harrys-gipsy/`), junto a `docs/design/especificacion-pantallas.md`.
 
 2. **Agrupación temática obligatoria en subcarpetas:**
    * Cuando existan dos o más documentos sobre un mismo tema, dominio o tipo de artefacto, deben agruparse dentro de una subcarpeta descriptiva en minúsculas (`kebab-case`) bajo `docs/`:
