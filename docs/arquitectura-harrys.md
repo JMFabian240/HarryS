@@ -612,8 +612,7 @@ HarryS/
 │   ├── 01_esquema.sql                   Respaldo documental DDL
 │   ├── 02_seed_referencia.sql           Respaldo documental de semillas
 │   └── dev-init/01-roles.sh             Desarrollo: crea harrys_owner y harrys_app en el primer arranque
-├── docs/                                Alcance v2.13, Stack v1.7, Arquitectura v3.7, Política de Seguridad v1.2, reportes/
-├── design/                              Briefs visuales y prototipos HTML (harrys-gipsy y propuestas)
+├── docs/                                Alcance v2.13, Stack v1.7, Arquitectura v3.7, Política de Seguridad v1.2, design/ (mockups/), reportes/
 ├── .agents/                             Reglas (rules/) y skills del proyecto para agentes
 ├── AGENTS.md                            Reglas globales y orquestación del proyecto
 ├── docker-compose.yml                   Desarrollo local (postgres + mailpit; api + frontend con perfil app)

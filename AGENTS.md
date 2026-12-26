@@ -14,7 +14,7 @@ Este archivo define las reglas siempre activas para el repositorio **Harry´S** 
 ## 1. Fuentes de Verdad (Máxima Prioridad)
 
 1. `docs/alcance-harrys.md` (v2.13 congelada) — Reglas de negocio (`RN-01` a `RN-27`), criterios de aceptación (`CA-01` a `CA-09`), plan de 3 entregas (**Entrega 1: Operar**, **Entrega 2: Ordenar**, **Entrega 3: Fidelizar**) y exclusiones estrictas de alcance (Sección 4).
-2. `design/harrys-gipsy/design.json`, `01-tienda.html` y `02-admin.html` — *Brief* visual y prototipos iniciales de la vista pública y el panel de administración (acero naval `#11263b`, medianoche `#0b1826`, hueso `#f4f0e5`, núcleo ámbar `#ffae55`, cian `#79cfd1`).
+2. `DESIGN.md`, `.impeccable/design.json`, `docs/design/mockups/harrys-gipsy/05-admin-gipsy-claro.html`, `docs/design/mockups/harrys-gipsy/06-tienda-gipsy-claro.html` y `docs/design/especificacion-pantallas.md` — Sistema de diseño normativo (Modo claro Gipsy Danger: lienzo hueso `#f4f0e5`, casco naval `#11263b`, placas `#0f2134`/`#060e18`, ámbar `#ffae55`, cian `#8ee8ff`, tintas AA sobre hueso) y especificación de pantallas/estados `v2.13`. El resto de variantes en `docs/design/mockups/` quedan como propuestas para futuros temas.
 3. Artefactos derivados aprobados en `docs/`:
    - Requisitos: `docs/requisitos/requisitos-funcionales.md` (`RF-01`–`RF-118`) y `docs/requisitos/requisitos-no-funcionales.md` (`RNF-01`–`RNF-48`).
    - Arquitectura, stack y seguridad: `docs/arquitectura-harrys.md`, `docs/stack-tecnologico-harrys.md` y `docs/politica-seguridad-harrys.md` (`PS-01`–`PS-52`).
@@ -38,7 +38,7 @@ Consulta y aplica la guía correspondiente según el área de trabajo (ver detal
 * **Diagramas de Casos de Uso UML:** `plantuml-casos-de-uso` (UML 2.5.1 en `docs/diagramas-uml/casos-de-uso/` en dos niveles: `00_sistema_general.puml` y específicos `NN_<modulo>.puml` en orden `Actor -> Padre -> Hijo`, verificados con `check_usecases.py`).
 * **Diagramas de Clases UML:** `plantuml-diagrama-clases` (PlantUML en `docs/diagramas-uml/`, UML 2.5.1, cero cruces verificados con `scripts/render_puml.ps1` y `scripts/check_crossings.py`).
 * **Diagramas de Robustez y Secuencia:** `plantuml-diagrama-robustez` (ICONIX en `docs/diagramas-uml/robustez/`, `check_robustness.py`) y `plantuml-diagrama-secuencia` (UML 2.5.1 en `docs/diagramas-uml/secuencia/`, `check_sequence.py`), alineados a `docs/alcance-harrys.md`.
-* **Diseño Visual y UI/UX:** `impeccable` (diseño, auditoría, crítica y pulido de vistas web/PWA respetando `design/harrys-gipsy/` y los límites funcionales de `docs/alcance-harrys.md`).
+* **Diseño Visual y UI/UX:** `impeccable` (diseño, auditoría, crítica y pulido de vistas web/PWA respetando `docs/design/mockups/harrys-gipsy/` y los límites funcionales de `docs/alcance-harrys.md`).
 * **Seguridad:** `security-audit` como guía continua (hashing de contraseñas, OTP de registro, verificación en dos pasos por dispositivo con TOTP, controles `PS-xx` de `docs/politica-seguridad-harrys.md`, *rate limiting*, autorización de administrador único, `LFPDPPP`/ARCO y manejo seguro de credenciales SMTP/API); ejecutar auditoría completa solo cuando se solicite explícitamente.
 * **Control de Versiones:** `git-workflow` (Conventional Commits, commits atómicos y flujo por ramas).
 * **Revisiones, Informes y Auditorías:** Reglas condicionales `.agents/rules/auditorias-docs.md` y `.agents/rules/organizacion-docs.md` (reportes e informes bajo `docs/reportes/<tipo>/`; auditorías formales inmutables *append-only* únicamente cuando el usuario las solicite explícitamente).
