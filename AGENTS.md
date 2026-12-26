@@ -16,7 +16,7 @@ Este archivo define las reglas siempre activas para el repositorio **Harry´S** 
 1. `docs/alcance-harrys.md` (v2.13 congelada) — Reglas de negocio (`RN-01` a `RN-27`), criterios de aceptación (`CA-01` a `CA-09`), plan de 3 entregas (**Entrega 1: Operar**, **Entrega 2: Ordenar**, **Entrega 3: Fidelizar**) y exclusiones estrictas de alcance (Sección 4).
 2. `DESIGN.md`, `.impeccable/design.json`, `docs/design/mockups/harrys-gipsy/05-admin-gipsy-claro.html`, `docs/design/mockups/harrys-gipsy/06-tienda-gipsy-claro.html` y `docs/design/especificacion-pantallas.md` — Sistema de diseño normativo (Modo claro Gipsy Danger: lienzo hueso `#f4f0e5`, casco naval `#11263b`, placas `#0f2134`/`#060e18`, ámbar `#ffae55`, cian `#8ee8ff`, tintas AA sobre hueso) y especificación de pantallas/estados `v2.13`. El resto de variantes en `docs/design/mockups/` quedan como propuestas para futuros temas.
 3. Artefactos derivados aprobados en `docs/`:
-   - Requisitos: `docs/requisitos/requisitos-funcionales.md` (`RF-01`–`RF-118`) y `docs/requisitos/requisitos-no-funcionales.md` (`RNF-01`–`RNF-48`).
+   - Requisitos: `docs/requisitos/requisitos-funcionales.md` (`RF-01`–`RF-122`) y `docs/requisitos/requisitos-no-funcionales.md` (`RNF-01`–`RNF-48`).
    - Arquitectura, stack y seguridad: `docs/arquitectura-harrys.md`, `docs/stack-tecnologico-harrys.md` y `docs/politica-seguridad-harrys.md` (`PS-01`–`PS-52`).
    - Modelado de datos: `docs/modelado-de-datos/modelo-datos.md`, `docs/modelado-de-datos/esquema-referencia-postgresql.sql`, `docs/modelado-de-datos/er/` y `docs/modelado-de-datos/mr/`.
    - Comportamiento y UML: `docs/maquinas-de-estado.md`, `docs/maquinas-de-estado/`, y `docs/diagramas-uml/` (`casos-de-uso/`, `clases/`, `robustez/`, `secuencia/`).
