@@ -39,12 +39,12 @@ participant "CorreoSMTP" as B_MAIL <<sistema>>
 note over K_EXP, K_STR : Instantes evaluados en America/Mexico_City. Envío SMTP físico corre en OutboxWorker (ref SD06).
 
 == UC1 · Expiración automática de órdenes y canjes del día (RF-83, RF-85, RN-16, RN-22, SM01, SM02) ==
-CR -> B_JOB : Dispara expiración (expiracion_horas post-cierre CDMX)
+CR -> B_JOB : Dispara expiración (expiracion_ventana_min en intermedias / expiracion_horas en última ventana)
 B_JOB -> K_EXP ++ : expirarCompromisosDelDia()
 K_EXP -> E_PAU : verificar si existe pausa de emergencia activa
-K_EXP -> E_CFG : leer expiracion_horas (1.0–2.0 h)
-K_EXP -> E_HOR : leer hora de cierre del día hábil
-opt <color:black>[sin pausa activa y ventana post-cierre alcanzada]</color>
+K_EXP -> E_CFG : leer expiracion_ventana_min (15 min default) y expiracion_horas (1.0–2.0 h)
+K_EXP -> E_HOR : leer hora de cierre y ventanas del día hábil
+opt <color:black>[sin pausa activa y hay compromisos vencidos (fin+exp_min o cierre+exp_h)]</color>
   K_EXP -> E_ORD : SELECT id, cliente_id WHERE CONFIRMADA AND fecha_entrega == hoy (sin lock previo)
   loop <color:black>[por cada orden candidata (tx aislada por registro)]</color>
     critical <color:black>[transacción atómica · cliente -> orden SKIP LOCKED -> producto id ASC -> cupo]</color>
@@ -103,7 +103,7 @@ opt <color:black>[sin pausa activa y ventana post-cierre alcanzada]</color>
 end
 K_EXP --> B_JOB -- : resumen expiración (órdenes y canjes)
 
-== UC2 · Rescate de orden expirada el mismo día (RF-84, SM01, SM03) ==
+== UC2 · Rescate de orden expirada el mismo día (RF-84, SM01, SM03 · solo entrega física ya ocurrida, sin renovaciones) ==
 A -> B_ADM : Solicita rescatar orden expirada hoy (metodo_pago o FIADO)
 B_ADM -> K_RES ++ : rescatarOrden(ordenId, metodoPago)
 critical <color:black>[transacción atómica · lock_timeout=2s · cliente -> orden -> producto id ASC]</color>

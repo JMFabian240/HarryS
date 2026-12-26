@@ -75,7 +75,7 @@ K_CONF --> E_PAG : PENDIENTE 1:1
 K_CONF --> E_MOV : RESERVA (solo físico)
 
 B_ORD --> K_CON : RF-64, 65
-B_ORD --> K_CANC : RF-66
+B_ORD --> K_CANC : RF-66 / RF-119, 120 (reasignar)
 K_CON --> E_ORD
 K_CON --> E_LIN
 K_CANC --> E_CLI : anti-IDOR / lock

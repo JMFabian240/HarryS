@@ -11,9 +11,11 @@ state init_orden <<choice>>
 state "CANCELADA_CLIENTE" as CANCELADA_CLIENTE
 state "CONFIRMADA" as CONFIRMADA
 CONFIRMADA : editar_o_sustituir_pre_cobro [antes_de_cobro] / actualizar_lineas_y_pago (RF-71, 72)
+CONFIRMADA : reprogramar_ventana_siguiente [CLIENTE, not reasignada, antes_expirar] / reasignada = TRUE (RF-119)
 CONFIRMADA : reprogramar [(dia_inhabil or pausa_activa) and not (pausa_activa and pausa_elige_cancelar)
 CONFIRMADA :   and desplaz <= max_dias_reprog] / orig_id_y_fecha (si null), reprogramada = TRUE, avisar, correo
 state "ENTREGADA" as ENTREGADA
+state "REEMPLAZADA" as REEMPLAZADA
 state "CANCELADA_ADMIN" as CANCELADA_ADMIN
 state "EXPIRADA" as EXPIRADA
 state "ANULADA" as ANULADA
@@ -29,12 +31,14 @@ ENTREGADA -left-> CONFIRMADA : revertir_admin\n[mismo_dia and not venta_directa\
 CONFIRMADA -down-> CANCELADA_ADMIN : cancelar_admin [motivo]\n/ liberar_stock_y_cupo, pago_rev, avisar
 CONFIRMADA -down-> CANCELADA_ADMIN : cerrar_revertida_fin_dia\n[revertida and fin_del_dia]\n/ liberar_stock_y_cupo, pago_rev
 CONFIRMADA -down-> CANCELADA_ADMIN : cancelar_por_reprog_o_pausa\n[((dia_inhabil or pausa_activa) and desplaz > max_dias_reprog)\nor (pausa_activa and pausa_elige_cancelar)]\n/ liberar_stock_y_cupo, pago_rev, avisar, correo
-CONFIRMADA -down-> EXPIRADA : expirar_cron\n[fecha_entrega == hoy and\nahora >= cierre + exp_h\nand not pausa and not revertida]\n/ liberar_stock_y_cupo, pago_rev, strike+1
-EXPIRADA -up-> ENTREGADA : rescatar_admin\n[mismo_dia and stock_libre and pago_ok]\n/ descontar_stock, revertir_strike,\npago_ok, puntos_si_contado, correo
+CONFIRMADA -down-> REEMPLAZADA : reemplazar_por_apartado\n[CLIENTE, salto > 1 ventana, apt_ok]\n/ crear_apartado(orden_origen_id),\ntransferir_stock_sin_strike
+CONFIRMADA -down-> EXPIRADA : expirar_cron\n[fecha == hoy and (ultima ? cierre + exp_h : fin + exp_min)\nand not pausa and not revertida]\n/ liberar_stock, pago_rev, strike+1
+EXPIRADA -up-> ENTREGADA : rescatar_admin\n[mismo_dia and entregada_fisica and stock_libre]\n/ descontar_stock, revertir_strike,\npago_ok, puntos_si_contado, correo
 ENTREGADA -down-> ANULADA : anular_venta_directa\n[mismo_dia and venta_directa and motivo]\n/ revertir_stock, pago = REVERTIDO
 
 CANCELADA_CLIENTE -down-> [*]
 CANCELADA_ADMIN -down-> [*]
+REEMPLAZADA -down-> [*]
 EXPIRADA -down-> [*] : fin_de_dia
 ANULADA -down-> [*]
 @enduml
