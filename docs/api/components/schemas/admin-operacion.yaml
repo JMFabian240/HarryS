@@ -139,3 +139,70 @@ CanjeAdminItem:
       properties:
         cliente:
           $ref: "#/ClienteIdentidadResumen"
+
+EntregarLoteRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - ventana_id
+    - fecha_entrega
+    - items
+  properties:
+    ventana_id:
+      type: integer
+      format: int64
+    fecha_entrega:
+      type: string
+      format: date
+    items:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - orden_id
+          - tipo
+        properties:
+          orden_id:
+            type: integer
+            format: int64
+          tipo:
+            $ref: "./enums.yaml#/TipoCobro"
+          metodo_pago:
+            oneOf:
+              - $ref: "./enums.yaml#/MetodoPago"
+              - type: "null"
+            description: "Obligatorio cuando `tipo` es `CONTADO`."
+
+EntregarLoteResponse:
+  type: object
+  required:
+    - entregadas
+    - omitidas
+    - errores
+  properties:
+    entregadas:
+      type: integer
+      format: int32
+      minimum: 0
+    omitidas:
+      type: integer
+      format: int32
+      minimum: 0
+    errores:
+      type: array
+      items:
+        type: object
+        required:
+          - orden_id
+          - code
+          - message
+        properties:
+          orden_id:
+            type: integer
+            format: int64
+          code:
+            type: string
+          message:
+            type: string

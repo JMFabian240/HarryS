@@ -153,6 +153,15 @@ OrdenClienteItem:
       format: int32
     reprogramada:
       type: boolean
+    reasignada:
+      type: boolean
+      description: "Marca de reprogramación operativa por cliente hacia la siguiente ventana inmediata (máx. 1, RN-15)."
+    orden_origen_id:
+      type:
+        - integer
+        - "null"
+      format: int64
+      description: "ID de la orden reemplazada cuando nació por salto de más de una ventana (`COMPRA -> APARTADO`, RN-15)."
     gracia_hasta:
       type:
         - string
@@ -188,3 +197,14 @@ HistorialOrdenesResponse:
           type: array
           items:
             $ref: "#/OrdenClienteItem"
+
+ReasignarOrdenRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - ventana_destino_id
+  properties:
+    ventana_destino_id:
+      type: integer
+      format: int64
+      description: "Ventana destino del mismo día hábil: la siguiente inmediata reprograma in-place; saltar > 1 ventana convierte a nueva orden APARTADO (RF-119, RF-120, RN-15)."

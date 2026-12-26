@@ -109,3 +109,45 @@
         $ref: "../components/responses/errors.yaml#/NotFound404"
       "409":
         $ref: "../components/responses/errors.yaml#/Conflict409"
+
+/api/v1/orders/{ordenId}/reasignar:
+  post:
+    tags: ["Orders"]
+    operationId: reasignarOrdenCliente
+    summary: "Reprogramar orden propia a siguiente ventana o convertirla en apartado"
+    description: "Exclusivo del `CLIENTE` sobre órdenes `CONFIRMADA` antes de vencer (máx. 1 operación; sin renovaciones de `EXPIRADA` ni cambios en `ENTREGADA`/`ANULADA`/`REEMPLAZADA`/`CANCELADA_*`). Si el destino es la siguiente ventana inmediata del mismo día, actualiza in-place (`reasignada = true`, 0 strikes). Si salta `> 1` ventana, valida `APARTADOS_PEDIDOS` sin bloqueo (`409 MODALIDAD_BLOQUEADA`), cierra la orden origen como `REEMPLAZADA` sin strike y crea una nueva orden `APARTADO` ligada vía `orden_origen_id`. Anti-IDOR (`404` si es ajena) (RF-119, RF-120, RN-15)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/OrdenIdPath"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/orders.yaml#/ReasignarOrdenRequest"
+    responses:
+      "200":
+        description: "Orden reprogramada o nueva orden APARTADO resultante."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+          X-Request-ID:
+            $ref: "../components/headers/common.yaml#/XRequestId"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/orders.yaml#/OrdenClienteItem"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "404":
+        $ref: "../components/responses/errors.yaml#/NotFound404"
+      "409":
+        $ref: "../components/responses/errors.yaml#/Conflict409"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"

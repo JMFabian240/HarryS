@@ -31,10 +31,17 @@ ConfiguracionSistemaPatchRequest:
       type: integer
       format: int32
       minimum: 0
+    expiracion_ventana_min:
+      type: integer
+      format: int32
+      minimum: 5
+      maximum: 120
+      description: "Minutos tras `ventana.hora_fin` para expiración automática de ventanas intermedias (15 min por defecto, RN-16)."
     expiracion_horas:
       type: number
       minimum: 1.0
       maximum: 2.0
+      description: "Horas tras el cierre del día hábil para expiración automática de la última ventana (RN-16)."
     depuracion_cuentas_horas:
       type: integer
       format: int32
@@ -50,6 +57,11 @@ ConfiguracionSistemaPatchRequest:
       type: integer
       format: int32
       minimum: 1
+    max_canjes_activos_cliente:
+      type: integer
+      format: int32
+      minimum: 1
+      description: "Máximo de canjes activos simultáneos por cliente (1 por defecto, editable, RN-08 / RN-22)."
     max_dias_reprogramacion:
       type: integer
       format: int32
@@ -90,11 +102,13 @@ ConfiguracionSistemaDto:
         - corte_minutos_default
         - limite_cancelacion_min
         - gracia_cancelacion_min
+        - expiracion_ventana_min
         - expiracion_horas
         - depuracion_cuentas_horas
         - excepcion_viernes_activa
         - max_unidades_por_producto_app
         - max_ordenes_activas_cliente
+        - max_canjes_activos_cliente
         - max_dias_reprogramacion
         - limite_strikes
         - meta_rehabilitacion_strikes

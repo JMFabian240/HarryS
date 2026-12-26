@@ -1,3 +1,43 @@
+/api/v1/admin/orders/entregar-lote:
+  post:
+    tags: ["Admin - Orders"]
+    operationId: entregarOrdenesLote
+    summary: "Entregar y cobrar en lote las órdenes CONFIRMADA de una ventana"
+    description: "Procesa cada orden seleccionada en su propia transacción atómica respetando método de pago por fila (`CONTADO` con `metodo_pago` o `FIADO` en cuentas verificadas dentro de tope). Acepta `Idempotency-Key` (`24 h`) y devuelve resumen `{ entregadas, omitidas, errores[] }` para que un error puntual (ej. tope de fiado excedido) no frene ni duplique el resto del lote (RF-121, RN-19, RN-20)."
+    security:
+      - CookieSession: []
+        CsrfToken: []
+    parameters:
+      - $ref: "../components/parameters/common.yaml#/IdempotencyKeyHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/admin-operacion.yaml#/EntregarLoteRequest"
+    responses:
+      "200":
+        description: "Resultado del despacho y cobro en lote."
+        headers:
+          Cache-Control:
+            $ref: "../components/headers/common.yaml#/CacheControlPrivateNoStore"
+          X-Request-ID:
+            $ref: "../components/headers/common.yaml#/XRequestId"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/schemas/admin-operacion.yaml#/EntregarLoteResponse"
+      "400":
+        $ref: "../components/responses/errors.yaml#/BadRequest400"
+      "401":
+        $ref: "../components/responses/errors.yaml#/Unauthorized401"
+      "403":
+        $ref: "../components/responses/errors.yaml#/Forbidden403"
+      "422":
+        $ref: "../components/responses/errors.yaml#/Unprocessable422"
+      "429":
+        $ref: "../components/responses/errors.yaml#/TooManyRequests429"
+
 /api/v1/admin/orders/buscar:
   get:
     tags: ["Admin - Orders"]

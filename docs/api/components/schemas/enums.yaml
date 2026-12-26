@@ -11,6 +11,7 @@ EstadoOrden:
     - ENTREGADA
     - CANCELADA_CLIENTE
     - CANCELADA_ADMIN
+    - REEMPLAZADA
     - EXPIRADA
     - ANULADA
 
