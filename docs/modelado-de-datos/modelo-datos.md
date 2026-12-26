@@ -283,11 +283,13 @@ Registro único de parámetros globales editables por `ADMIN`.
 | `corte_minutos_default` | `INTEGER` | NO | `DEFAULT 10` | Minutos previos por defecto para corte de ventana. |
 | `limite_cancelacion_min` | `INTEGER` | NO | `DEFAULT 30` | Límite general de cancelación previa. |
 | `gracia_cancelacion_min` | `SMALLINT` | NO | `DEFAULT 5`, `CHECK (gracia_cancelacion_min >= 0)` | Periodo de gracia tras confirmar orden (`RN-15`). |
-| `expiracion_horas` | `NUMERIC(3,1)` | NO | `DEFAULT 1.0`, `CHECK (expiracion_horas BETWEEN 1.0 AND 2.0)` | Margen post-cierre para expiración automática. |
+| `expiracion_ventana_min` | `SMALLINT` | NO | `DEFAULT 15`, `CHECK (expiracion_ventana_min BETWEEN 5 AND 120)` | Margen en minutos tras `ventana.hora_fin` para ventanas intermedias (`RN-16`). |
+| `expiracion_horas` | `NUMERIC(3,1)` | NO | `DEFAULT 1.0`, `CHECK (expiracion_horas BETWEEN 1.0 AND 2.0)` | Margen post-cierre para la última ventana activa del día (`RN-16`). |
 | `depuracion_cuentas_horas` | `INTEGER` | NO | `DEFAULT 24`, `CHECK (depuracion_cuentas_horas BETWEEN 24 AND 48)` | Plazo de purga de cuentas sin verificar. |
 | `excepcion_viernes_activa` | `BOOLEAN` | NO | `DEFAULT TRUE` | Habilita pedidos del viernes para siguiente día hábil. |
 | `max_unidades_por_producto_app` | `SMALLINT` | NO | `DEFAULT 5`, `CHECK (max_unidades_por_producto_app >= 1)` | Tope de unidades por producto en app/canjes (`RN-07`, `RN-22`). |
 | `max_ordenes_activas_cliente` | `SMALLINT` | NO | `DEFAULT 2`, `CHECK (max_ordenes_activas_cliente >= 1)` | Máximo de órdenes activas simultáneas por cliente (`RN-08`). |
+| `max_canjes_activos_cliente` | `SMALLINT` | NO | `DEFAULT 1`, `CHECK (max_canjes_activos_cliente >= 1)` | Máximo de canjes activos simultáneos por cliente (`RN-08`, `RN-22`). |
 | `max_dias_reprogramacion` | `SMALLINT` | NO | `DEFAULT 5`, `CHECK (max_dias_reprogramacion >= 1)` | Máximo de días hábiles de desplazamiento al reprogramar (`RN-06`). |
 | `limite_strikes` | `SMALLINT` | NO | `DEFAULT 3` | Tope de *strikes* antes de bloqueo. |
 | `meta_rehabilitacion_strikes` | `SMALLINT` | NO | `DEFAULT 3`, `CHECK (meta_rehabilitacion_strikes >= 1)` | Meta de operaciones liquidadas para rehabilitar *strikes* (`RN-18`). |
@@ -393,8 +395,8 @@ Catálogo de recompensas canjeables vinculadas a un producto comercial.
 | `creado_en` | `TIMESTAMPTZ` | NO | `DEFAULT NOW()` | Alta UTC. |
 
 #### 25. `canje` (`Loyalty`)
-Canje de recompensa sin consumir cupo de ventana (`RN-22`).
-* **Índice único parcial:** `ux_canje_activo_cliente` sobre `(cliente_id) WHERE estado_canje = 'CONFIRMADO'` (máximo 1 canje activo por cliente).
+Canje de recompensa sin consumir cupo de ventana ni reprogramación operativa (`RN-22`).
+* **Límite configurable (`RN-08`/`RN-22`):** validado atómicamente con `COUNT(*)` contra `configuracion_sistema.max_canjes_activos_cliente` (`1` por defecto) bajo bloqueo `SELECT ... FROM cliente ... FOR UPDATE` (sin índice único fijo `ux_canje_activo_cliente`).
 
 | Columna | Tipo PostgreSQL | Nulo | Clave / Restricción | Descripción |
 | :--- | :--- | :---: | :--- | :--- |
@@ -479,14 +481,16 @@ Pausas operativas activadas en el día en curso; suspenden la expiración autom�
 | :--- | :--- | :---: | :--- | :--- |
 | `id` | `BIGINT` | NO | `PK` | Identificador de orden. |
 | `cliente_id` | `BIGINT` | SÍ | `FK -> cliente(id)` | Nulo en venta directa al público general. |
+| `orden_origen_id` | `BIGINT` | SÍ | `FK -> orden(id)`, `UQ` parcial | Orden origen cuando nace de un salto `> 1` ventana (`COMPRA -> APARTADO`, `RN-15`). |
 | `ventana_entrega_id` | `BIGINT` | SÍ | `FK -> ventana_entrega(id)` | Nulo en venta directa presencial. |
 | `ventana_original_id` | `BIGINT` | SÍ | `FK -> ventana_entrega(id)` | Ventana previa si fue reprogramada. |
 | `codigo_corto` | `VARCHAR(6)` | NO | `UQ` | Código único de 6 caracteres. |
 | `modalidad` | `VARCHAR(20)` | NO | `CHECK` | `VENTA_DIRECTA`, `COMPRA`, `APARTADO`, `PEDIDO`. |
-| `estado_orden` | `VARCHAR(24)` | NO | `CHECK` | `CONFIRMADA`, `ENTREGADA`, `CANCELADA_CLIENTE`, `CANCELADA_ADMIN`, `EXPIRADA`, `ANULADA`. |
+| `estado_orden` | `VARCHAR(24)` | NO | `CHECK` | `CONFIRMADA`, `ENTREGADA`, `CANCELADA_CLIENTE`, `CANCELADA_ADMIN`, `REEMPLAZADA`, `EXPIRADA`, `ANULADA`. |
 | `fecha_entrega` | `DATE` | NO | — | Fecha operativa vigente. |
 | `fecha_original` | `DATE` | SÍ | — | Fecha original antes de reprogramación. |
-| `reprogramada` | `BOOLEAN` | NO | `DEFAULT FALSE` | Permite cancelación sin penalización (`RN-06`). |
+| `reprogramada` | `BOOLEAN` | NO | `DEFAULT FALSE` | Permite cancelación sin penalización por contingencia (`RN-06`). |
+| `reasignada` | `BOOLEAN` | NO | `DEFAULT FALSE` | Marca de reprogramación operativa por cliente a la siguiente ventana (máx. 1, `RN-15`). |
 | `revertida` | `BOOLEAN` | NO | `DEFAULT FALSE` | Marca si fue revertida en el mismo día (`RN-15`). |
 | `gracia_hasta` | `TIMESTAMPTZ` | SÍ | — | Ventana de gracia configurable (`gracia_cancelacion_min`, 5 min por defecto) acotada al inicio/entrega. |
 | `total_centavos` | `BIGINT` | NO | `CHECK (total_centavos >= 0)` | Total congelado en centavos MXN. |

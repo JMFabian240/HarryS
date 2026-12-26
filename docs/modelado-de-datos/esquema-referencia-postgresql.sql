@@ -198,11 +198,13 @@ CREATE TABLE configuracion_sistema (
     corte_minutos_default           INTEGER NOT NULL DEFAULT 10,
     limite_cancelacion_min          INTEGER NOT NULL DEFAULT 30,
     gracia_cancelacion_min          SMALLINT NOT NULL DEFAULT 5,
+    expiracion_ventana_min          SMALLINT NOT NULL DEFAULT 15,
     expiracion_horas                NUMERIC(3,1) NOT NULL DEFAULT 1.0,
     depuracion_cuentas_horas        INTEGER NOT NULL DEFAULT 24,
     excepcion_viernes_activa        BOOLEAN NOT NULL DEFAULT TRUE,
     max_unidades_por_producto_app   SMALLINT NOT NULL DEFAULT 5,
     max_ordenes_activas_cliente     SMALLINT NOT NULL DEFAULT 2,
+    max_canjes_activos_cliente      SMALLINT NOT NULL DEFAULT 1,
     max_dias_reprogramacion         SMALLINT NOT NULL DEFAULT 5,
     limite_strikes                  SMALLINT NOT NULL DEFAULT 3,
     meta_rehabilitacion_strikes     SMALLINT NOT NULL DEFAULT 3,
@@ -216,10 +218,12 @@ CREATE TABLE configuracion_sistema (
     CONSTRAINT ck_config_corte CHECK (corte_minutos_default >= 0),
     CONSTRAINT ck_config_cancelacion CHECK (limite_cancelacion_min >= 0),
     CONSTRAINT ck_config_gracia CHECK (gracia_cancelacion_min >= 0),
+    CONSTRAINT ck_config_expiracion_ventana CHECK (expiracion_ventana_min BETWEEN 5 AND 120),
     CONSTRAINT ck_config_expiracion CHECK (expiracion_horas BETWEEN 1.0 AND 2.0),
     CONSTRAINT ck_config_depuracion_cuentas CHECK (depuracion_cuentas_horas BETWEEN 24 AND 48),
     CONSTRAINT ck_config_max_unidades_app CHECK (max_unidades_por_producto_app >= 1),
     CONSTRAINT ck_config_max_ordenes CHECK (max_ordenes_activas_cliente >= 1),
+    CONSTRAINT ck_config_max_canjes CHECK (max_canjes_activos_cliente >= 1),
     CONSTRAINT ck_config_max_dias_reprog CHECK (max_dias_reprogramacion >= 1),
     CONSTRAINT ck_config_limite_strikes CHECK (limite_strikes >= 1),
     CONSTRAINT ck_config_meta_rehab CHECK (meta_rehabilitacion_strikes >= 1),
@@ -521,6 +525,7 @@ CREATE TABLE recompensa (
 CREATE TABLE orden (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY,
     cliente_id          BIGINT NULL,
+    orden_origen_id     BIGINT NULL,
     ventana_entrega_id  BIGINT NULL,
     ventana_original_id BIGINT NULL,
     codigo_corto        VARCHAR(6) NOT NULL,
@@ -529,6 +534,7 @@ CREATE TABLE orden (
     fecha_entrega       DATE NOT NULL,
     fecha_original      DATE NULL,
     reprogramada        BOOLEAN NOT NULL DEFAULT FALSE,
+    reasignada          BOOLEAN NOT NULL DEFAULT FALSE,
     revertida           BOOLEAN NOT NULL DEFAULT FALSE,
     gracia_hasta        TIMESTAMPTZ NULL,
     total_centavos      BIGINT NOT NULL,
@@ -538,6 +544,8 @@ CREATE TABLE orden (
     CONSTRAINT pk_orden PRIMARY KEY (id),
     CONSTRAINT fk_orden_cliente FOREIGN KEY (cliente_id)
         REFERENCES cliente (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_orden_origen FOREIGN KEY (orden_origen_id)
+        REFERENCES orden (id) ON DELETE RESTRICT,
     CONSTRAINT fk_orden_ventana_entrega FOREIGN KEY (ventana_entrega_id)
         REFERENCES ventana_entrega (id) ON DELETE RESTRICT,
     CONSTRAINT fk_orden_ventana_original FOREIGN KEY (ventana_original_id)
@@ -547,10 +555,15 @@ CREATE TABLE orden (
         modalidad IN ('VENTA_DIRECTA', 'COMPRA', 'APARTADO', 'PEDIDO')
     ),
     CONSTRAINT ck_orden_estado CHECK (
-        estado_orden IN ('CONFIRMADA', 'ENTREGADA', 'CANCELADA_CLIENTE', 'CANCELADA_ADMIN', 'EXPIRADA', 'ANULADA')
+        estado_orden IN ('CONFIRMADA', 'ENTREGADA', 'CANCELADA_CLIENTE', 'CANCELADA_ADMIN', 'REEMPLAZADA', 'EXPIRADA', 'ANULADA')
     ),
     CONSTRAINT ck_orden_total CHECK (total_centavos >= 0)
 );
+
+-- Máximo 1 derivación (salto a APARTADO) por orden origen (RN-15)
+CREATE UNIQUE INDEX ux_orden_origen
+    ON orden (orden_origen_id)
+    WHERE orden_origen_id IS NOT NULL;
 
 CREATE TABLE orden_linea (
     id                          BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -643,10 +656,9 @@ CREATE TABLE canje (
     )
 );
 
--- Máximo 1 canje activo simultáneo por cliente (RN-08 / RN-22)
-CREATE UNIQUE INDEX ux_canje_activo_cliente
-    ON canje (cliente_id)
-    WHERE estado_canje = 'CONFIRMADO';
+-- Nota RN-08 / RN-22: el límite de canjes activos por cliente (max_canjes_activos_cliente,
+-- 1 por defecto y editable en configuracion_sistema) se valida atómicamente con COUNT(*)
+-- bajo bloqueo SELECT ... FROM cliente ... FOR UPDATE, sin índice único fijo de 1.
 
 -- =============================================================================
 -- 6. DOMINIOS 3, 4 Y 5 + LIBROS MAYORES CON REFERENCIAS ADP (7 tablas)
