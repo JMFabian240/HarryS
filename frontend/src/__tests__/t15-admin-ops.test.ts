@@ -436,4 +436,165 @@ describe('T15 Admin Helpers & Views - Cuentas, Finanzas, Outbox', () => {
     expect(totpResetDone).toBe(true)
     expect(getCuentasCount).toBe(2)
   })
+
+  it('FinanzasView does not render Auditoria pagination inside Rotacion tab after loading Auditoria > 20', async () => {
+    const requestedUrls: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      requestedUrls.push(url)
+      if (url.startsWith('/api/v1/admin/reportes/diario')) {
+        return jsonResponse({
+          fecha: '2026-12-27', total_recaudado_centavos: 1000, efectivo_centavos: 1000,
+          tarjeta_terminal_centavos: 0, transferencia_centavos: 0, fiado_por_cobrar_centavos: 0,
+          ordenes_entregadas: 1, anulaciones: 0,
+        })
+      }
+      if (url.startsWith('/api/v1/admin/reportes/auditoria')) {
+        return jsonResponse({
+          total: 45, page: 1, page_size: 20,
+          items: [
+            { id: 1, actor_id: 1, actor_sistema: null, accion: 'TEST', entidad: 'cfg', entidad_id: 1, motivo: 'm', creado_en: '2026-12-27T12:00:00Z' },
+          ],
+        })
+      }
+      if (url.startsWith('/api/v1/admin/reportes/rotacion')) {
+        return jsonResponse([
+          { producto_id: 10, nombre: 'Café Americano', unidades_vendidas: 40, ingresos_centavos: 80000 },
+        ])
+      }
+      return jsonResponse({ code: 'NOT_FOUND', message: url, details: null }, { status: 404 })
+    })
+
+    const wrapper = mount(FinanzasView)
+    await flushPromises()
+
+    await wrapper.get('[data-testid="fin-tab-auditoria"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Página 1 de 3')
+
+    const audCallsBefore = requestedUrls.filter((u) => u.startsWith('/api/v1/admin/reportes/auditoria')).length
+    await wrapper.get('[data-testid="fin-tab-rotacion"]').trigger('click')
+    await flushPromises()
+
+    const rotacionSection = wrapper.get('[data-testid="fin-sec-rotacion"]')
+    expect(rotacionSection.text()).toContain('Café Americano')
+    expect(rotacionSection.text()).not.toContain('Página')
+    expect(rotacionSection.text()).not.toContain('Siguiente')
+    expect(rotacionSection.text()).not.toContain('Anterior')
+    expect(requestedUrls.filter((u) => u.startsWith('/api/v1/admin/reportes/auditoria')).length).toBe(audCallsBefore)
+  })
+
+  it('FinanzasView resets loading and invalidates in-flight request when validation fails on tab switch', async () => {
+    let rejectDiario: ((reason?: unknown) => void) | null = null
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.startsWith('/api/v1/admin/reportes/diario')) {
+        return new Promise<Response>((_resolve, reject) => {
+          rejectDiario = reject
+        })
+      }
+      return Promise.resolve(jsonResponse({ code: 'NOT_FOUND', message: url, details: null }, { status: 404 }))
+    })
+
+    const wrapper = mount(FinanzasView)
+    await flushPromises()
+
+    // Trigger validation error on Periodo while Diario is still in-flight
+    await wrapper.get('#fin-per-desde').setValue('2026-12-27')
+    await wrapper.get('#fin-per-hasta').setValue('2026-12-20')
+    await wrapper.get('[data-testid="fin-tab-periodo"]').trigger('click')
+    await flushPromises()
+
+    const alertText = wrapper.get('[role="alert"]').text()
+    expect(alertText).toMatch(/posterior/i)
+    const refreshBtn = wrapper.findAll('button').find((b) => b.text().includes('Actualizar'))
+    expect(refreshBtn?.attributes('disabled')).toBeUndefined()
+
+    // Late rejection from Diario must NOT overwrite Periodo validation error
+    expect(rejectDiario).not.toBeNull()
+    rejectDiario!(new Error('Fallo tardío diario'))
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe(alertText)
+  })
+
+  it('CuentasView resets to page 1 on search clear, avoids stale page error after modal close, and traps/restores modal focus on Escape', async () => {
+    const requestedUrls: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      requestedUrls.push(url)
+      if (url === '/api/v1/auth/csrf') {
+        return jsonResponse({ token: 'csrf-cta3' })
+      }
+      if (url === '/api/v1/admin/cuentas/21/corregir-correo' && method === 'PATCH') {
+        return jsonResponse(
+          { code: 'EMAIL_INVALIDO', message: 'Correo duplicado en modal', details: null },
+          { status: 409 },
+        )
+      }
+      if (url.startsWith('/api/v1/admin/cuentas') && method === 'GET') {
+        const parsed = new URL(url, 'http://localhost')
+        const page = Number(parsed.searchParams.get('page') ?? '1')
+        return jsonResponse({
+          total: 40,
+          page,
+          page_size: 20,
+          items: [
+            {
+              cuenta_id: 21, usuario_id: 201, cliente_id: 3, username: 'luis.p',
+              nombre: 'Luis Pérez', email: 'luis@typo.mx', rol: 'CLIENTE',
+              correo_verificado: false, totp_activo: false, activo: true,
+              strikes_compras: 0, strikes_apartados_pedidos: 0,
+              bloqueo_compras: false, bloqueo_apartados_pedidos: false,
+              adeudo_fiado_centavos: 0, puntos_disponibles: 0,
+            },
+          ],
+        })
+      }
+      return jsonResponse({ code: 'NOT_FOUND', message: url, details: null }, { status: 404 })
+    })
+
+    const wrapper = mount(CuentasView, { attachTo: document.body })
+    try {
+      await flushPromises()
+
+      // Go to page 2 then clear search -> must request page=1
+      const nextBtn = wrapper.findAll('button').find((b) => b.text().trim() === 'Siguiente')
+      expect(nextBtn).toBeDefined()
+      await nextBtn!.trigger('click')
+      await flushPromises()
+      expect(wrapper.text()).toContain('Página 2 de 2')
+
+      const searchInput = wrapper.get('input[type="search"]')
+      await searchInput.setValue('luis')
+      const clearBtn = wrapper.findAll('button').find((b) => (b.attributes('aria-label') ?? '').toLowerCase().includes('limpiar'))
+      expect(clearBtn).toBeDefined()
+      await clearBtn!.trigger('click')
+      await flushPromises()
+      const lastCuentasUrl = requestedUrls.filter((u) => u.startsWith('/api/v1/admin/cuentas?')).at(-1)
+      expect(lastCuentasUrl).toContain('page=1')
+
+      // Open modal -> focus moves inside dialog; error stays modal-only; Escape closes & restores focus
+      const trigger = wrapper.get('[data-testid="cta-fix-email-21"]')
+      ;(trigger.element as HTMLButtonElement).focus()
+      await trigger.trigger('click')
+      await flushPromises()
+
+      const dialog = wrapper.get('[role="dialog"]')
+      expect(dialog.element.contains(document.activeElement)).toBe(true)
+
+      await wrapper.get('[data-testid="cta-new-email"]').setValue('dup@uni.mx')
+      await wrapper.get('[data-testid="cta-fix-email-submit"]').trigger('click')
+      await flushPromises()
+      expect(dialog.get('[role="alert"]').text()).toContain('Correo duplicado en modal')
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await flushPromises()
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      expect(document.activeElement).toBe(trigger.element)
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })

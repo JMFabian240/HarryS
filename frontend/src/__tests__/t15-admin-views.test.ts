@@ -793,6 +793,198 @@ describe('T15 Admin Views - VentaDirecta, Inventario, Horarios, Configuracion', 
     expect(patchCalled).toBe(false)
     expect(wrapper.get('[role="alert"]').text()).toMatch(/número válido|corte/i)
   })
+
+  it('HorariosView preserves invalid cupo text and unblocks saving after deleting the invalid window or reloading', async () => {
+    let putCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      if (url === '/api/v1/auth/csrf') {
+        return jsonResponse({ token: 'csrf-hor3' })
+      }
+      if (url === '/api/v1/admin/horarios' && method === 'GET') {
+        return jsonResponse({
+          estado_actual: 'Abierta',
+          pausa_emergencia_activa: false,
+          pausa_motivo: null,
+          excepcion_viernes_activa: false,
+          dias: [
+            {
+              dia_semana: 1,
+              activo: true,
+              hora_apertura: '08:00',
+              hora_cierre: '18:00',
+              ventanas: [
+                {
+                  id: 11,
+                  nombre: 'Matutina',
+                  hora_inicio: '09:00',
+                  hora_fin: '11:00',
+                  corte_minutos_previo: 15,
+                  cupo_maximo: null,
+                  activa: true,
+                },
+              ],
+            },
+          ],
+        })
+      }
+      if (url === '/api/v1/admin/horarios/semana' && method === 'PUT') {
+        putCount += 1
+        return jsonResponse({ message: 'Horarios guardados.' })
+      }
+      return jsonResponse({ code: 'NOT_FOUND', message: url, details: null }, { status: 404 })
+    })
+
+    const wrapper = mount(HorariosView)
+    await flushPromises()
+
+    const cupoInput = wrapper.get('#hor-v-cupo-1-0')
+    await cupoInput.setValue('abc')
+    expect((cupoInput.element as HTMLInputElement).value).toBe('abc')
+    await wrapper.get('[data-testid="hor-save"]').trigger('click')
+    await flushPromises()
+    expect(putCount).toBe(0)
+    expect(wrapper.get('[role="alert"]').text()).toMatch(/cupo/i)
+
+    await cupoInput.setValue('0')
+    expect((cupoInput.element as HTMLInputElement).value).toBe('0')
+    await wrapper.get('[data-testid="hor-save"]').trigger('click')
+    await flushPromises()
+    expect(putCount).toBe(0)
+
+    // Deleting the invalid window must unblock saving immediately
+    await wrapper.get('button[aria-label="Eliminar ventana Matutina"]').trigger('click')
+    await wrapper.get('[data-testid="hor-save"]').trigger('click')
+    await flushPromises()
+    expect(putCount).toBe(1)
+
+    // Reloading after an invalid value must also clear any validation error and unblock save
+    const addBtn = wrapper.findAll('button').find((b) => b.text().includes('Agregar ventana'))
+    expect(addBtn).toBeDefined()
+    await addBtn!.trigger('click')
+    await wrapper.get('#hor-v-cupo-1-0').setValue('xyz')
+    await wrapper.get('[data-testid="hor-save"]').trigger('click')
+    await flushPromises()
+    expect(putCount).toBe(1)
+
+    const reloadBtn = wrapper.findAll('button').find((b) => b.text().includes('Recargar'))
+    await reloadBtn!.trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="hor-save"]').trigger('click')
+    await flushPromises()
+    expect(putCount).toBe(2)
+  })
+
+  it('InventarioView ignores late abrirVinculos response from product A after switching to product B', async () => {
+    let rejectProdA: ((reason?: unknown) => void) | null = null
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      if (url === '/api/v1/admin/inventario/productos/1/insumos' && method === 'GET') {
+        return new Promise<Response>((_resolve, reject) => {
+          rejectProdA = reject
+        })
+      }
+      if (url === '/api/v1/admin/inventario/productos/2/insumos' && method === 'GET') {
+        return Promise.resolve(jsonResponse([
+          { insumo_id: 5, modo_consumo: 'EXACTO', cantidad_por_unidad: 3, rendimiento_estimado: null },
+        ]))
+      }
+      if (url.startsWith('/api/v1/admin/inventario/productos') && method === 'GET') {
+        return Promise.resolve(jsonResponse({
+          total: 2, page: 1, page_size: 100,
+          items: [
+            { id: 1, categoria_id: 1, nombre: 'Prod A', precio_centavos: 1000, costo_promedio_centavos: 500, stock_fisico: 5, stock_reservado: 0, stock_libre: 5, es_del_dia: false, permite_pedidos_demanda: false, elegible_puntos: true, umbral_stock_bajo: 1, activo: true },
+            { id: 2, categoria_id: 1, nombre: 'Prod B', precio_centavos: 2000, costo_promedio_centavos: 1000, stock_fisico: 5, stock_reservado: 0, stock_libre: 5, es_del_dia: false, permite_pedidos_demanda: false, elegible_puntos: true, umbral_stock_bajo: 1, activo: true },
+          ],
+        }))
+      }
+      if (url === '/api/v1/admin/inventario/categorias') {
+        return Promise.resolve(jsonResponse([{ id: 1, nombre: 'Comida', orden: 1, activa: true }]))
+      }
+      if (url === '/api/v1/admin/inventario/insumos') {
+        return Promise.resolve(jsonResponse([
+          { id: 5, nombre: 'Pan', unidad: 'pza', es_consumible_menor: false, stock_fisico: 20, costo_promedio_centavos: 100, umbral_stock_bajo: 5, activo: true },
+        ]))
+      }
+      if (url === '/api/v1/admin/inventario/alertas-stock') {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (url.startsWith('/api/v1/admin/inventario/movimientos')) {
+        return Promise.resolve(jsonResponse({ total: 0, page: 1, page_size: 20, items: [] }))
+      }
+      return Promise.resolve(jsonResponse({ message: 'ok' }))
+    })
+
+    const wrapper = mount(InventarioView)
+    await flushPromises()
+
+    await wrapper.get('[data-testid="inv-open-insumos-1"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[role="dialog"] button').trigger('click')
+    await flushPromises()
+
+    await wrapper.get('[data-testid="inv-open-insumos-2"]').trigger('click')
+    await flushPromises()
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.find('[data-testid="inv-vinculo-modo-0"]').exists()).toBe(true)
+
+    // Late rejection from product A must NOT clobber product B modal state
+    expect(rejectProdA).not.toBeNull()
+    rejectProdA!(new Error('Timeout tardío A'))
+    await flushPromises()
+
+    expect(dialog.find('[role="alert"]').exists()).toBe(false)
+    expect(dialog.find('[data-testid="inv-vinculo-modo-0"]').exists()).toBe(true)
+    expect(dialog.get('[data-testid="inv-save-insumos"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('ConfiguracionView keeps reset error inside modal only, moves focus into dialog, and closes on Escape', async () => {
+    const baseConfig = {
+      punto_fijo: 'Explanada', banco: 'BBVA', titular: 'Harry S', clabe_o_cuenta: '012345678901234567',
+      referencia_instruccion: 'Usar código', corte_minutos_default: 15, limite_cancelacion_min: 30,
+      gracia_cancelacion_min: 5, expiracion_ventana_min: 15, expiracion_horas: 1.5,
+      depuracion_cuentas_horas: 24, excepcion_viernes_activa: false, max_unidades_por_producto_app: 5,
+      max_ordenes_activas_cliente: 2, max_canjes_activos_cliente: 1, max_dias_reprogramacion: 3,
+      limite_strikes: 3, meta_rehabilitacion_strikes: 5, fiado_general_activo: false,
+      limite_fiado_general_centavos: 10000, tasa_centavos_por_punto: 1000, depuracion_correos_dias: 30,
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      if (url === '/api/v1/auth/csrf') return jsonResponse({ token: 'csrf-cfg3' })
+      if (url === '/api/v1/admin/configuracion' && method === 'GET') return jsonResponse(baseConfig)
+      if (url === '/api/v1/admin/configuracion/restablecer' && method === 'POST') {
+        return jsonResponse({ code: 'ERROR_INTERNO', message: 'Fallo al restablecer', details: null }, { status: 500 })
+      }
+      return jsonResponse({ code: 'NOT_FOUND', message: url, details: null }, { status: 404 })
+    })
+
+    const wrapper = mount(ConfiguracionView, { attachTo: document.body })
+    try {
+      await flushPromises()
+      const openBtn = wrapper.get('[data-testid="cfg-reset-open"]')
+      ;(openBtn.element as HTMLButtonElement).focus()
+      await openBtn.trigger('click')
+      await flushPromises()
+
+      const dialog = wrapper.get('[role="dialog"]')
+      expect(dialog.element.contains(document.activeElement)).toBe(true)
+
+      await wrapper.get('[data-testid="cfg-reset-confirm"]').trigger('click')
+      await flushPromises()
+      expect(dialog.get('[role="alert"]').text()).toContain('Fallo al restablecer')
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await flushPromises()
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      expect(document.activeElement).toBe(openBtn.element)
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })
 
 function parseJsonBodyArray(init?: RequestInit): unknown[] {

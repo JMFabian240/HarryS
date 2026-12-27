@@ -13,11 +13,13 @@ import {
   type ConfiguracionSistemaPatchRequest,
 } from './api'
 import { extractErrorMessage, formatCentavosToInput, parsePesosToCentavos } from './helpers'
+import { useModalFocus } from './useModalFocus'
 
 const cargando = ref(false)
 const guardando = ref(false)
 const restableciendo = ref(false)
 const modalResetAbierto = ref(false)
+const resetModalRef = ref<HTMLElement | null>(null)
 
 const error = ref<string | null>(null)
 const resetError = ref<string | null>(null)
@@ -170,9 +172,7 @@ async function confirmarRestablecer(): Promise<void> {
     modalResetAbierto.value = false
     mensajeExito.value = 'Valores de fábrica restablecidos en configuracion_sistema (id = 1).'
   } catch (err) {
-    const msg = extractErrorMessage(err, 'No fue posible restablecer la configuración.')
-    resetError.value = msg
-    error.value = msg
+    resetError.value = extractErrorMessage(err, 'No fue posible restablecer la configuración.')
   } finally {
     restableciendo.value = false
   }
@@ -190,6 +190,8 @@ function cerrarModalReset(): void {
   resetError.value = null
   modalResetAbierto.value = false
 }
+
+useModalFocus(modalResetAbierto, resetModalRef, cerrarModalReset)
 
 onMounted(() => {
   void cargarConfiguracion()
@@ -587,12 +589,13 @@ onMounted(() => {
     <!-- Modal de confirmación de restablecimiento de fábrica (RF-122) -->
     <div
       v-if="modalResetAbierto"
+      ref="resetModalRef"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cfg-reset-title"
       tabindex="-1"
       class="fixed inset-0 z-50 flex items-center justify-center bg-void-console/80 p-4"
-      @keydown.escape="cerrarModalReset"
+      @keydown.escape.stop="cerrarModalReset"
     >
       <ArmorPlate hud class="w-full max-w-lg space-y-4">
         <div

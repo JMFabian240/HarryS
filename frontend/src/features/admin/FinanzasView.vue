@@ -73,12 +73,13 @@ function validarRangoFechas(desde: string, hasta: string, obligatorio: boolean):
 }
 
 async function cargarDiario(): Promise<void> {
+  const seq = nextRequestSeq()
   error.value = null
   if (!fechaDiario.value) {
+    cargando.value = false
     error.value = 'Selecciona una fecha operativa válida.'
     return
   }
-  const seq = nextRequestSeq()
   cargando.value = true
   try {
     const resp = await getResumenDiario(fechaDiario.value)
@@ -98,13 +99,14 @@ async function cargarDiario(): Promise<void> {
 }
 
 async function cargarPeriodo(): Promise<void> {
+  const seq = nextRequestSeq()
   error.value = null
   const validationError = validarRangoFechas(periodoDesde.value, periodoHasta.value, true)
   if (validationError) {
+    cargando.value = false
     error.value = validationError
     return
   }
-  const seq = nextRequestSeq()
   cargando.value = true
   try {
     const resp = await getReportePeriodo(periodoDesde.value, periodoHasta.value)
@@ -124,13 +126,14 @@ async function cargarPeriodo(): Promise<void> {
 }
 
 async function cargarRotacion(): Promise<void> {
+  const seq = nextRequestSeq()
   error.value = null
   const validationError = validarRangoFechas(rotDesde.value, rotHasta.value, true)
   if (validationError) {
+    cargando.value = false
     error.value = validationError
     return
   }
-  const seq = nextRequestSeq()
   cargando.value = true
   try {
     const resp = await getRankingRotacion(rotDesde.value, rotHasta.value, rotOrden.value)
@@ -150,16 +153,17 @@ async function cargarRotacion(): Promise<void> {
 }
 
 async function cargarAuditoria(targetPage?: number): Promise<void> {
+  const seq = nextRequestSeq()
   error.value = null
   const validationError = validarRangoFechas(audDesde.value, audHasta.value, false)
   if (validationError) {
+    cargando.value = false
     error.value = validationError
     return
   }
   if (typeof targetPage === 'number') {
     auditoriaPage.value = Math.max(1, targetPage)
   }
-  const seq = nextRequestSeq()
   cargando.value = true
   try {
     const resp = await listarBitacoraAuditoria({
@@ -467,7 +471,7 @@ onMounted(() => {
     </section>
 
     <!-- TAB ROTACIÓN -->
-    <section v-show="tabActiva === 'rotacion'" class="space-y-4">
+    <section v-show="tabActiva === 'rotacion'" data-testid="fin-sec-rotacion" class="space-y-4">
       <ArmorPlate class="flex flex-wrap items-end gap-3">
         <div class="space-y-1">
           <label for="fin-rot-desde" class="block font-mono text-[11px] font-bold uppercase text-mist-dark">
@@ -534,29 +538,6 @@ onMounted(() => {
             </tr>
           </tbody>
         </table>
-        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-cyan-signal/20 pt-3">
-          <span class="font-mono text-[11px] uppercase text-mist-dark">
-            Página {{ auditoriaPage }} de {{ totalPages(auditoriaTotal, AUDITORIA_PAGE_SIZE) }}
-          </span>
-          <div class="flex gap-2">
-            <BaseButton
-              variant="outline"
-              compact
-              :disabled="cargando || auditoriaPage <= 1"
-              @click="cargarAuditoria(auditoriaPage - 1)"
-            >
-              Anterior
-            </BaseButton>
-            <BaseButton
-              variant="outline"
-              compact
-              :disabled="cargando || auditoriaPage >= totalPages(auditoriaTotal, AUDITORIA_PAGE_SIZE)"
-              @click="cargarAuditoria(auditoriaPage + 1)"
-            >
-              Siguiente
-            </BaseButton>
-          </div>
-        </div>
       </ArmorPlate>
     </section>
 

@@ -20,6 +20,7 @@ import {
   type SolicitudArcoItem,
 } from './api'
 import { extractErrorMessage, safeFormatDateTime } from './helpers'
+import { useModalFocus } from './useModalFocus'
 
 type CuentasTab = 'cuentas' | 'arco'
 
@@ -168,9 +169,7 @@ async function confirmarCorregirCorreo(): Promise<void> {
     nuevoEmail.value = ''
     await cargarCuentas()
   } catch (err) {
-    const msg = extractErrorMessage(err, 'No fue posible corregir el correo.')
-    emailModalError.value = msg
-    error.value = msg
+    emailModalError.value = extractErrorMessage(err, 'No fue posible corregir el correo.')
   } finally {
     guardandoEmail.value = false
   }
@@ -200,9 +199,7 @@ async function confirmarEliminarPendiente(): Promise<void> {
     cuentaEliminar.value = null
     await cargarCuentas()
   } catch (err) {
-    const msg = extractErrorMessage(err, 'No fue posible eliminar la cuenta pendiente.')
-    eliminarModalError.value = msg
-    error.value = msg
+    eliminarModalError.value = extractErrorMessage(err, 'No fue posible eliminar la cuenta pendiente.')
   } finally {
     eliminandoCuenta.value = false
   }
@@ -257,9 +254,7 @@ async function enviarRecuperacion(): Promise<void> {
       await cargarCuentas()
     }
   } catch (err) {
-    const msg = extractErrorMessage(err, 'No fue posible completar la recuperación manual.')
-    recModalError.value = msg
-    error.value = msg
+    recModalError.value = extractErrorMessage(err, 'No fue posible completar la recuperación manual.')
   } finally {
     recTotpAdmin.value = ''
     enviandoRec.value = false
@@ -285,9 +280,7 @@ async function confirmarResolverArco(): Promise<void> {
     return
   }
   if (arcoMotivo.value.trim().length < 3) {
-    const msg = 'El motivo debe tener al menos 3 caracteres.'
-    arcoModalError.value = msg
-    error.value = msg
+    arcoModalError.value = 'El motivo debe tener al menos 3 caracteres.'
     return
   }
   limpiarMensajes()
@@ -303,13 +296,21 @@ async function confirmarResolverArco(): Promise<void> {
     arcoMotivo.value = ''
     await cargarArco()
   } catch (err) {
-    const msg = extractErrorMessage(err, 'No fue posible resolver la solicitud ARCO.')
-    arcoModalError.value = msg
-    error.value = msg
+    arcoModalError.value = extractErrorMessage(err, 'No fue posible resolver la solicitud ARCO.')
   } finally {
     resolviendoArco.value = false
   }
 }
+
+const fixEmailModalRef = ref<HTMLElement | null>(null)
+const eliminarModalRef = ref<HTMLElement | null>(null)
+const recModalRef = ref<HTMLElement | null>(null)
+const arcoModalRef = ref<HTMLElement | null>(null)
+
+useModalFocus(computed(() => cuentaFixEmail.value !== null), fixEmailModalRef, cerrarCorregirCorreo)
+useModalFocus(computed(() => cuentaEliminar.value !== null), eliminarModalRef, cerrarEliminarPendiente)
+useModalFocus(computed(() => recModal.value !== null), recModalRef, cerrarRecuperacion)
+useModalFocus(computed(() => arcoSeleccionada.value !== null), arcoModalRef, cerrarResolverArco)
 
 onMounted(() => {
   void cargarCuentas()
@@ -404,7 +405,7 @@ onMounted(() => {
             label="Buscar cuentas"
             placeholder="Buscar por nombre, usuario o correo..."
             on-bone
-            @clear="cargarCuentas"
+            @clear="cargarCuentas(1)"
           />
         </div>
         <div class="flex flex-wrap items-center gap-3">
@@ -660,12 +661,13 @@ onMounted(() => {
     <!-- Modal corregir correo pendiente -->
     <div
       v-if="cuentaFixEmail"
+      ref="fixEmailModalRef"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cta-fix-email-title"
       tabindex="-1"
       class="fixed inset-0 z-50 flex items-center justify-center bg-void-console/80 p-4"
-      @keydown.escape="cerrarCorregirCorreo"
+      @keydown.escape.stop="cerrarCorregirCorreo"
     >
       <ArmorPlate hud class="w-full max-w-md space-y-4">
         <h2 id="cta-fix-email-title" class="font-display text-2xl font-extrabold uppercase text-bone-canvas">
@@ -709,12 +711,13 @@ onMounted(() => {
     <!-- Modal eliminar cuenta pendiente -->
     <div
       v-if="cuentaEliminar"
+      ref="eliminarModalRef"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cta-del-title"
       tabindex="-1"
       class="fixed inset-0 z-50 flex items-center justify-center bg-void-console/80 p-4"
-      @keydown.escape="cerrarEliminarPendiente"
+      @keydown.escape.stop="cerrarEliminarPendiente"
     >
       <ArmorPlate hud class="w-full max-w-md space-y-4">
         <h2 id="cta-del-title" class="font-display text-2xl font-extrabold uppercase text-bone-canvas">
@@ -749,12 +752,13 @@ onMounted(() => {
     <!-- Modal recuperación manual PS-46 -->
     <div
       v-if="recModal"
+      ref="recModalRef"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cta-rec-title"
       tabindex="-1"
       class="fixed inset-0 z-50 flex items-center justify-center bg-void-console/80 p-4"
-      @keydown.escape="cerrarRecuperacion"
+      @keydown.escape.stop="cerrarRecuperacion"
     >
       <ArmorPlate hud class="w-full max-w-lg space-y-4">
         <div class="flex items-start gap-3">
@@ -868,12 +872,13 @@ onMounted(() => {
     <!-- Modal resolver ARCO -->
     <div
       v-if="arcoSeleccionada"
+      ref="arcoModalRef"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cta-arco-title"
       tabindex="-1"
       class="fixed inset-0 z-50 flex items-center justify-center bg-void-console/80 p-4"
-      @keydown.escape="cerrarResolverArco"
+      @keydown.escape.stop="cerrarResolverArco"
     >
       <ArmorPlate hud class="w-full max-w-md space-y-4">
         <h2 id="cta-arco-title" class="font-display text-2xl font-extrabold uppercase text-bone-canvas">

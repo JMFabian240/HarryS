@@ -21,7 +21,25 @@ const DIAS_HABILES: Array<{ value: DiaSemanaHabil; label: string }> = [
   { value: 5, label: 'Viernes' },
 ]
 
-function crearDiaDefault(diaSemana: DiaSemanaHabil): DiaHorarioAdminConfig {
+interface VentanaFormRow {
+  id: number | null
+  nombre: string
+  hora_inicio: string
+  hora_fin: string
+  corte_minutos_previo: string
+  cupo_maximo_input: string
+  activa: boolean
+}
+
+interface DiaFormRow {
+  dia_semana: DiaSemanaHabil
+  activo: boolean
+  hora_apertura: string | null
+  hora_cierre: string | null
+  ventanas: VentanaFormRow[]
+}
+
+function crearDiaDefault(diaSemana: DiaSemanaHabil): DiaFormRow {
   return {
     dia_semana: diaSemana,
     activo: true,
@@ -38,13 +56,13 @@ const mensajeExito = ref<string | null>(null)
 
 const estadoActual = ref<EstadoTienda | null>(null)
 const excepcionViernesActiva = ref(false)
-const dias = ref<DiaHorarioAdminConfig[]>(DIAS_HABILES.map((d) => crearDiaDefault(d.value)))
+const dias = ref<DiaFormRow[]>(DIAS_HABILES.map((d) => crearDiaDefault(d.value)))
 
 function etiquetaDia(diaSemana: DiaSemanaHabil): string {
   return DIAS_HABILES.find((d) => d.value === diaSemana)?.label ?? `Día ${diaSemana}`
 }
 
-function normalizarDias(entrada: DiaHorarioAdminConfig[]): DiaHorarioAdminConfig[] {
+function normalizarDias(entrada: DiaHorarioAdminConfig[]): DiaFormRow[] {
   return DIAS_HABILES.map(({ value }) => {
     const found = entrada.find((d) => d.dia_semana === value)
     if (!found) {
@@ -60,8 +78,9 @@ function normalizarDias(entrada: DiaHorarioAdminConfig[]): DiaHorarioAdminConfig
         nombre: v.nombre,
         hora_inicio: v.hora_inicio,
         hora_fin: v.hora_fin,
-        corte_minutos_previo: v.corte_minutos_previo,
-        cupo_maximo: v.cupo_maximo ?? null,
+        corte_minutos_previo: String(v.corte_minutos_previo),
+        cupo_maximo_input:
+          v.cupo_maximo === null || v.cupo_maximo === undefined ? '' : String(v.cupo_maximo),
         activa: v.activa,
       })),
     }
@@ -83,59 +102,32 @@ async function cargarHorarios(): Promise<void> {
   }
 }
 
-function agregarVentana(dia: DiaHorarioAdminConfig): void {
+function agregarVentana(dia: DiaFormRow): void {
   const nextIndex = dia.ventanas.length + 1
-  const nueva: VentanaAdminConfig = {
+  const nueva: VentanaFormRow = {
     id: null,
     nombre: `Ventana ${nextIndex}`,
     hora_inicio: '09:00',
     hora_fin: '11:00',
-    corte_minutos_previo: 15,
-    cupo_maximo: null,
+    corte_minutos_previo: '15',
+    cupo_maximo_input: '',
     activa: true,
   }
   dia.ventanas.push(nueva)
 }
 
-function eliminarVentana(dia: DiaHorarioAdminConfig, idx: number): void {
+function eliminarVentana(dia: DiaFormRow, idx: number): void {
   dia.ventanas.splice(idx, 1)
-}
-
-const cupoError = ref<string | null>(null)
-
-function actualizarCupo(ventana: VentanaAdminConfig, rawValue: string): void {
-  const trimmed = rawValue.trim()
-  if (!trimmed) {
-    ventana.cupo_maximo = null
-    cupoError.value = null
-    return
-  }
-  if (!/^\d+$/.test(trimmed)) {
-    cupoError.value = `El cupo máximo de "${ventana.nombre || 'ventana'}" debe ser un entero mayor o igual a 1.`
-    ventana.cupo_maximo = Number.NaN
-    return
-  }
-  const parsed = Number.parseInt(trimmed, 10)
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    cupoError.value = `El cupo máximo de "${ventana.nombre || 'ventana'}" debe ser un entero mayor o igual a 1.`
-    ventana.cupo_maximo = parsed
-    return
-  }
-  cupoError.value = null
-  ventana.cupo_maximo = parsed
 }
 
 async function guardarSemana(): Promise<void> {
   error.value = null
   mensajeExito.value = null
 
-  if (cupoError.value) {
-    error.value = cupoError.value
-    return
-  }
-
+  const payloadDias: DiaHorarioAdminConfig[] = []
   for (const d of dias.value) {
     const label = etiquetaDia(d.dia_semana)
+    const ventanasPayload: VentanaAdminConfig[] = []
     for (const v of d.ventanas) {
       const vNombre = v.nombre.trim()
       if (!vNombre) {
@@ -147,41 +139,48 @@ async function guardarSemana(): Promise<void> {
         error.value = `El corte previo de "${vNombre}" (${label}) debe ser un número entero mayor o igual a 0.`
         return
       }
-      const corteNum = Number(corteRaw)
+      const corteNum = Number.parseInt(corteRaw, 10)
       if (!Number.isInteger(corteNum) || corteNum < 0) {
         error.value = `El corte previo de "${vNombre}" (${label}) debe ser un número entero mayor o igual a 0.`
         return
       }
-      if (v.cupo_maximo !== null && v.cupo_maximo !== undefined) {
-        const cupoNum = Number(v.cupo_maximo)
-        if (!Number.isInteger(cupoNum) || cupoNum < 1) {
+
+      const cupoRaw = String(v.cupo_maximo_input ?? '').trim()
+      let cupoNum: number | null = null
+      if (cupoRaw !== '') {
+        if (!/^\d+$/.test(cupoRaw)) {
           error.value = `El cupo máximo de "${vNombre}" (${label}) debe estar vacío o ser un entero mayor o igual a 1.`
           return
         }
+        const parsedCupo = Number.parseInt(cupoRaw, 10)
+        if (!Number.isInteger(parsedCupo) || parsedCupo < 1) {
+          error.value = `El cupo máximo de "${vNombre}" (${label}) debe estar vacío o ser un entero mayor o igual a 1.`
+          return
+        }
+        cupoNum = parsedCupo
       }
-    }
-  }
 
-  guardando.value = true
-  try {
-    const payloadDias: DiaHorarioAdminConfig[] = dias.value.map((d) => ({
+      ventanasPayload.push({
+        ...(v.id ? { id: v.id } : { id: null }),
+        nombre: vNombre,
+        hora_inicio: v.hora_inicio,
+        hora_fin: v.hora_fin,
+        corte_minutos_previo: corteNum,
+        cupo_maximo: cupoNum,
+        activa: v.activa,
+      })
+    }
+    payloadDias.push({
       dia_semana: d.dia_semana,
       activo: d.activo,
       hora_apertura: d.hora_apertura || null,
       hora_cierre: d.hora_cierre || null,
-      ventanas: d.ventanas.map((v) => ({
-        ...(v.id ? { id: v.id } : { id: null }),
-        nombre: v.nombre.trim(),
-        hora_inicio: v.hora_inicio,
-        hora_fin: v.hora_fin,
-        corte_minutos_previo: Number(v.corte_minutos_previo),
-        cupo_maximo:
-          v.cupo_maximo === null || v.cupo_maximo === undefined
-            ? null
-            : Number(v.cupo_maximo),
-        activa: v.activa,
-      })),
-    }))
+      ventanas: ventanasPayload,
+    })
+  }
+
+  guardando.value = true
+  try {
     const resp = await actualizarHorariosSemana({
       excepcion_viernes_activa: excepcionViernesActiva.value,
       dias: payloadDias,
@@ -416,7 +415,7 @@ onMounted(() => {
               </label>
               <input
                 :id="`hor-v-corte-${dia.dia_semana}-${idx}`"
-                v-model.number="ventana.corte_minutos_previo"
+                v-model="ventana.corte_minutos_previo"
                 :data-testid="`hor-ventana-corte-${dia.dia_semana}-${idx}`"
                 type="number"
                 min="0"
@@ -433,12 +432,11 @@ onMounted(() => {
               </label>
               <input
                 :id="`hor-v-cupo-${dia.dia_semana}-${idx}`"
-                :value="ventana.cupo_maximo ?? ''"
-                type="number"
-                min="1"
+                v-model="ventana.cupo_maximo_input"
+                type="text"
+                inputmode="numeric"
                 placeholder="Sin límite"
                 class="h-11 w-full border border-mist-dark/35 bg-armor-plate px-2.5 font-mono text-sm tabular-nums text-bone-canvas placeholder:text-mist-dark focus:border-holo-cyan focus:outline-none"
-                @input="actualizarCupo(ventana, ($event.target as HTMLInputElement).value)"
               />
             </div>
 

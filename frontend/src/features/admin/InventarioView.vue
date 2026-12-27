@@ -43,6 +43,7 @@ import {
   parsePesosToCentavos,
   safeFormatDateTime,
 } from './helpers'
+import { useModalFocus } from './useModalFocus'
 
 type InvTab = 'productos' | 'categorias' | 'insumos' | 'entradas' | 'ajustes' | 'alertas'
 
@@ -466,22 +467,34 @@ async function guardarInsumo(): Promise<void> {
 }
 
 // --- Vínculos XOR producto-insumo ---
+const vinculosModalRef = ref<HTMLElement | null>(null)
+let vinculosSeq = 0
+
 function cerrarVinculos(): void {
+  vinculosSeq += 1
+  cargandoVinculos.value = false
   vinculoProducto.value = null
   vinculos.value = []
   vinculoError.value = ''
   vinculoLoadError.value = false
 }
 
+useModalFocus(computed(() => vinculoProducto.value !== null), vinculosModalRef, cerrarVinculos)
+
 async function abrirVinculos(producto: ProductoAdminItem): Promise<void> {
   limpiarMensajes()
+  const seq = ++vinculosSeq
+  const targetId = producto.id
   vinculos.value = []
   vinculoError.value = ''
   vinculoLoadError.value = false
   vinculoProducto.value = producto
   cargandoVinculos.value = true
   try {
-    const items = await listarVinculosInsumosProducto(producto.id)
+    const items = await listarVinculosInsumosProducto(targetId)
+    if (seq !== vinculosSeq || vinculoProducto.value?.id !== targetId) {
+      return
+    }
     vinculos.value = items.map((v) => ({
       insumo_id: v.insumo_id,
       modo_consumo: v.modo_consumo,
@@ -489,11 +502,16 @@ async function abrirVinculos(producto: ProductoAdminItem): Promise<void> {
       rendimiento_estimado: v.modo_consumo === 'VARIABLE' ? (v.rendimiento_estimado ?? 1) : null,
     }))
   } catch (err) {
+    if (seq !== vinculosSeq || vinculoProducto.value?.id !== targetId) {
+      return
+    }
     const msg = extractErrorMessage(err, 'No fue posible cargar los insumos vinculados.')
     vinculoError.value = msg
     vinculoLoadError.value = true
   } finally {
-    cargandoVinculos.value = false
+    if (seq === vinculosSeq && vinculoProducto.value?.id === targetId) {
+      cargandoVinculos.value = false
+    }
   }
 }
 
@@ -1098,7 +1116,7 @@ onMounted(() => {
               <td class="py-2.5 text-right">
                 <button
                   type="button"
-                  class="border border-mist-dark/35 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-bone-canvas hover:border-holo-cyan"
+                  class="min-h-[34px] border border-mist-dark/35 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-bone-canvas hover:border-holo-cyan"
                   @click="editarCategoria(cat)"
                 >
                   Editar
@@ -1209,7 +1227,7 @@ onMounted(() => {
               <td class="py-2.5 text-right">
                 <button
                   type="button"
-                  class="border border-mist-dark/35 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-bone-canvas hover:border-holo-cyan"
+                  class="min-h-[34px] border border-mist-dark/35 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-bone-canvas hover:border-holo-cyan"
                   @click="editarInsumo(ins)"
                 >
                   Editar
@@ -1674,12 +1692,13 @@ onMounted(() => {
     <!-- Modal vínculos XOR producto-insumo -->
     <div
       v-if="vinculoProducto"
+      ref="vinculosModalRef"
       role="dialog"
       aria-modal="true"
       aria-labelledby="inv-vinculos-title"
       tabindex="-1"
       class="fixed inset-0 z-50 flex items-center justify-center bg-void-console/80 p-4"
-      @keydown.escape="cerrarVinculos"
+      @keydown.escape.stop="cerrarVinculos"
     >
       <ArmorPlate hud class="max-h-[90dvh] w-full max-w-2xl space-y-4 overflow-y-auto">
         <div class="flex items-start justify-between gap-2">
