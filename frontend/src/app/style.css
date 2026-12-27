@@ -1,1 +1,163 @@
 @import 'tailwindcss';
+
+@theme {
+  --color-amber-core: #ffae55;
+  --color-amber-hot: #ffd08a;
+  --color-amber-deep: #a85312;
+  --color-amber-bone: #9a4b04;
+
+  --color-holo-cyan: #8ee8ff;
+  --color-cyan-signal: #79cfd1;
+  --color-cyan-neon: #5ef0f5;
+  --color-cyan-bone: #0e6274;
+
+  --color-naval-hull: #11263b;
+  --color-naval-hull-elevated: #1a3550;
+  --color-armor-plate: #0f2134;
+  --color-midnight-chassis: #0b1826;
+  --color-void-console: #060e18;
+
+  --color-bone-canvas: #f4f0e5;
+  --color-bone-well: #e6e0d2;
+  --color-bone-note: #eae4d6;
+  --color-ink-bone: #11263b;
+  --color-muted-bone: #465866;
+  --color-mist-dark: #9ab0bd;
+
+  --color-ok-dark: #4fd1a5;
+  --color-ok-bone: #166534;
+  --color-alert-dark: #ff5c78;
+  --color-alert-bone: #a61b34;
+
+  --font-display: 'Big Shoulders Stencil Display', 'Arial Narrow', Impact, sans-serif;
+  --font-body: 'Chakra Petch', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', Consolas, monospace;
+
+  --shadow-holo-glow: 0 0 12px rgba(142, 232, 255, 0.18);
+  --shadow-active-panel-glow: 0 0 18px rgba(142, 232, 255, 0.24);
+  --shadow-reactor-core-glow: 0 0 22px rgba(255, 174, 85, 0.36);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-bone-canvas);
+    color: var(--color-ink-bone);
+    font-family: var(--font-body);
+    overflow-x: clip;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+}
+
+@layer components {
+  .chamfer-btn {
+    clip-path: polygon(
+      10px 0,
+      100% 0,
+      100% calc(100% - 10px),
+      calc(100% - 10px) 100%,
+      0 100%,
+      0 10px
+    );
+  }
+
+  .chamfer-plate {
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+  }
+
+  .chamfer-plate-sm {
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  }
+
+  .seam-dark {
+    border: 1px solid rgba(121, 207, 209, 0.18);
+  }
+
+  .topbar-seam {
+    background: linear-gradient(
+      90deg,
+      var(--color-amber-core) 0 220px,
+      var(--color-holo-cyan) 220px 100%
+    );
+  }
+
+  .plate {
+    position: relative;
+    background-color: var(--color-armor-plate);
+    color: var(--color-bone-canvas);
+    border: 1px solid rgba(121, 207, 209, 0.18);
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+  }
+
+  .plate-hud {
+    position: relative;
+    box-shadow: var(--shadow-holo-glow);
+  }
+
+  .plate-hud::before,
+  .plate-hud::after {
+    content: '';
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+  }
+
+  .plate-hud::before {
+    top: 0;
+    left: 0;
+    border-top: 2px solid var(--color-holo-cyan);
+    border-left: 2px solid var(--color-holo-cyan);
+  }
+
+  .plate-hud::after {
+    right: 0;
+    bottom: 0;
+    border-right: 2px solid var(--color-holo-cyan);
+    border-bottom: 2px solid var(--color-holo-cyan);
+  }
+
+  .hazard {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--color-void-console) 0 8px,
+      var(--color-amber-core) 8px 16px
+    );
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .power-meter-track {
+    position: relative;
+    height: 6px;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .power-meter-fill {
+    height: 100%;
+    background-image: repeating-linear-gradient(
+      90deg,
+      currentColor 0 6px,
+      transparent 6px 8px
+    );
+  }
+
+  .reactor-core {
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      var(--color-amber-hot) 0%,
+      var(--color-amber-core) 52%,
+      var(--color-amber-deep) 100%
+    );
+    box-shadow: var(--shadow-reactor-core-glow);
+  }
+}

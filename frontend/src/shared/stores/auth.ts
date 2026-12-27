@@ -1,0 +1,69 @@
+import { defineStore } from 'pinia'
+import { ApiError, apiRequest, resetCsrfCache } from '@/shared/api/client'
+import type { PerfilResponse, UsuarioSesion } from '@/shared/api/types'
+
+interface EstablecerUsuarioOpciones {
+  requiereCambioPassword?: boolean
+  requiereTotp?: boolean
+}
+
+export const useAuthStore = defineStore('auth', {
+  state: () => ({
+    usuario: null as UsuarioSesion | null,
+    cargando: false,
+    inicializado: false,
+    requiereCambioPassword: false,
+    requiereTotp: false,
+  }),
+  getters: {
+    estaAutenticado: (state): boolean => state.usuario !== null,
+    esAdmin: (state): boolean => state.usuario?.rol === 'ADMIN',
+  },
+  actions: {
+    async cargarPerfil(): Promise<PerfilResponse | null> {
+      this.cargando = true
+      try {
+        const perfil = await apiRequest<PerfilResponse>('/api/v1/auth/perfil')
+        this.usuario = perfil.usuario
+        this.requiereCambioPassword = false
+        this.requiereTotp = false
+        return perfil
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          this.limpiarSesion()
+          return null
+        }
+        throw error
+      } finally {
+        this.cargando = false
+        this.inicializado = true
+      }
+    },
+
+    async cerrarSesion(): Promise<void> {
+      try {
+        await apiRequest<void>('/api/v1/auth/logout', { method: 'POST' })
+      } finally {
+        this.limpiarSesion()
+        resetCsrfCache()
+      }
+    },
+
+    establecerUsuario(
+      usuario: UsuarioSesion | null,
+      opciones: EstablecerUsuarioOpciones = {},
+    ): void {
+      this.usuario = usuario
+      this.inicializado = true
+      this.requiereCambioPassword = opciones.requiereCambioPassword ?? false
+      this.requiereTotp = opciones.requiereTotp ?? false
+    },
+
+    limpiarSesion(): void {
+      this.usuario = null
+      this.requiereCambioPassword = false
+      this.requiereTotp = false
+      this.inicializado = true
+    },
+  },
+})
