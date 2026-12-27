@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -15,6 +16,7 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
     public const string HeaderName = "Idempotency-Key";
     private const short InFlightStatusCode = 0;
     private const int EnvelopeVersion = 1;
+    private const int MaxEndpointKeyLength = 120;
     private static readonly TimeSpan InFlightLease = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan KeyTtl = TimeSpan.FromHours(24);
     private static readonly string[] PreservedHeaderNames =
@@ -31,9 +33,16 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to persist idempotency response for reservation {ReservationId}")]
     private static partial void LogPersistFailed(ILogger logger, Exception exception, long reservationId);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Idempotency update affected 0 rows for reservation {ReservationId}")]
+    private static partial void LogUpdateMissed(ILogger logger, long reservationId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Fallback idempotency persist failed for reservation {ReservationId}; retaining reservation to prevent duplicate execution")]
+    private static partial void LogFallbackPersistFailed(ILogger logger, Exception exception, long reservationId);
+
     private sealed record StoredResponseEnvelope(
         int V,
         bool HasBody,
+        bool IsJson,
         string? ContentType,
         Dictionary<string, string>? Headers,
         JsonElement? Body,
@@ -164,7 +173,7 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
 
             if (!completed)
             {
-                await ReleaseReservationAsync(dbContext, reservation.Id, logger);
+                await ReleaseReservationAsync(context, dbContext, reservation.Id, logger);
             }
         }
 
@@ -172,7 +181,7 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
         var isNoContent = statusCode is StatusCodes.Status204NoContent or StatusCodes.Status205ResetContent;
 
         // Read and persist using CancellationToken.None so a client disconnect post-commit cannot strand an in-flight lock.
-        string responseText = string.Empty;
+        var responseText = string.Empty;
         if (!isNoContent && buffer.Length > 0)
         {
             buffer.Position = 0;
@@ -184,30 +193,18 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
         if (statusCode is >= 200 and < 300)
         {
             var envelopeJson = SerializeEnvelope(statusCode, responseText, context.Response.ContentType, context.Response.Headers);
-            try
-            {
-                await dbContext.ClavesIdempotencia
-                    .Where(x => x.Id == reservation.Id)
-                    .ExecuteUpdateAsync(
-                        setters => setters
-                            .SetProperty(x => x.StatusCode, checked((short)statusCode))
-                            .SetProperty(x => x.ResponseJson, envelopeJson)
-                            .SetProperty(x => x.ExpiraEn, now.Add(KeyTtl)),
-                        CancellationToken.None);
-            }
-            catch (Exception ex)
-            {
-                if (logger is not null)
-                {
-                    LogPersistFailed(logger, ex, reservation.Id);
-                }
-
-                await ReleaseReservationAsync(dbContext, reservation.Id, logger);
-            }
+            await PersistSuccessOrFallbackAsync(
+                context,
+                dbContext,
+                reservation.Id,
+                checked((short)statusCode),
+                envelopeJson,
+                now.Add(KeyTtl),
+                logger);
         }
         else
         {
-            await ReleaseReservationAsync(dbContext, reservation.Id, logger);
+            await ReleaseReservationAsync(context, dbContext, reservation.Id, logger);
         }
 
         if (!isNoContent && buffer.Length > 0)
@@ -220,6 +217,83 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
             catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
             {
                 // Client disconnected after handler completed and idempotency record was persisted.
+            }
+        }
+    }
+
+    private static async Task PersistSuccessOrFallbackAsync(
+        HttpContext context,
+        HarrysDbContext dbContext,
+        long reservationId,
+        short statusCode,
+        string envelopeJson,
+        DateTimeOffset expiresAt,
+        ILogger? logger)
+    {
+        try
+        {
+            var updatedRows = await dbContext.ClavesIdempotencia
+                .Where(x => x.Id == reservationId)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(x => x.StatusCode, statusCode)
+                        .SetProperty(x => x.ResponseJson, envelopeJson)
+                        .SetProperty(x => x.ExpiraEn, expiresAt),
+                    CancellationToken.None);
+
+            if (updatedRows == 0 && logger is not null)
+            {
+                LogUpdateMissed(logger, reservationId);
+            }
+
+            return;
+        }
+        catch (Exception ex)
+        {
+            if (logger is not null)
+            {
+                LogPersistFailed(logger, ex, reservationId);
+            }
+        }
+
+        // CRITICAL (PR6-R2-C1): NEVER delete the reservation after a 2xx handler already ran.
+        // Attempt a minimal ASCII-safe envelope update via an isolated scope (if available) to prevent double execution.
+        var fallbackJson = SerializeFallbackEnvelope(statusCode, context.Response.Headers);
+        try
+        {
+            var scopeFactory = context.RequestServices?.GetService<IServiceScopeFactory>();
+            if (scopeFactory is not null)
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var isolatedDb = scope.ServiceProvider.GetRequiredService<HarrysDbContext>();
+                var updated = await isolatedDb.ClavesIdempotencia
+                    .Where(x => x.Id == reservationId)
+                    .ExecuteUpdateAsync(
+                        setters => setters
+                            .SetProperty(x => x.StatusCode, statusCode)
+                            .SetProperty(x => x.ResponseJson, fallbackJson)
+                            .SetProperty(x => x.ExpiraEn, expiresAt),
+                        CancellationToken.None);
+                if (updated > 0)
+                {
+                    return;
+                }
+            }
+
+            await dbContext.ClavesIdempotencia
+                .Where(x => x.Id == reservationId)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(x => x.StatusCode, statusCode)
+                        .SetProperty(x => x.ResponseJson, fallbackJson)
+                        .SetProperty(x => x.ExpiraEn, expiresAt),
+                    CancellationToken.None);
+        }
+        catch (Exception fallbackEx)
+        {
+            if (logger is not null)
+            {
+                LogFallbackPersistFailed(logger, fallbackEx, reservationId);
             }
         }
     }
@@ -260,12 +334,27 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
     }
 
     private static async Task ReleaseReservationAsync(
+        HttpContext context,
         HarrysDbContext dbContext,
         long reservationId,
         ILogger? logger)
     {
         try
         {
+            var scopeFactory = context.RequestServices?.GetService<IServiceScopeFactory>();
+            if (scopeFactory is not null)
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var isolatedDb = scope.ServiceProvider.GetRequiredService<HarrysDbContext>();
+                var deleted = await isolatedDb.ClavesIdempotencia
+                    .Where(x => x.Id == reservationId && x.StatusCode == InFlightStatusCode)
+                    .ExecuteDeleteAsync(CancellationToken.None);
+                if (deleted > 0)
+                {
+                    return;
+                }
+            }
+
             await dbContext.ClavesIdempotencia
                 .Where(x => x.Id == reservationId && x.StatusCode == InFlightStatusCode)
                 .ExecuteDeleteAsync(CancellationToken.None);
@@ -285,7 +374,14 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
         var normalizedMethod = string.IsNullOrWhiteSpace(method) ? "POST" : method.Trim().ToUpperInvariant();
         var normalizedPath = NormalizePath(rawPath);
         var key = $"{normalizedMethod} {normalizedPath}";
-        return key.Length <= 120 ? key : key[..120];
+        if (key.Length <= MaxEndpointKeyLength)
+        {
+            return key;
+        }
+
+        var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(key));
+        var hash16 = Convert.ToHexStringLower(hashBytes)[..16];
+        return $"{key[..103]}#{hash16}";
     }
 
     private static string NormalizePath(string? rawPath)
@@ -299,6 +395,20 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
         return trimmed.Length == 0 ? "/" : trimmed.ToLowerInvariant();
     }
 
+    private static string SerializeFallbackEnvelope(int statusCode, IHeaderDictionary responseHeaders)
+    {
+        var safeHeaders = ExtractSafeHeaders(responseHeaders);
+        var envelope = new StoredResponseEnvelope(
+            EnvelopeVersion,
+            HasBody: false,
+            IsJson: false,
+            ContentType: null,
+            Headers: safeHeaders,
+            Body: null,
+            RawBody: null);
+        return JsonSerializer.Serialize(envelope);
+    }
+
     private static string SerializeEnvelope(
         int statusCode,
         string responseText,
@@ -307,38 +417,31 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
     {
         var isNoContent = statusCode is StatusCodes.Status204NoContent or StatusCodes.Status205ResetContent;
         var hasBody = !isNoContent && responseText.Length > 0;
+        var safeHeaders = ExtractSafeHeaders(responseHeaders);
 
-        Dictionary<string, string>? safeHeaders = null;
-        foreach (var headerName in PreservedHeaderNames)
-        {
-            if (responseHeaders.TryGetValue(headerName, out var values) && !string.IsNullOrEmpty(values.ToString()))
-            {
-                safeHeaders ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                safeHeaders[headerName] = SanitizeJsonString(values.ToString());
-            }
-        }
-
+        var isJson = false;
         JsonElement? jsonBody = null;
         string? rawBody = null;
 
         if (hasBody)
         {
-            var sanitized = SanitizeJsonString(responseText);
             try
             {
-                using var doc = JsonDocument.Parse(sanitized);
-                jsonBody = doc.RootElement.Clone();
+                using var doc = JsonDocument.Parse(responseText);
+                jsonBody = SanitizeJsonElement(doc.RootElement);
+                isJson = true;
             }
             catch (JsonException)
             {
-                rawBody = sanitized;
+                rawBody = SanitizePlainText(responseText);
             }
         }
 
         var envelope = new StoredResponseEnvelope(
             EnvelopeVersion,
             hasBody,
-            hasBody ? SanitizeJsonString(contentType ?? "application/json; charset=utf-8") : null,
+            isJson,
+            hasBody ? SanitizePlainText(contentType ?? "application/json; charset=utf-8") : null,
             safeHeaders,
             jsonBody,
             rawBody);
@@ -346,10 +449,115 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
         return JsonSerializer.Serialize(envelope);
     }
 
-    private static string SanitizeJsonString(string value) =>
-        value.Contains('\0', StringComparison.Ordinal)
-            ? value.Replace("\0", string.Empty, StringComparison.Ordinal)
-            : value;
+    private static Dictionary<string, string>? ExtractSafeHeaders(IHeaderDictionary responseHeaders)
+    {
+        Dictionary<string, string>? safeHeaders = null;
+        foreach (var headerName in PreservedHeaderNames)
+        {
+            if (responseHeaders.TryGetValue(headerName, out var values) && !string.IsNullOrEmpty(values.ToString()))
+            {
+                safeHeaders ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                safeHeaders[headerName] = SanitizePlainText(values.ToString());
+            }
+        }
+
+        return safeHeaders;
+    }
+
+    private static JsonElement SanitizeJsonElement(JsonElement element)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            WriteSanitizedElement(writer, element);
+        }
+
+        using var doc = JsonDocument.Parse(buffer.WrittenMemory);
+        return doc.RootElement.Clone();
+    }
+
+    private static void WriteSanitizedElement(Utf8JsonWriter writer, JsonElement element)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                foreach (var property in element.EnumerateObject())
+                {
+                    writer.WritePropertyName(SanitizePlainText(property.Name));
+                    WriteSanitizedElement(writer, property.Value);
+                }
+
+                writer.WriteEndObject();
+                break;
+
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (var item in element.EnumerateArray())
+                {
+                    WriteSanitizedElement(writer, item);
+                }
+
+                writer.WriteEndArray();
+                break;
+
+            case JsonValueKind.String:
+                writer.WriteStringValue(SanitizePlainText(element.GetString() ?? string.Empty));
+                break;
+
+            default:
+                element.WriteTo(writer);
+                break;
+        }
+    }
+
+    // Strips NUL characters (rejected by PostgreSQL jsonb with 22P05) and replaces lone UTF-16 surrogates.
+    private static string SanitizePlainText(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return value;
+        }
+
+        StringBuilder? sb = null;
+        for (var i = 0; i < value.Length; i++)
+        {
+            var ch = value[i];
+            if (ch == '\0')
+            {
+                sb ??= new StringBuilder(value.Length).Append(value, 0, i);
+                continue;
+            }
+
+            if (char.IsHighSurrogate(ch))
+            {
+                if (i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+                {
+                    sb?.Append(ch);
+                    sb?.Append(value[i + 1]);
+                    i++;
+                }
+                else
+                {
+                    sb ??= new StringBuilder(value.Length).Append(value, 0, i);
+                    sb.Append('\uFFFD');
+                }
+
+                continue;
+            }
+
+            if (char.IsLowSurrogate(ch))
+            {
+                sb ??= new StringBuilder(value.Length).Append(value, 0, i);
+                sb.Append('\uFFFD');
+                continue;
+            }
+
+            sb?.Append(ch);
+        }
+
+        return sb?.ToString() ?? value;
+    }
 
     private static long? ResolveUserId(ClaimsPrincipal user)
     {
@@ -359,7 +567,7 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
         }
 
         var raw = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
-        return long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id > 0
+        return long.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0
             ? id
             : null;
     }
@@ -440,9 +648,9 @@ public sealed partial class IdempotencyMiddleware(RequestDelegate next)
             }
 
             context.Response.ContentType = envelope.ContentType ?? "application/json; charset=utf-8";
-            if (envelope.Body.HasValue)
+            if (envelope.IsJson)
             {
-                await context.Response.WriteAsync(envelope.Body.Value.GetRawText(), context.RequestAborted);
+                await context.Response.WriteAsync(envelope.Body?.GetRawText() ?? "null", context.RequestAborted);
             }
             else if (envelope.RawBody is not null)
             {

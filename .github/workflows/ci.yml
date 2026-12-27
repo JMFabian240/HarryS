@@ -62,8 +62,13 @@ jobs:
         run: |
           dotnet list Harrys.slnx package --vulnerable --include-transitive --format json > nuget-vuln.json
           jq . nuget-vuln.json
+          PROBLEM_COUNT=$(jq '[.problems[]? | select(.level == "error")] | length' nuget-vuln.json)
           VULN_COUNT=$(jq '[.projects[]?.frameworks[]? | (.topLevelPackages[]?, .transitivePackages[]?) | select((.vulnerabilities // []) | length > 0)] | length' nuget-vuln.json)
           rm -f nuget-vuln.json
+          if [ "$PROBLEM_COUNT" -gt 0 ]; then
+            echo "NuGet vulnerability audit reported $PROBLEM_COUNT error(s)."
+            exit 1
+          fi
           if [ "$VULN_COUNT" -gt 0 ]; then
             echo "Found $VULN_COUNT vulnerable NuGet package(s)."
             exit 1

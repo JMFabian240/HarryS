@@ -8,6 +8,7 @@ using Harrys.Api.Data;
 using Harrys.Api.Modules.Auth.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
 
@@ -230,7 +231,209 @@ public sealed class IdempotencyMiddlewareTests
         Assert.Equal(StatusCodes.Status201Created, t2Ctx.Response.StatusCode);
         Assert.Equal(2, transientRun);
 
+        // 15. Strict ResolveUserId rejects "+1" and " 1 " (PR6-R2-S1).
+        var plusClaimCtx = BuildContext(userA.Id, endpoint, key, """{"qty":1}""", ct, rawUserIdClaim: $"+{userA.Id}");
+        await middleware.InvokeAsync(plusClaimCtx, db, time);
+        Assert.Equal(StatusCodes.Status401Unauthorized, plusClaimCtx.Response.StatusCode);
+
+        var paddedClaimCtx = BuildContext(userA.Id, endpoint, key, """{"qty":1}""", ct, rawUserIdClaim: $" {userA.Id} ");
+        await middleware.InvokeAsync(paddedClaimCtx, db, time);
+        Assert.Equal(StatusCodes.Status401Unauthorized, paddedClaimCtx.Response.StatusCode);
+
+        // 16. Escaped \u0000 NUL in JSON is sanitized for PostgreSQL jsonb while preserving literal \\u0000 (PR6-R2-C2).
+        var nulKey = Guid.NewGuid().ToString();
+        var nulRuns = 0;
+        var nulMw = new IdempotencyMiddleware(async ctx =>
+        {
+            nulRuns++;
+            ctx.Response.StatusCode = StatusCodes.Status201Created;
+            ctx.Response.ContentType = "application/json; charset=utf-8";
+            await ctx.Response.WriteAsync("""{"msg":"ok\u0000bad","literal":"keep\\u0000text"}""", ctx.RequestAborted);
+        });
+        var nul1Ctx = BuildContext(userA.Id, endpoint, nulKey, """{"nul":1}""", ct);
+        await nulMw.InvokeAsync(nul1Ctx, db, time);
+        Assert.Equal(StatusCodes.Status201Created, nul1Ctx.Response.StatusCode);
+        Assert.Equal(1, nulRuns);
+
+        var nul2Ctx = BuildContext(userA.Id, endpoint, nulKey, """{"nul":1}""", ct);
+        await nulMw.InvokeAsync(nul2Ctx, db, time);
+        Assert.Equal(StatusCodes.Status201Created, nul2Ctx.Response.StatusCode);
+        Assert.Equal(1, nulRuns);
+        using (var nulDoc = JsonDocument.Parse(ReadBody(nul2Ctx)))
+        {
+            Assert.Equal("okbad", nulDoc.RootElement.GetProperty("msg").GetString());
+            Assert.Equal(@"keep\u0000text", nulDoc.RootElement.GetProperty("literal").GetString());
+        }
+
+        // 17. JSON literal "null" body replays as exact "null" (PR6-R2-W2).
+        var nullBodyKey = Guid.NewGuid().ToString();
+        var nullBodyRuns = 0;
+        var nullBodyMw = new IdempotencyMiddleware(async ctx =>
+        {
+            nullBodyRuns++;
+            ctx.Response.StatusCode = StatusCodes.Status200OK;
+            ctx.Response.ContentType = "application/json; charset=utf-8";
+            await ctx.Response.WriteAsync("null", ctx.RequestAborted);
+        });
+        var nb1Ctx = BuildContext(userA.Id, endpoint, nullBodyKey, """{"nullbody":1}""", ct);
+        await nullBodyMw.InvokeAsync(nb1Ctx, db, time);
+        Assert.Equal(StatusCodes.Status200OK, nb1Ctx.Response.StatusCode);
+
+        var nb2Ctx = BuildContext(userA.Id, endpoint, nullBodyKey, """{"nullbody":1}""", ct);
+        await nullBodyMw.InvokeAsync(nb2Ctx, db, time);
+        Assert.Equal(StatusCodes.Status200OK, nb2Ctx.Response.StatusCode);
+        Assert.Equal(1, nullBodyRuns);
+        Assert.Contains("application/json", nb2Ctx.Response.ContentType ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("null", ReadBody(nb2Ctx));
+
+        // 18. RequestAborted canceled post-commit STILL persists 201 and replays (PR6-R2-W4).
+        var abortKey = Guid.NewGuid().ToString();
+        var abortRuns = 0;
+        using var abortCts = new CancellationTokenSource();
+        var abortMw = new IdempotencyMiddleware(async ctx =>
+        {
+            abortRuns++;
+            ctx.Response.StatusCode = StatusCodes.Status201Created;
+            await ctx.Response.WriteAsJsonAsync(new { aborted = true, run = abortRuns }, CancellationToken.None);
+            await abortCts.CancelAsync();
+        });
+        var ab1Ctx = BuildContext(userA.Id, endpoint, abortKey, """{"abort":1}""", abortCts.Token);
+        await abortMw.InvokeAsync(ab1Ctx, db, time);
+        Assert.Equal(StatusCodes.Status201Created, ab1Ctx.Response.StatusCode);
+        Assert.Equal(1, abortRuns);
+
+        var ab2Ctx = BuildContext(userA.Id, endpoint, abortKey, """{"abort":1}""", ct);
+        await abortMw.InvokeAsync(ab2Ctx, db, time);
+        Assert.Equal(StatusCodes.Status201Created, ab2Ctx.Response.StatusCode);
+        Assert.Equal(1, abortRuns);
+
         await tx.RollbackAsync(ct);
+    }
+
+    [Fact]
+    public async Task ReleasesReservationViaIsolatedScopeWhenHandlerAbortsTransaction25P02()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (ownerCs, appCs) = LoadConnectionStrings();
+
+        var ownerOptions = new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(ownerCs).Options;
+        await using (var ownerDb = new HarrysDbContext(ownerOptions))
+        {
+            await ownerDb.Database.MigrateAsync(ct);
+        }
+
+        long userId;
+        await using (var setupDb = new HarrysDbContext(new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(appCs).Options))
+        {
+            var user = new Usuario { Rol = "CLIENTE", Activo = true, CreadoEn = DateTimeOffset.UtcNow, ActualizadoEn = DateTimeOffset.UtcNow };
+            setupDb.Usuarios.Add(user);
+            await setupDb.SaveChangesAsync(ct);
+            userId = user.Id;
+        }
+
+        var key = Guid.NewGuid().ToString("D");
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddDbContext<HarrysDbContext>(o => o.UseNpgsql(appCs));
+            await using var provider = services.BuildServiceProvider();
+
+            var endpoint = new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(new RequireIdempotencyAttribute()), "test");
+            var time = new FixedTimeProvider(DateTimeOffset.UtcNow);
+            var runs = 0;
+
+            await using var reqDb = new HarrysDbContext(new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(appCs).Options);
+            var mw = new IdempotencyMiddleware(async ctx =>
+            {
+                runs++;
+                if (runs == 1)
+                {
+                    await using var badTx = await reqDb.Database.BeginTransactionAsync(ct);
+                    await reqDb.Database.ExecuteSqlRawAsync("SELECT * FROM tabla_que_no_existe_25p02", ct);
+                }
+
+                ctx.Response.StatusCode = StatusCodes.Status201Created;
+                await ctx.Response.WriteAsJsonAsync(new { recovered = true }, ctx.RequestAborted);
+            });
+
+            var ctx1 = BuildContext(userId, endpoint, key, """{"tx":1}""", ct);
+            ctx1.RequestServices = provider;
+            await Assert.ThrowsAsync<PostgresException>(() => mw.InvokeAsync(ctx1, reqDb, time));
+
+            // Reservation must be immediately deleted via isolated scope (even though reqDb hit 25P02).
+            await using var retryDb = new HarrysDbContext(new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(appCs).Options);
+            var ctx2 = BuildContext(userId, endpoint, key, """{"tx":1}""", ct);
+            ctx2.RequestServices = provider;
+            await mw.InvokeAsync(ctx2, retryDb, time);
+            Assert.Equal(StatusCodes.Status201Created, ctx2.Response.StatusCode);
+            Assert.Equal(2, runs);
+        }
+        finally
+        {
+            await using var cleanupDb = new HarrysDbContext(new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(ownerCs).Options);
+            await cleanupDb.ClavesIdempotencia.Where(x => x.UsuarioId == userId).ExecuteDeleteAsync(CancellationToken.None);
+            await cleanupDb.Usuarios.Where(x => x.Id == userId).ExecuteDeleteAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task KeepsReservationWhenPostCommitPersistFailsSoRetryCannotDoubleExecute()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (ownerCs, appCs) = LoadConnectionStrings();
+
+        var ownerOptions = new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(ownerCs).Options;
+        await using (var ownerDb = new HarrysDbContext(ownerOptions))
+        {
+            await ownerDb.Database.MigrateAsync(ct);
+        }
+
+        long userId;
+        await using (var setupDb = new HarrysDbContext(new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(appCs).Options))
+        {
+            var user = new Usuario { Rol = "CLIENTE", Activo = true, CreadoEn = DateTimeOffset.UtcNow, ActualizadoEn = DateTimeOffset.UtcNow };
+            setupDb.Usuarios.Add(user);
+            await setupDb.SaveChangesAsync(ct);
+            userId = user.Id;
+        }
+
+        var key = Guid.NewGuid();
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddDbContext<HarrysDbContext>(o => o.UseNpgsql(appCs));
+            await using var provider = services.BuildServiceProvider();
+
+            var endpoint = new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(new RequireIdempotencyAttribute()), "test");
+            var time = new FixedTimeProvider(DateTimeOffset.UtcNow);
+            var reqDb = new HarrysDbContext(new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(appCs).Options);
+
+            var mw = new IdempotencyMiddleware(async ctx =>
+            {
+                ctx.Response.StatusCode = StatusCodes.Status201Created;
+                await ctx.Response.WriteAsJsonAsync(new { ok = true }, ctx.RequestAborted);
+                // Force post-commit ExecuteUpdateAsync to fail by disposing the scoped DbContext.
+                await reqDb.DisposeAsync();
+            });
+
+            var ctx1 = BuildContext(userId, endpoint, key.ToString("D"), """{"persist":1}""", ct);
+            ctx1.RequestServices = provider;
+            await mw.InvokeAsync(ctx1, reqDb, time);
+            Assert.Equal(StatusCodes.Status201Created, ctx1.Response.StatusCode);
+
+            // CRITICAL (PR6-R2-C1): The reservation MUST STILL EXIST after post-commit failure.
+            await using var checkDb = new HarrysDbContext(new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(ownerCs).Options);
+            var row = await checkDb.ClavesIdempotencia
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.UsuarioId == userId && x.ClaveUuid == key, ct);
+            Assert.NotNull(row);
+        }
+        finally
+        {
+            await using var cleanupDb = new HarrysDbContext(new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(ownerCs).Options);
+            await cleanupDb.ClavesIdempotencia.Where(x => x.UsuarioId == userId).ExecuteDeleteAsync(CancellationToken.None);
+            await cleanupDb.Usuarios.Where(x => x.Id == userId).ExecuteDeleteAsync(CancellationToken.None);
+        }
     }
 
     [Fact]
@@ -307,11 +510,12 @@ public sealed class IdempotencyMiddlewareTests
         string? idempotencyKey,
         string jsonBody,
         CancellationToken ct,
-        bool authenticated = true)
+        bool authenticated = true,
+        string? rawUserIdClaim = null)
     {
         var identity = authenticated
             ? new ClaimsIdentity(
-                [new Claim(ClaimTypes.NameIdentifier, userId.ToString(CultureInfo.InvariantCulture))],
+                [new Claim(ClaimTypes.NameIdentifier, rawUserIdClaim ?? userId.ToString(CultureInfo.InvariantCulture))],
                 "TestAuth")
             : new ClaimsIdentity();
 

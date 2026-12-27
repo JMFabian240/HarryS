@@ -1089,7 +1089,7 @@ namespace Harrys.Api.Data.Migrations
                             REVOKE INSERT, UPDATE, DELETE ON TABLE "__EFMigrationsHistory" FROM harrys_app;
                         END IF;
                     ELSE
-                        RAISE NOTICE 'Rol harrys_app no existe; se omite hardening de privilegios.';
+                        RAISE WARNING 'Rol harrys_app no existe; se omite hardening de privilegios.';
                     END IF;
                 END
                 $$;
