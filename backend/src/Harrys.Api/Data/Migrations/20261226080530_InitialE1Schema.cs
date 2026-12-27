@@ -1085,6 +1085,11 @@ namespace Harrys.Api.Data.Migrations
                         GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO harrys_app;
                         GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO harrys_app;
                         REVOKE UPDATE, DELETE ON TABLE registro_auditoria, movimiento_inventario FROM harrys_app;
+                        IF to_regclass('public."__EFMigrationsHistory"') IS NOT NULL THEN
+                            REVOKE INSERT, UPDATE, DELETE ON TABLE "__EFMigrationsHistory" FROM harrys_app;
+                        END IF;
+                    ELSE
+                        RAISE NOTICE 'Rol harrys_app no existe; se omite hardening de privilegios.';
                     END IF;
                 END
                 $$;

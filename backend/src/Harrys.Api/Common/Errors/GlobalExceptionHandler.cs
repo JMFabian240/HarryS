@@ -14,6 +14,9 @@ public sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHandle
     [LoggerMessage(Level = LogLevel.Information, Message = "Domain error {Code} ({StatusCode}) for {Method} {Path}")]
     private partial void LogDomainError(string code, int statusCode, string method, PathString path);
 
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Client canceled request for {Method} {Path}")]
+    private partial void LogClientCanceled(string method, PathString path);
+
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,
@@ -25,6 +28,13 @@ public sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHandle
         if (httpContext.Response.HasStarted)
         {
             return false;
+        }
+
+        if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
+        {
+            LogClientCanceled(httpContext.Request.Method, httpContext.Request.Path);
+            httpContext.Response.StatusCode = 499;
+            return true;
         }
 
         if (exception is ApiDomainException domainException)

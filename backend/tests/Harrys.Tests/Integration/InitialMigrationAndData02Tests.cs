@@ -265,6 +265,43 @@ public sealed class InitialMigrationAndData02Tests
             await sp8.RollbackAsync(ct);
         }
 
+        // 7. Privilege hardening: harrys_app must NOT be able to INSERT/UPDATE/DELETE __EFMigrationsHistory (PR6-W5).
+        await using (var sp9 = await SavepointAsync(tx, "sp_mig_ins", ct))
+        {
+            var ex = await Assert.ThrowsAsync<PostgresException>(async () =>
+            {
+                await appDb.Database.ExecuteSqlRawAsync(
+                    """INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion") VALUES ('20990101_Fake', '10.0.0')""",
+                    ct);
+            });
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, ex.SqlState);
+            await sp9.RollbackAsync(ct);
+        }
+
+        await using (var sp10 = await SavepointAsync(tx, "sp_mig_upd", ct))
+        {
+            var ex = await Assert.ThrowsAsync<PostgresException>(async () =>
+            {
+                await appDb.Database.ExecuteSqlRawAsync(
+                    """UPDATE "__EFMigrationsHistory" SET "ProductVersion" = '0.0.0'""",
+                    ct);
+            });
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, ex.SqlState);
+            await sp10.RollbackAsync(ct);
+        }
+
+        await using (var sp11 = await SavepointAsync(tx, "sp_mig_del", ct))
+        {
+            var ex = await Assert.ThrowsAsync<PostgresException>(async () =>
+            {
+                await appDb.Database.ExecuteSqlRawAsync(
+                    """DELETE FROM "__EFMigrationsHistory" """,
+                    ct);
+            });
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, ex.SqlState);
+            await sp11.RollbackAsync(ct);
+        }
+
         await tx.RollbackAsync(ct);
     }
 

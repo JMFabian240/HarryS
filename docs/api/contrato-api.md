@@ -351,6 +351,7 @@ Sobre JSON uniforme para todo `4xx` / `5xx`:
 | `IDEMPOTENCY_KEY_REUTILIZADA` | `422` | La clave `Idempotency-Key` ya se usó con un cuerpo diferente. | Reuso incompatible dentro de `24 h` (`S-12`). |
 | `LIMITE_EXCEDIDO` | `429` | Demasiadas solicitudes; espera antes de reintentar. | Límite de tasa, bloqueo `PS-07`/`PS-10` o techo `PS-34` (+ `Retry-After`). |
 | `SERVICIO_NO_DISPONIBLE` | `503` | Servicio temporalmente no disponible. | Falla de conectividad con PostgreSQL en `GET /api/v1/health`. |
+| `ERROR_INTERNO` | `500` | Ocurrió un error inesperado al procesar la solicitud. | Excepción no controlada registrada en logs estructurados sin exponer detalles internos (`PS-26`). |
 
 ---
 

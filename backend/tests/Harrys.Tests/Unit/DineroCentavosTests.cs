@@ -34,6 +34,27 @@ public sealed class DineroCentavosTests
     }
 
     [Fact]
+    public void FromPesosExactAcceptsTwoDecimalsAndRejectsExtraPrecision()
+    {
+        Assert.Equal(0L, DineroCentavos.FromPesosExact(0m).Centavos);
+        Assert.Equal(1250L, DineroCentavos.FromPesosExact(12.5m).Centavos);
+        Assert.Equal(1250L, DineroCentavos.FromPesosExact(12.50m).Centavos);
+        Assert.Equal(-345L, DineroCentavos.FromPesosExact(-3.45m).Centavos);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = DineroCentavos.FromPesosExact(1.005m));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = DineroCentavos.FromPesosExact(0.001m));
+    }
+
+    [Fact]
+    public void FormatMxnFormatsWithoutDependingOnOsIcu()
+    {
+        Assert.Equal("$0.00", DineroCentavos.FromCentavos(0).FormatMxn());
+        Assert.Equal("$12.50", DineroCentavos.FromCentavos(1250).FormatMxn());
+        Assert.Equal("$1,250.50", DineroCentavos.FromCentavos(125050).FormatMxn());
+        Assert.Equal("-$3.50", DineroCentavos.FromCentavos(-350).FormatMxn());
+    }
+
+    [Fact]
     public void CheckedArithmeticThrowsOnOverflow()
     {
         var max = DineroCentavos.FromCentavos(long.MaxValue);

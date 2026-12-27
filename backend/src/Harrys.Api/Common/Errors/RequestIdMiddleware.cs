@@ -7,7 +7,7 @@ public sealed partial class RequestIdMiddleware(RequestDelegate next)
 {
     public const string HeaderName = "X-Request-ID";
 
-    [GeneratedRegex("^[A-Za-z0-9._-]{1,64}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A[A-Za-z0-9._-]{1,64}\z", RegexOptions.CultureInvariant)]
     private static partial Regex ValidRequestIdRegex();
 
     public async Task InvokeAsync(HttpContext context)
