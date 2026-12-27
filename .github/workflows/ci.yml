@@ -9,6 +9,20 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: harrys_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_postgres_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d harrys_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
     defaults:
       run:
         working-directory: backend
@@ -17,12 +31,33 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - name: Initialize PostgreSQL roles (harrys_owner / harrys_app)
+        working-directory: .
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGPASSWORD: ci_postgres_password
+          POSTGRES_DB: harrys_ci
+          POSTGRES_USER: postgres
+          HARRYS_OWNER_PASSWORD: ci_owner_password
+          HARRYS_APP_PASSWORD: ci_app_password
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client
+          fi
+          sh database/dev-init/01-roles.sh
       - run: dotnet restore --locked-mode Harrys.slnx
       - run: dotnet format --verify-no-changes Harrys.slnx
       - run: dotnet build --no-restore -c Release -warnaserror Harrys.slnx
         env:
           SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
       - run: dotnet test --no-build -c Release --solution Harrys.slnx
+        env:
+          TEST_PG_HOST: 127.0.0.1
+          TEST_PG_PORT: "5432"
+          POSTGRES_DB: harrys_ci
+          HARRYS_OWNER_PASSWORD: ci_owner_password
+          HARRYS_APP_PASSWORD: ci_app_password
       - run: dotnet list package --vulnerable --include-transitive
 
   frontend:
