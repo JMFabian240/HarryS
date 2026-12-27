@@ -11,10 +11,10 @@ Lista de verificación ejecutable por fases para la **Entrega 1: Operar** de **H
 
 ## Fase 0 — Cimientos de Datos, Base Transversal y Arquitectura (`T1`–`T2` · Secuencial)
 
-- [ ] `T1` — Implementar `DineroCentavos` (`long` con aritmética `checked`, `PS-17`), helper `ZonaHorariaMx` sobre `TimeProvider` (`America/Mexico_City`) y mapeo `ProblemDetails` con códigos de error canónicos.
-- [ ] `T1` — Implementar `IdempotencyMiddleware` respaldado en `clave_idempotencia` (`Idempotency-Key`).
-- [ ] `T1` — Configurar `HarrysDbContext` (EF Core 10 + Npgsql) y configuraciones Fluent API de las 28 tablas de E1 (constraints `ux_usuario_admin_unico`, `ck_config_singleton`, `ck_producto_stock`, `ck_codigo_verif_*`, XOR en `producto_insumo` y `movimiento_inventario`, columnas `stock_remate*` en `0`).
-- [ ] `T1` — Generar migración inicial EF Core incluyendo `REVOKE UPDATE, DELETE` a `harrys_app` sobre `registro_auditoria` y `movimiento_inventario` (`DATA-02`).
+- [x] `T1` — Implementar `DineroCentavos` (`long` con aritmética `checked`, `PS-17`), helper `ZonaHorariaMx` sobre `TimeProvider` (`America/Mexico_City`) y mapeo `ProblemDetails` con códigos de error canónicos.
+- [x] `T1` — Implementar `IdempotencyMiddleware` respaldado en `clave_idempotencia` (`Idempotency-Key`).
+- [x] `T1` — Configurar `HarrysDbContext` (EF Core 10 + Npgsql) y configuraciones Fluent API de las 28 tablas de E1 (constraints `ux_usuario_admin_unico`, `ck_config_singleton`, `ck_producto_stock`, `ck_codigo_verif_*`, XOR en `producto_insumo` y `movimiento_inventario`, columnas `stock_remate*` en `0`).
+- [x] `T1` — Generar migración inicial EF Core incluyendo `REVOKE UPDATE, DELETE` a `harrys_app` sobre `registro_auditoria` y `movimiento_inventario` (`DATA-02`).
 - [ ] `T2` — Implementar `IAuditoriaService` (escritura inmutable) y módulo `Configuracion` (`GET/PATCH /admin/configuracion`, `POST /admin/configuracion/restablecer`, `RF-30`–`RF-33`, `RF-39`, `RF-122`).
 - [ ] `T2` — Implementar comandos CLI en `Program.cs`: `seed-base`, `seed-demo`, `admin-bootstrap`, `admin-reset-totp`.
 - [ ] `T2` — Añadir pruebas `NetArchTest` validando ADP (`Base` sin dependencias a `Dominio`, `Reports -> Orders -> Dominio -> Base`) y prueba `DATA-02` contra PostgreSQL 18.
