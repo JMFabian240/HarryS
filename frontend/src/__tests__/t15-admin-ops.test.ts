@@ -1,0 +1,345 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetCsrfCache } from '@/shared/api/client'
+import CuentasView from '@/features/admin/CuentasView.vue'
+import FinanzasView from '@/features/admin/FinanzasView.vue'
+import OutboxView from '@/features/admin/OutboxView.vue'
+import { lineTotalCentavos, parsePesosToCentavos } from '@/features/admin/helpers'
+
+function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status: init.status ?? 200,
+    headers: {
+      'content-type': 'application/json',
+      ...init.headers,
+    },
+  })
+}
+
+function parseJsonBody(init?: RequestInit): Record<string, unknown> {
+  if (typeof init?.body !== 'string') {
+    return {}
+  }
+  return JSON.parse(init.body) as Record<string, unknown>
+}
+
+describe('T15 Admin Helpers & Views - Cuentas, Finanzas, Outbox', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    resetCsrfCache()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('parses pesos strings into exact integer centavos without floating point drift', () => {
+    expect(parsePesosToCentavos('19.99')).toBe(1999)
+    expect(parsePesosToCentavos('0.1')).toBe(10)
+    expect(parsePesosToCentavos('120')).toBe(12000)
+    expect(parsePesosToCentavos('0')).toBe(0)
+    expect(parsePesosToCentavos('12.345')).toBeNull()
+    expect(parsePesosToCentavos('-5')).toBeNull()
+    expect(parsePesosToCentavos('abc')).toBeNull()
+    expect(lineTotalCentavos(1999, 3)).toBe(5997)
+  })
+
+  it('CuentasView enforces 3 PS-46 proofs, clears totp_admin after submit, handles pending & ARCO actions', async () => {
+    let resetPasswordPayload: Record<string, unknown> | null = null
+    let resolveArcoPayload: Record<string, unknown> | null = null
+    let correoCorregido = false
+    let pendienteEliminada = false
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      if (url === '/api/v1/auth/csrf') {
+        return jsonResponse({ token: 'csrf-cta' })
+      }
+      if (url.startsWith('/api/v1/admin/cuentas/arco/') && url.endsWith('/resolver')) {
+        resolveArcoPayload = parseJsonBody(init)
+        return jsonResponse({
+          id: 30,
+          cliente_id: 2,
+          tipo: 'CANCELACION',
+          estado: 'APROBADA',
+          motivo: 'Solicitud válida',
+          tiene_strikes_activos: false,
+          creado_en: '2026-12-27T12:00:00Z',
+        })
+      }
+      if (url.startsWith('/api/v1/admin/cuentas/arco')) {
+        return jsonResponse({
+          total: 1,
+          page: 1,
+          page_size: 20,
+          items: [
+            {
+              id: 30,
+              cliente_id: 2,
+              tipo: 'CANCELACION',
+              estado: 'PENDIENTE',
+              motivo: 'Ya no usaré la app',
+              tiene_strikes_activos: true,
+              creado_en: '2026-12-27T12:00:00Z',
+            },
+          ],
+        })
+      }
+      if (url === '/api/v1/admin/cuentas/20/restablecer-password' && method === 'POST') {
+        resetPasswordPayload = parseJsonBody(init)
+        return jsonResponse({ password_temporal: 'Tmp#987654', debe_cambiar_password: true })
+      }
+      if (url === '/api/v1/admin/cuentas/21/corregir-correo' && method === 'PATCH') {
+        correoCorregido = true
+        return jsonResponse({ message: 'Correo actualizado.' })
+      }
+      if (url === '/api/v1/admin/cuentas/21/pendiente' && method === 'DELETE') {
+        pendienteEliminada = true
+        return new Response(null, { status: 204 })
+      }
+      if (url.startsWith('/api/v1/admin/cuentas') && method === 'GET') {
+        return jsonResponse({
+          total: 2,
+          page: 1,
+          page_size: 20,
+          items: [
+            {
+              cuenta_id: 20,
+              usuario_id: 200,
+              cliente_id: 2,
+              username: 'ana.lopez',
+              nombre: 'Ana López',
+              email: 'ana@uni.mx',
+              rol: 'CLIENTE',
+              correo_verificado: true,
+              totp_activo: true,
+              activo: true,
+              strikes_compras: 0,
+              strikes_apartados_pedidos: 0,
+              bloqueo_compras: false,
+              bloqueo_apartados_pedidos: false,
+              adeudo_fiado_centavos: 0,
+              puntos_disponibles: 10,
+            },
+            {
+              cuenta_id: 21,
+              usuario_id: 201,
+              cliente_id: 3,
+              username: 'luis.p',
+              nombre: 'Luis Pérez',
+              email: 'luis@typo.mx',
+              rol: 'CLIENTE',
+              correo_verificado: false,
+              verificacion_expira_en: '2026-12-28T12:00:00Z',
+              totp_activo: false,
+              activo: true,
+              strikes_compras: 0,
+              strikes_apartados_pedidos: 0,
+              bloqueo_compras: false,
+              bloqueo_apartados_pedidos: false,
+              adeudo_fiado_centavos: 0,
+              puntos_disponibles: 0,
+            },
+          ],
+        })
+      }
+      return jsonResponse({ code: 'NOT_FOUND', message: url, details: null }, { status: 404 })
+    })
+
+    const wrapper = mount(CuentasView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Ana López')
+    expect(wrapper.text()).toContain('Luis Pérez')
+
+    // Pending actions
+    await wrapper.get('[data-testid="cta-fix-email-21"]').trigger('click')
+    await wrapper.get('[data-testid="cta-new-email"]').setValue('luis@uni.mx')
+    await wrapper.get('[data-testid="cta-fix-email-submit"]').trigger('click')
+    await flushPromises()
+    expect(correoCorregido).toBe(true)
+
+    await wrapper.get('[data-testid="cta-del-pendiente-21"]').trigger('click')
+    await wrapper.get('[data-testid="cta-del-confirm"]').trigger('click')
+    await flushPromises()
+    expect(pendienteEliminada).toBe(true)
+
+    // PS-46 manual password recovery modal
+    await wrapper.get('[data-testid="cta-reset-pwd-20"]').trigger('click')
+    const submitBtn = wrapper.get('[data-testid="cta-rec-submit"]')
+    expect(submitBtn.attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[data-testid="cta-rec-presencial"]').setValue(true)
+    await wrapper.get('[data-testid="cta-rec-motivo"]').setValue('Identidad verificada con credencial')
+    await wrapper.get('[data-testid="cta-rec-totp"]').setValue('123456')
+    expect(submitBtn.attributes('disabled')).toBeUndefined()
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(resetPasswordPayload).toEqual({
+      identidad_verificada_presencial: true,
+      motivo: 'Identidad verificada con credencial',
+      codigo_totp_admin: '123456',
+    })
+    expect(wrapper.text()).toContain('Tmp#987654')
+
+    // Reopen modal and assert totp_admin input is cleared from memory
+    await wrapper.get('[data-testid="cta-rec-close"]').trigger('click')
+    await wrapper.get('[data-testid="cta-reset-pwd-20"]').trigger('click')
+    expect((wrapper.get('[data-testid="cta-rec-totp"]').element as HTMLInputElement).value).toBe('')
+    await wrapper.get('[data-testid="cta-rec-close"]').trigger('click')
+
+    // ARCO tab
+    await wrapper.get('[data-testid="cta-tab-arco"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('CANCELACION')
+    await wrapper.get('[data-testid="arco-open-30"]').trigger('click')
+    await wrapper.get('[data-testid="arco-decision"]').setValue('APROBAR')
+    await wrapper.get('[data-testid="arco-motivo"]').setValue('Solicitud válida')
+    await wrapper.get('[data-testid="arco-submit"]').trigger('click')
+    await flushPromises()
+    expect(resolveArcoPayload).toEqual({
+      decision: 'APROBAR',
+      motivo: 'Solicitud válida',
+    })
+  })
+
+  it('FinanzasView separates Pérdida por merma from Ganancia neta base and loads all 4 tabs', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.startsWith('/api/v1/admin/reportes/diario')) {
+        return jsonResponse({
+          fecha: '2026-12-27',
+          total_recaudado_centavos: 50000,
+          efectivo_centavos: 30000,
+          tarjeta_terminal_centavos: 12000,
+          transferencia_centavos: 8000,
+          fiado_por_cobrar_centavos: 0,
+          ordenes_entregadas: 12,
+          anulaciones: 1,
+        })
+      }
+      if (url.startsWith('/api/v1/admin/reportes/periodo')) {
+        return jsonResponse({
+          desde: '2026-12-21',
+          hasta: '2026-12-27',
+          total_recaudado_centavos: 200000,
+          cogs_centavos: 90000,
+          costo_recompensas_canjeadas_centavos: 0,
+          perdida_incobrables_centavos: 0,
+          ganancia_neta_centavos: 110000,
+          perdida_merma_informativa_centavos: 4500,
+          autoconsumo_informativo_centavos: 1500,
+        })
+      }
+      if (url.startsWith('/api/v1/admin/reportes/rotacion')) {
+        return jsonResponse([
+          {
+            producto_id: 10,
+            nombre: 'Café Americano',
+            unidades_vendidas: 40,
+            ingresos_centavos: 80000,
+          },
+        ])
+      }
+      if (url.startsWith('/api/v1/admin/reportes/auditoria')) {
+        return jsonResponse({
+          total: 1,
+          page: 1,
+          page_size: 20,
+          items: [
+            {
+              id: 500,
+              actor_id: 1,
+              actor_sistema: null,
+              accion: 'CONFIG_UPDATE',
+              entidad: 'configuracion_sistema',
+              entidad_id: 1,
+              motivo: 'Cambio de punto',
+              creado_en: '2026-12-27T14:00:00Z',
+            },
+          ],
+        })
+      }
+      return jsonResponse({ code: 'NOT_FOUND', message: url, details: null }, { status: 404 })
+    })
+
+    const wrapper = mount(FinanzasView)
+    await flushPromises()
+    expect(wrapper.text()).toContain('$500.00')
+    expect(wrapper.text()).toContain('$300.00')
+
+    await wrapper.get('[data-testid="fin-tab-periodo"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('$2,000.00')
+    expect(wrapper.text()).toContain('$900.00')
+    expect(wrapper.text()).toContain('$1,100.00')
+    expect(wrapper.text()).toContain('Pérdida por merma')
+    expect(wrapper.text()).toContain('$45.00')
+
+    await wrapper.get('[data-testid="fin-tab-rotacion"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Café Americano')
+
+    await wrapper.get('[data-testid="fin-tab-auditoria"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('CONFIG_UPDATE')
+  })
+
+  it('OutboxView renders provider quotas, P1/P2 messages, filters by estado and refreshes', async () => {
+    const requestedUrls: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      requestedUrls.push(url)
+      return jsonResponse({
+        total: 1,
+        page: 1,
+        page_size: 20,
+        proveedores: [
+          {
+            proveedor: 'Brevo',
+            enviados_hoy: 12,
+            limite_diario: 300,
+            enviados_mes: 120,
+            limite_mensual: 9000,
+            cuota_agotada_hasta: null,
+          },
+        ],
+        items: [
+          {
+            id: 91,
+            plantilla: 'OTP_REGISTRO',
+            prioridad: 'P1',
+            estado: 'FALLIDO',
+            intentos: 3,
+            ultimo_error: 'Timeout SMTP',
+            creado_en: '2026-12-27T13:00:00Z',
+            enviado_en: null,
+          },
+        ],
+      })
+    })
+
+    const wrapper = mount(OutboxView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Brevo')
+    expect(wrapper.text()).toContain('12 / 300')
+    expect(wrapper.text()).toContain('OTP_REGISTRO')
+    expect(wrapper.text()).toContain('P1')
+    expect(wrapper.text()).toContain('FALLIDO')
+    expect(wrapper.text()).toContain('Timeout SMTP')
+
+    await wrapper.get('[data-testid="outbox-filter-estado"]').setValue('FALLIDO')
+    await flushPromises()
+    expect(requestedUrls.some((u) => u.includes('estado=FALLIDO'))).toBe(true)
+
+    const countBefore = requestedUrls.length
+    await wrapper.get('[data-testid="outbox-refresh"]').trigger('click')
+    await flushPromises()
+    expect(requestedUrls.length).toBe(countBefore + 1)
+  })
+})
