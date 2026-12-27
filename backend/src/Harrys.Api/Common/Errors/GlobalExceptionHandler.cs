@@ -30,6 +30,12 @@ public sealed partial class GlobalExceptionHandler(ILogger<GlobalExceptionHandle
             return false;
         }
 
+        // ExceptionHandlerMiddleware clears headers before calling TryHandleAsync; preserve no-store on admin routes (PS-23).
+        if (httpContext.Request.Path.StartsWithSegments("/api/v1/admin", StringComparison.OrdinalIgnoreCase))
+        {
+            httpContext.Response.Headers.CacheControl = "private, no-store";
+        }
+
         if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
         {
             LogClientCanceled(httpContext.Request.Method, httpContext.Request.Path);

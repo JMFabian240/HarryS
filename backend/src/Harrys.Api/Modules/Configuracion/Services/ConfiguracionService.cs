@@ -12,6 +12,14 @@ public sealed class ConfiguracionService(
     IAuditoriaService auditoria,
     TimeProvider timeProvider) : IConfiguracionService
 {
+    private static readonly HashSet<string> SensitiveFields = new(StringComparer.Ordinal)
+    {
+        "titular",
+        "clabe_o_cuenta",
+        "banco",
+        "referencia_instruccion",
+    };
+
     public async Task<ConfiguracionSistemaDto> ObtenerAsync(CancellationToken ct = default)
     {
         var entity = await db.ConfiguracionesSistema
@@ -57,11 +65,17 @@ public sealed class ConfiguracionService(
         entity.ActualizadoEn = timeProvider.GetUtcNow();
         var despues = ConfiguracionSistemaDto.FromEntity(entity);
 
+        // Do not persist PII or bank account numbers in append-only registro_auditoria (RN-01 / RF-115).
+        var cambiosSanitizados = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var (key, value) in cambios)
+        {
+            cambiosSanitizados[key] = SensitiveFields.Contains(key) ? "[REDACTADO]" : value;
+        }
+
         var snapshot = JsonSerializer.Serialize(new
         {
-            antes,
-            despues,
             campos = cambios.Keys.ToArray(),
+            valores_nuevos = cambiosSanitizados,
         });
 
         auditoria.Agregar(new AuditoriaEntrada(
@@ -96,12 +110,17 @@ public sealed class ConfiguracionService(
                 ErrorCodes.RecursoNoEncontrado,
                 "La configuración del sistema no está inicializada.");
 
-        var antes = ConfiguracionSistemaDto.FromEntity(entity);
         // Update in-place: never delete/reinsert id=1 due to GENERATED ALWAYS AS IDENTITY + ck_config_singleton (RF-122).
         ConfiguracionDefaults.ApplyFactoryDefaults(entity, timeProvider.GetUtcNow());
         var despues = ConfiguracionSistemaDto.FromEntity(entity);
 
-        var snapshot = JsonSerializer.Serialize(new { antes, despues });
+        // Do not persist PII or bank account numbers in append-only registro_auditoria (RN-01 / RF-115).
+        var snapshot = JsonSerializer.Serialize(new
+        {
+            operacion = "RESTABLECIDO_FABRICA",
+            datos_bancarios_redactados = true,
+        });
+
         auditoria.Agregar(new AuditoriaEntrada(
             UsuarioId: usuarioId,
             ActorSistema: null,

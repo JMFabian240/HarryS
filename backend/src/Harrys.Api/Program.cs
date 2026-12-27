@@ -62,7 +62,7 @@ if (builder.Environment.IsDevelopment())
     builder.Services.AddOpenApi();
 }
 
-var app = builder.Build();
+await using var app = builder.Build();
 
 if (CliCommandRunner.IsCliCommand(args))
 {

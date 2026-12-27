@@ -93,7 +93,7 @@ public sealed class ConfiguracionAndCliTests
 
         try
         {
-            // 1. seed-base MUST FAIL when ADMIN_SEED__PASSWORD < 16 chars (PS-14). Runs as harrys_app!
+            // 1. seed-base MUST FAIL on extra args, invalid username/email, weak/common/<16/>128/equal passwords (PS-14, PS-06). Runs as harrys_app!
             await using (var db = new HarrysDbContext(new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(appCs).Options))
             {
                 var weakConfig = new ConfigurationBuilder()
@@ -108,11 +108,27 @@ public sealed class ConfiguracionAndCliTests
                 using var output = new StringWriter();
                 using var error = new StringWriter();
                 var runner = new CliCommandRunner(db, hasher, new AuditoriaService(db, time), weakConfig, time, "Development", output, error);
+                Assert.NotEqual(0, await runner.RunAsync(["seed-base", "--dry-run"], ct));
                 var exitCode = await runner.RunAsync(["seed-base"], ct);
 
                 Assert.NotEqual(0, exitCode);
                 Assert.Contains("16", error.ToString(), StringComparison.Ordinal);
                 Assert.False(await db.Usuarios.AnyAsync(u => u.Rol == "ADMIN", ct));
+                Assert.False(await db.ConfiguracionesSistema.AnyAsync(ct));
+
+                var commonConfig = new ConfigurationBuilder()
+                    .AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["ADMIN_SEED:USERNAME"] = "admin_t2",
+                        ["ADMIN_SEED:EMAIL"] = "admin-t2@harrys.local",
+                        ["ADMIN_SEED:PASSWORD"] = "harrysadmin12345",
+                    })
+                    .Build();
+                using var out2 = new StringWriter();
+                using var err2 = new StringWriter();
+                var commonRunner = new CliCommandRunner(db, hasher, new AuditoriaService(db, time), commonConfig, time, "Development", out2, err2);
+                Assert.NotEqual(0, await commonRunner.RunAsync(["seed-base"], ct));
+                Assert.False(await db.ConfiguracionesSistema.AnyAsync(ct));
             }
 
             // 2. seed-base succeeds with >=16 chars as harrys_app, sets DebeCambiarPassword=true, seeds singleton + L-V schedules + categories.
@@ -202,6 +218,7 @@ public sealed class ConfiguracionAndCliTests
                 Assert.Equal(0, await devRunner2.RunAsync(["seed-demo"], ct));
                 Assert.Equal(productCount1, await db.Productos.CountAsync(ct));
                 Assert.Equal(1, await db.Clientes.CountAsync(ct));
+                Assert.Equal(productCount1, await db.MovimientosInventario.CountAsync(m => m.Tipo == "ENTRADA_PAQUETE", ct));
             }
 
             // 5. admin-bootstrap emits 12-char unambiguous code hashed in codigo_verificacion (15 min expiry), no plaintext in audit (PS-39). Runs as harrys_app.
@@ -309,6 +326,11 @@ public sealed class ConfiguracionAndCliTests
                     .SingleAsync(e => e.CuentaAccesoId == adminCuentaId && e.Tipo == "TOTP_RESET", ct);
                 Assert.Equal(64, secEvent.IdentificadorHash.Length);
                 Assert.Equal(64, secEvent.IpHash.Length);
+
+                var outboxAlert = await db.EmailOutbox.AsNoTracking()
+                    .SingleAsync(e => e.UsuarioId == adminUserId && e.Prioridad == "P1", ct);
+                Assert.Equal("PENDIENTE", outboxAlert.Estado);
+                Assert.Contains("TOTP", outboxAlert.Asunto, StringComparison.Ordinal);
             }
 
             // 8. HTTP endpoints via WebApplicationFactory with test role header middleware (harrys_app role).
@@ -444,6 +466,7 @@ public sealed class ConfiguracionAndCliTests
 
                 using var res = await client.SendAsync(req, ct);
                 Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+                Assert.True(res.Headers.CacheControl?.Private == true && res.Headers.CacheControl?.NoStore == true);
                 using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
                 Assert.Equal(ErrorCodes.ValidacionInvalida, doc.RootElement.GetProperty("code").GetString());
             }
@@ -476,11 +499,18 @@ public sealed class ConfiguracionAndCliTests
                 var lunes = await ownerDb.HorariosDia.AsNoTracking().SingleAsync(h => h.DiaSemana == 1, ct);
                 Assert.Equal(new TimeOnly(17, 30), lunes.HoraCierre);
 
-                var auditActions = await ownerDb.RegistrosAuditoria.AsNoTracking()
-                    .Select(a => a.Accion)
-                    .ToListAsync(ct);
+                var auditRows = await ownerDb.RegistrosAuditoria.AsNoTracking().ToListAsync(ct);
+                var auditActions = auditRows.Select(a => a.Accion).ToList();
                 Assert.Contains("CONFIGURACION_ACTUALIZADA", auditActions);
                 Assert.Contains("CONFIGURACION_RESTABLECIDA", auditActions);
+
+                var updateAudit = auditRows.Single(a => a.Accion == "CONFIGURACION_ACTUALIZADA");
+                Assert.DoesNotContain("BBVA", updateAudit.SnapshotJson ?? string.Empty, StringComparison.Ordinal);
+                Assert.DoesNotContain(ConfiguracionDefaults.ClabeOCuenta, updateAudit.SnapshotJson ?? string.Empty, StringComparison.Ordinal);
+                Assert.Contains("[REDACTADO]", updateAudit.SnapshotJson ?? string.Empty, StringComparison.Ordinal);
+
+                var resetAudit = auditRows.Single(a => a.Accion == "CONFIGURACION_RESTABLECIDA");
+                Assert.DoesNotContain(ConfiguracionDefaults.ClabeOCuenta, resetAudit.SnapshotJson ?? string.Empty, StringComparison.Ordinal);
             }
         }
         finally

@@ -6,6 +6,7 @@ using Harrys.Api.Modules.Auditoria.Services;
 using Harrys.Api.Modules.Auth.Entities;
 using Harrys.Api.Modules.Configuracion.Models;
 using Harrys.Api.Modules.Inventory.Entities;
+using Harrys.Api.Modules.Notifications.Entities;
 using Harrys.Api.Modules.Schedule.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +23,17 @@ public sealed class CliCommandRunner(
     TextWriter stderr)
 {
     public const int AdminMinPasswordLength = 16;
+    public const int AdminMaxPasswordLength = 128;
+
+    private static readonly HashSet<string> CommonWeakPasswords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "password12345678",
+        "1234567890123456",
+        "qwertyuiopasdfgh",
+        "administrador123",
+        "harrysadmin12345",
+        "cambiar_admin_password_min_16_chars",
+    };
 
     private static readonly HashSet<string> SupportedCommands = new(StringComparer.Ordinal)
     {
@@ -50,6 +62,12 @@ public sealed class CliCommandRunner(
             return 1;
         }
 
+        if (args.Length > 1)
+        {
+            await stderr.WriteLineAsync($"ERROR: El comando '{args[0]}' no admite argumentos adicionales.");
+            return 1;
+        }
+
         return args[0] switch
         {
             "seed-base" => await SeedBaseAsync(ct),
@@ -72,14 +90,37 @@ public sealed class CliCommandRunner(
 
         if (!adminExists)
         {
-            adminUsername = ResolveSetting("ADMIN_SEED:USERNAME", "ADMIN_SEED__USERNAME") ?? "admin";
-            adminEmail = ResolveSetting("ADMIN_SEED:EMAIL", "ADMIN_SEED__EMAIL") ?? "admin@harrys.local";
+            adminUsername = (ResolveSetting("ADMIN_SEED:USERNAME", "ADMIN_SEED__USERNAME") ?? "admin").Trim().ToLowerInvariant();
+            adminEmail = (ResolveSetting("ADMIN_SEED:EMAIL", "ADMIN_SEED__EMAIL") ?? "admin@harrys.local").Trim().ToLowerInvariant();
             adminPassword = ResolveSetting("ADMIN_SEED:PASSWORD", "ADMIN_SEED__PASSWORD");
 
-            if (string.IsNullOrEmpty(adminPassword) || adminPassword.Length < AdminMinPasswordLength)
+            if (adminUsername.Length is 0 or > 40)
+            {
+                await stderr.WriteLineAsync("ERROR: ADMIN_SEED__USERNAME debe tener entre 1 y 40 caracteres.");
+                return 1;
+            }
+
+            if (adminEmail.Length is 0 or > 160 || !adminEmail.Contains('@', StringComparison.Ordinal))
+            {
+                await stderr.WriteLineAsync("ERROR: ADMIN_SEED__EMAIL debe ser un correo válido de hasta 160 caracteres.");
+                return 1;
+            }
+
+            if (string.IsNullOrEmpty(adminPassword) ||
+                adminPassword.Length < AdminMinPasswordLength ||
+                adminPassword.Length > AdminMaxPasswordLength)
             {
                 await stderr.WriteLineAsync(
-                    $"ERROR (PS-14): ADMIN_SEED__PASSWORD es obligatorio al crear el administrador y debe tener al menos {AdminMinPasswordLength} caracteres.");
+                    $"ERROR (PS-14/PS-06): ADMIN_SEED__PASSWORD es obligatorio al crear el administrador y debe tener entre {AdminMinPasswordLength} y {AdminMaxPasswordLength} caracteres.");
+                return 1;
+            }
+
+            if (string.Equals(adminPassword, adminUsername, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(adminPassword, adminEmail, StringComparison.OrdinalIgnoreCase) ||
+                CommonWeakPasswords.Contains(adminPassword))
+            {
+                await stderr.WriteLineAsync(
+                    "ERROR (PS-06): ADMIN_SEED__PASSWORD no puede ser común ni coincidir con el usuario o correo del administrador.");
                 return 1;
             }
         }
@@ -234,7 +275,7 @@ public sealed class CliCommandRunner(
 
             if (!await db.Productos.AnyAsync(p => p.Nombre == item.Nombre, ct))
             {
-                db.Productos.Add(new Producto
+                var producto = new Producto
                 {
                     CategoriaId = cat.Id,
                     Nombre = item.Nombre,
@@ -250,12 +291,30 @@ public sealed class CliCommandRunner(
                     PermitePedidosDemanda = item.EsDelDia,
                     GeneraPuntos = true,
                     Activo = true,
+                };
+                db.Productos.Add(producto);
+                await db.SaveChangesAsync(ct);
+
+                db.MovimientosInventario.Add(new MovimientoInventario
+                {
+                    ProductoId = producto.Id,
+                    Tipo = "ENTRADA_PAQUETE",
+                    SubStock = "REGULAR",
+                    CantidadDelta = item.Stock,
+                    CostoUnitario = item.Costo,
+                    Motivo = "Stock inicial de demostración (seed-demo).",
+                    CreadoEn = now,
                 });
             }
         }
 
         const string demoEmail = "demo.cliente@harrys.local";
-        if (!await db.CuentasAcceso.AnyAsync(c => c.Email == demoEmail, ct))
+        const string demoUsername = "cliente_demo";
+        const string demoTelefono = "5512345678";
+        var demoExists = await db.CuentasAcceso.AnyAsync(
+            c => c.Email == demoEmail || c.Username == demoUsername || c.Telefono == demoTelefono,
+            ct);
+        if (!demoExists)
         {
             var demoUser = new Usuario
             {
@@ -270,9 +329,9 @@ public sealed class CliCommandRunner(
             db.CuentasAcceso.Add(new CuentaAcceso
             {
                 UsuarioId = demoUser.Id,
-                Username = "cliente_demo",
+                Username = demoUsername,
                 Email = demoEmail,
-                Telefono = "5512345678",
+                Telefono = demoTelefono,
                 PasswordHash = passwordHasher.Hash("DemoCliente2026!"),
                 CorreoVerificado = true,
                 DebeCambiarPassword = false,
@@ -441,12 +500,27 @@ public sealed class CliCommandRunner(
             Motivo: "Reinicio de TOTP del administrador por CLI del servidor (PS-46)."));
 
         // Non-PII security event per PS-47 / RF-117.
+        // TODO: [2026-12-26] Migrar a HMAC-SHA256 con clave de servidor cuando T4 incorpore Data Protection.
         db.EventosSeguridad.Add(new EventoSeguridad
         {
             CuentaAccesoId = adminCuenta.Id,
             IdentificadorHash = Sha256Hex(adminCuenta.Username),
             Tipo = "TOTP_RESET",
             IpHash = Sha256Hex(actor),
+            CreadoEn = now,
+        });
+
+        // P1 security alert enqueued asynchronously (RN-01 / PS-47).
+        db.EmailOutbox.Add(new EmailOutbox
+        {
+            UsuarioId = adminCuenta.UsuarioId,
+            DestinatarioEmail = adminCuenta.Email,
+            Asunto = "Alerta de seguridad: TOTP reiniciado por CLI",
+            CuerpoTexto = "Se reinició la verificación en dos pasos (TOTP) de la cuenta de administrador desde la CLI del servidor. Se revocaron sesiones y dispositivos verificados.",
+            Prioridad = "P1",
+            Estado = "PENDIENTE",
+            Intentos = 0,
+            ProximoIntentoEn = now,
             CreadoEn = now,
         });
 

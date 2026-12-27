@@ -30,6 +30,7 @@ public sealed class Argon2idPasswordHasher : IPasswordHasher
             HashLength = HashLengthBytes,
             Salt = RandomNumberGenerator.GetBytes(SaltLengthBytes),
             Password = Encoding.UTF8.GetBytes(secret),
+            ClearPassword = true,
         };
 
         return Argon2.Hash(config);
