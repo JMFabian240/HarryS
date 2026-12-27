@@ -25,6 +25,7 @@ public sealed class CliCommandRunner(
     public const int AdminMinPasswordLength = 16;
     public const int AdminMaxPasswordLength = 128;
 
+    // TODO: [2026-12-27] Cargar diccionario embebido de 10 000 contraseñas comunes (PS-06) en T4 junto con el módulo Auth.
     private static readonly HashSet<string> CommonWeakPasswords = new(StringComparer.OrdinalIgnoreCase)
     {
         "password12345678",
@@ -88,6 +89,7 @@ public sealed class CliCommandRunner(
         string? adminEmail = null;
         string? adminPassword = null;
 
+        const string adminTelefono = "0000000000";
         if (!adminExists)
         {
             adminUsername = (ResolveSetting("ADMIN_SEED:USERNAME", "ADMIN_SEED__USERNAME") ?? "admin").Trim().ToLowerInvariant();
@@ -121,6 +123,16 @@ public sealed class CliCommandRunner(
             {
                 await stderr.WriteLineAsync(
                     "ERROR (PS-06): ADMIN_SEED__PASSWORD no puede ser común ni coincidir con el usuario o correo del administrador.");
+                return 1;
+            }
+
+            var collision = await db.CuentasAcceso.AnyAsync(
+                c => c.Username == adminUsername || c.Email == adminEmail || c.Telefono == adminTelefono,
+                ct);
+            if (collision)
+            {
+                await stderr.WriteLineAsync(
+                    "ERROR: Ya existe una cuenta con el usuario, correo o teléfono configurado para el administrador.");
                 return 1;
             }
         }
@@ -212,7 +224,7 @@ public sealed class CliCommandRunner(
                 UsuarioId = usuario.Id,
                 Username = adminUsername.Trim().ToLowerInvariant(),
                 Email = adminEmail.Trim().ToLowerInvariant(),
-                Telefono = "0000000000",
+                Telefono = adminTelefono,
                 PasswordHash = passwordHasher.Hash(adminPassword),
                 CorreoVerificado = true,
                 DebeCambiarPassword = true,

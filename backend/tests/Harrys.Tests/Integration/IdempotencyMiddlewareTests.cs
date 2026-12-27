@@ -14,6 +14,7 @@ using Xunit;
 
 namespace Harrys.Tests.Integration;
 
+[Collection(PostgresIntegrationGroup.Name)]
 public sealed class IdempotencyMiddlewareTests
 {
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider

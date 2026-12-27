@@ -23,10 +23,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using Xunit;
 
 namespace Harrys.Tests.Integration;
 
+[Collection(PostgresIntegrationGroup.Name)]
 public sealed class ConfiguracionAndCliTests
 {
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
@@ -73,6 +75,48 @@ public sealed class ConfiguracionAndCliTests
             var ticket = new AuthenticationTicket(principal, SchemeName);
             return Task.FromResult(AuthenticateResult.Success(ticket));
         }
+    }
+
+    private sealed class ThrowingConfiguracionService : IConfiguracionService
+    {
+        public Task<ConfiguracionSistemaDto> ObtenerAsync(CancellationToken ct = default) =>
+            throw new InvalidOperationException("boom");
+
+        public Task<ConfiguracionSistemaDto> ActualizarAsync(JsonElement patch, long adminUsuarioId, CancellationToken ct = default) =>
+            throw new InvalidOperationException("boom");
+
+        public Task<ConfiguracionSistemaDto> RestablecerFabricaAsync(long adminUsuarioId, CancellationToken ct = default) =>
+            throw new InvalidOperationException("boom");
+    }
+
+    [Fact]
+    public async Task AdminUnhandledExceptionReturns500WithPrivateNoStore()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Development");
+                builder.ConfigureTestServices(services =>
+                {
+                    services.RemoveAll<IConfiguracionService>();
+                    services.AddScoped<IConfiguracionService, ThrowingConfiguracionService>();
+                    services.AddAuthentication(TestAuthHandler.SchemeName)
+                        .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+                    services.AddTransient<IStartupFilter, TestAuthStartupFilter>();
+                });
+            });
+
+        using var client = factory.CreateClient();
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/configuracion");
+        req.Headers.Add("X-Test-Role", "ADMIN");
+        req.Headers.Add("X-Test-UserId", "1");
+
+        using var res = await client.SendAsync(req, ct);
+        Assert.Equal(HttpStatusCode.InternalServerError, res.StatusCode);
+        AssertPrivateNoStore(res);
+        using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+        Assert.Equal(ErrorCodes.ErrorInterno, doc.RootElement.GetProperty("code").GetString());
     }
 
     [Fact]
@@ -129,6 +173,72 @@ public sealed class ConfiguracionAndCliTests
                 var commonRunner = new CliCommandRunner(db, hasher, new AuditoriaService(db, time), commonConfig, time, "Development", out2, err2);
                 Assert.NotEqual(0, await commonRunner.RunAsync(["seed-base"], ct));
                 Assert.False(await db.ConfiguracionesSistema.AnyAsync(ct));
+
+                // PS-06: >128 chars, equal to username, equal to email
+                var invalidPasswords = new[]
+                {
+                    ("admin_t2", "admin-t2@harrys.local", new string('A', 129)),
+                    ("admin_t2_16chars", "admin-t2@harrys.local", "admin_t2_16chars"),
+                    ("admin_t2", "admin-t2@harrys.local", "admin-t2@harrys.local"),
+                };
+                foreach (var (u, e, p) in invalidPasswords)
+                {
+                    var cfg = new ConfigurationBuilder()
+                        .AddInMemoryCollection(new Dictionary<string, string?>
+                        {
+                            ["ADMIN_SEED:USERNAME"] = u,
+                            ["ADMIN_SEED:EMAIL"] = e,
+                            ["ADMIN_SEED:PASSWORD"] = p,
+                        })
+                        .Build();
+                    using var o = new StringWriter();
+                    using var er = new StringWriter();
+                    var r = new CliCommandRunner(db, hasher, new AuditoriaService(db, time), cfg, time, "Development", o, er);
+                    Assert.NotEqual(0, await r.RunAsync(["seed-base"], ct));
+                    Assert.False(await db.ConfiguracionesSistema.AnyAsync(ct));
+                }
+
+                // Pre-check uniqueness collision BEFORE inserting configuracion_sistema (id=1).
+                var collidingUser = new Usuario
+                {
+                    Rol = "CLIENTE",
+                    Activo = true,
+                    CreadoEn = now,
+                    ActualizadoEn = now,
+                };
+                db.Usuarios.Add(collidingUser);
+                await db.SaveChangesAsync(ct);
+                db.CuentasAcceso.Add(new CuentaAcceso
+                {
+                    UsuarioId = collidingUser.Id,
+                    Username = "admin_t2",
+                    Email = "otro@harrys.local",
+                    Telefono = "5500001111",
+                    PasswordHash = hasher.Hash("ClienteClave123!"),
+                    CorreoVerificado = true,
+                    DebeCambiarPassword = false,
+                    AvisoPrivacidadAceptadoEn = now,
+                    CreadoEn = now,
+                    ActualizadoEn = now,
+                });
+                await db.SaveChangesAsync(ct);
+
+                var collideConfig = new ConfigurationBuilder()
+                    .AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["ADMIN_SEED:USERNAME"] = "admin_t2",
+                        ["ADMIN_SEED:EMAIL"] = "admin-t2@harrys.local",
+                        ["ADMIN_SEED:PASSWORD"] = "AdminStrongPassword2026!",
+                    })
+                    .Build();
+                using var collideOut = new StringWriter();
+                using var collideErr = new StringWriter();
+                var collideRunner = new CliCommandRunner(db, hasher, new AuditoriaService(db, time), collideConfig, time, "Development", collideOut, collideErr);
+                Assert.NotEqual(0, await collideRunner.RunAsync(["seed-base"], ct));
+                Assert.False(await db.ConfiguracionesSistema.AnyAsync(ct));
+
+                await using var ownerDb = new HarrysDbContext(new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(ownerCs).Options);
+                await CleanupAsync(ownerDb, CancellationToken.None);
             }
 
             // 2. seed-base succeeds with >=16 chars as harrys_app, sets DebeCambiarPassword=true, seeds singleton + L-V schedules + categories.
@@ -302,9 +412,16 @@ public sealed class ConfiguracionAndCliTests
                 Assert.NotEqual(0, await runner.RunAsync(["admin-bootstrap"], ct));
             }
 
-            // 7. admin-reset-totp removes TOTP + recovery codes, revokes sessions/2FA/devices, invalidates bootstrap codes, audits OS user (PS-46) and logs TOTP_RESET event (PS-47). Runs as harrys_app.
+            // 7. admin-reset-totp rejects extra args without mutating state, then resets TOTP/sessions/devices and logs event + P1 alert. Runs as harrys_app.
             await using (var db = new HarrysDbContext(new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(appCs).Options))
             {
+                using var helpOut = new StringWriter();
+                using var helpErr = new StringWriter();
+                var helpRunner = new CliCommandRunner(db, hasher, new AuditoriaService(db, time), new ConfigurationBuilder().Build(), time, "Production", helpOut, helpErr);
+                Assert.NotEqual(0, await helpRunner.RunAsync(["admin-reset-totp", "--help"], ct));
+                Assert.True(await db.CredencialesTotp.AnyAsync(c => c.CuentaAccesoId == adminCuentaId, ct));
+                Assert.All(await db.SesionesUsuario.Where(s => s.CuentaAccesoId == adminCuentaId).ToListAsync(ct), s => Assert.Null(s.RevocadoEn));
+
                 using var output = new StringWriter();
                 using var error = new StringWriter();
                 var runner = new CliCommandRunner(db, hasher, new AuditoriaService(db, time), new ConfigurationBuilder().Build(), time, "Production", output, error);
@@ -355,7 +472,7 @@ public sealed class ConfiguracionAndCliTests
             using (var res = await client.GetAsync("/api/v1/admin/configuracion", ct))
             {
                 Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
-                Assert.True(res.Headers.CacheControl?.Private == true && res.Headers.CacheControl?.NoStore == true);
+                AssertPrivateNoStore(res);
             }
 
             // CLIENTE -> 403 with private, no-store
@@ -365,7 +482,27 @@ public sealed class ConfiguracionAndCliTests
                 req.Headers.Add("X-Test-UserId", "999");
                 using var res = await client.SendAsync(req, ct);
                 Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
-                Assert.True(res.Headers.CacheControl?.Private == true && res.Headers.CacheControl?.NoStore == true);
+                AssertPrivateNoStore(res);
+            }
+
+            // Unknown admin route -> 404 via UseStatusCodePages with private, no-store
+            using (var req = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/configuracion/inexistente"))
+            {
+                req.Headers.Add("X-Test-Role", "ADMIN");
+                req.Headers.Add("X-Test-UserId", adminUserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                using var res = await client.SendAsync(req, ct);
+                Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+                AssertPrivateNoStore(res);
+            }
+
+            // Disallowed method -> 405 via UseStatusCodePages with private, no-store
+            using (var req = new HttpRequestMessage(HttpMethod.Delete, "/api/v1/admin/configuracion"))
+            {
+                req.Headers.Add("X-Test-Role", "ADMIN");
+                req.Headers.Add("X-Test-UserId", adminUserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                using var res = await client.SendAsync(req, ct);
+                Assert.Equal(HttpStatusCode.MethodNotAllowed, res.StatusCode);
+                AssertPrivateNoStore(res);
             }
 
             // ADMIN GET -> 200 + Cache-Control: private, no-store
@@ -375,7 +512,7 @@ public sealed class ConfiguracionAndCliTests
                 req.Headers.Add("X-Test-UserId", adminUserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 using var res = await client.SendAsync(req, ct);
                 Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-                Assert.True(res.Headers.CacheControl?.Private == true && res.Headers.CacheControl?.NoStore == true);
+                AssertPrivateNoStore(res);
 
                 using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
                 Assert.Equal(ConfiguracionDefaults.PuntoFijo, doc.RootElement.GetProperty("punto_fijo").GetString());
@@ -430,7 +567,7 @@ public sealed class ConfiguracionAndCliTests
                 Assert.Equal(auditCountBeforeEmpty, await ownerDb.RegistrosAuditoria.CountAsync(ct));
             }
 
-            // ADMIN PATCH unsupported Content-Type (application/json) & non-UTF-8 charset -> 415.
+            // ADMIN PATCH unsupported Content-Type (application/json) & non-UTF-8 charset -> 415 with private, no-store.
             foreach (var badMediaType in new[] { "application/json", "application/merge-patch+json; charset=iso-8859-1" })
             {
                 using var req = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/admin/configuracion");
@@ -440,6 +577,7 @@ public sealed class ConfiguracionAndCliTests
                 req.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(badMediaType);
                 using var res = await client.SendAsync(req, ct);
                 Assert.Equal(HttpStatusCode.UnsupportedMediaType, res.StatusCode);
+                AssertPrivateNoStore(res);
             }
 
             // ADMIN PATCH invalid payloads (unknown prop, null, out-of-range, duplicates, NUL byte, non-object, malformed) -> 400 VALIDACION_INVALIDA.
@@ -466,9 +604,34 @@ public sealed class ConfiguracionAndCliTests
 
                 using var res = await client.SendAsync(req, ct);
                 Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
-                Assert.True(res.Headers.CacheControl?.Private == true && res.Headers.CacheControl?.NoStore == true);
+                AssertPrivateNoStore(res);
                 using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
                 Assert.Equal(ErrorCodes.ValidacionInvalida, doc.RootElement.GetProperty("code").GetString());
+            }
+
+            // Lock timeout (55P03) -> 409 OCUPADO_REINTENTAR with private, no-store (PS-23).
+            await using (var lockConn = new NpgsqlConnection(appCs))
+            {
+                await lockConn.OpenAsync(ct);
+                await using var lockTx = await lockConn.BeginTransactionAsync(ct);
+                await using (var lockCmd = new NpgsqlCommand("SELECT 1 FROM configuracion_sistema WHERE id = 1 FOR UPDATE", lockConn, lockTx))
+                {
+                    await lockCmd.ExecuteScalarAsync(ct);
+                }
+
+                using var req = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/admin/configuracion");
+                req.Headers.Add("X-Test-Role", "ADMIN");
+                req.Headers.Add("X-Test-UserId", adminUserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                req.Content = new StringContent("""{"punto_fijo":"Bloqueado"}""", Encoding.UTF8);
+                req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/merge-patch+json");
+
+                using var res = await client.SendAsync(req, ct);
+                Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+                AssertPrivateNoStore(res);
+                using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+                Assert.Equal(ErrorCodes.OcupadoReintentar, doc.RootElement.GetProperty("code").GetString());
+
+                await lockTx.RollbackAsync(ct);
             }
 
             // Mutate horario_dia before restablecer to prove RF-122 does NOT touch schedules.
@@ -506,11 +669,15 @@ public sealed class ConfiguracionAndCliTests
 
                 var updateAudit = auditRows.Single(a => a.Accion == "CONFIGURACION_ACTUALIZADA");
                 Assert.DoesNotContain("BBVA", updateAudit.SnapshotJson ?? string.Empty, StringComparison.Ordinal);
+                Assert.DoesNotContain(ConfiguracionDefaults.Titular, updateAudit.SnapshotJson ?? string.Empty, StringComparison.Ordinal);
                 Assert.DoesNotContain(ConfiguracionDefaults.ClabeOCuenta, updateAudit.SnapshotJson ?? string.Empty, StringComparison.Ordinal);
+                Assert.DoesNotContain(ConfiguracionDefaults.ReferenciaInstruccion, updateAudit.SnapshotJson ?? string.Empty, StringComparison.Ordinal);
                 Assert.Contains("[REDACTADO]", updateAudit.SnapshotJson ?? string.Empty, StringComparison.Ordinal);
 
                 var resetAudit = auditRows.Single(a => a.Accion == "CONFIGURACION_RESTABLECIDA");
+                Assert.DoesNotContain(ConfiguracionDefaults.Titular, resetAudit.SnapshotJson ?? string.Empty, StringComparison.Ordinal);
                 Assert.DoesNotContain(ConfiguracionDefaults.ClabeOCuenta, resetAudit.SnapshotJson ?? string.Empty, StringComparison.Ordinal);
+                Assert.DoesNotContain(ConfiguracionDefaults.ReferenciaInstruccion, resetAudit.SnapshotJson ?? string.Empty, StringComparison.Ordinal);
             }
         }
         finally
@@ -519,6 +686,11 @@ public sealed class ConfiguracionAndCliTests
             await CleanupAsync(ownerDb, CancellationToken.None);
         }
     }
+
+    private static void AssertPrivateNoStore(HttpResponseMessage response) =>
+        Assert.True(
+            response.Headers.CacheControl?.Private == true && response.Headers.CacheControl?.NoStore == true,
+            $"Expected Cache-Control to include 'private' and 'no-store', got '{response.Headers.CacheControl}'.");
 
     private static async Task CleanupAsync(HarrysDbContext ownerDb, CancellationToken ct)
     {

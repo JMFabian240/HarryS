@@ -17,7 +17,6 @@ public static class ConfiguracionEndpoints
 
         group.MapGet("/", async (HttpContext ctx, IConfiguracionService service, CancellationToken ct) =>
         {
-            SetNoStore(ctx);
             var auth = RequireAdmin(ctx);
             if (auth.Error is not null)
             {
@@ -30,7 +29,6 @@ public static class ConfiguracionEndpoints
 
         group.MapPatch("/", async (HttpContext ctx, IConfiguracionService service, CancellationToken ct) =>
         {
-            SetNoStore(ctx);
             var auth = RequireAdmin(ctx);
             if (auth.Error is not null)
             {
@@ -68,7 +66,6 @@ public static class ConfiguracionEndpoints
 
         group.MapPost("/restablecer", async (HttpContext ctx, IConfiguracionService service, CancellationToken ct) =>
         {
-            SetNoStore(ctx);
             var auth = RequireAdmin(ctx);
             if (auth.Error is not null)
             {
@@ -81,9 +78,6 @@ public static class ConfiguracionEndpoints
 
         return app;
     }
-
-    private static void SetNoStore(HttpContext ctx) =>
-        ctx.Response.Headers.CacheControl = "private, no-store";
 
     private static bool IsSupportedPatchContentType(string? contentType)
     {

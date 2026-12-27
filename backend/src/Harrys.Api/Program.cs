@@ -82,6 +82,7 @@ if (CliCommandRunner.IsCliCommand(args))
 
 app.UseMiddleware<RequestIdMiddleware>();
 app.UseSerilogRequestLogging();
+app.UseMiddleware<AdminNoStoreMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages(async statusCodeContext =>
 {
