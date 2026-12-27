@@ -7,7 +7,6 @@ const fechaHoraMxFormatter = new Intl.DateTimeFormat('es-MX', {
   year: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
-  hour12: false,
   hourCycle: 'h23',
 })
 
@@ -15,7 +14,6 @@ const horaMxFormatter = new Intl.DateTimeFormat('es-MX', {
   timeZone: TIMEZONE_MX,
   hour: '2-digit',
   minute: '2-digit',
-  hour12: false,
   hourCycle: 'h23',
 })
 

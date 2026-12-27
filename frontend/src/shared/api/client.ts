@@ -44,17 +44,25 @@ export interface ApiRequestOptions {
   skipCsrf?: boolean
 }
 
+const ASCII_CONTROL_REGEX = /[\u0000-\u001f\u007f]/
+
 function assertSafeRelativePath(path: string): void {
-  if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
+  if (
+    !path.startsWith('/') ||
+    path.startsWith('//') ||
+    path.includes('\\') ||
+    ASCII_CONTROL_REGEX.test(path)
+  ) {
     throw new ApiError(0, 'RUTA_INVALIDA', 'La ruta de solicitud debe ser relativa al mismo origen.')
   }
 }
 
 function parseRetryAfter(headerValue: string | null): number | null {
-  if (!headerValue) {
+  const trimmed = headerValue?.trim()
+  if (!trimmed) {
     return null
   }
-  const seconds = Number(headerValue.trim())
+  const seconds = Number(trimmed)
   if (Number.isFinite(seconds) && seconds >= 0) {
     return seconds
   }
@@ -123,6 +131,19 @@ async function fetchCsrfToken(): Promise<string> {
         Accept: 'application/json',
       }),
     })
+      .catch((error) => {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          throw error
+        }
+        if (error instanceof TypeError) {
+          throw new ApiError(
+            0,
+            'ERROR_RED',
+            'No fue posible conectar con el servidor. Verifica tu conexión.',
+          )
+        }
+        throw error
+      })
       .then(async (response) => {
         if (!response.ok) {
           throw await buildApiError(response)
@@ -165,6 +186,13 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   if (MUTATING_METHODS.has(method) && !options.skipCsrf) {
+    if (!path.startsWith('/api/')) {
+      throw new ApiError(
+        0,
+        'RUTA_INVALIDA',
+        'Solo se adjunta token CSRF a rutas relativas bajo /api/.',
+      )
+    }
     headers.set('X-CSRF-TOKEN', await fetchCsrfToken())
   }
 

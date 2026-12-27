@@ -194,7 +194,7 @@ async function handleLogout(): Promise<void> {
           </RouterLink>
 
           <button
-            v-if="authStore.estaAutenticado"
+            v-if="authStore.puedeCerrarSesion"
             type="button"
             class="inline-flex min-h-[36px] items-center gap-1.5 border border-mist-dark/35 px-3 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-bone-canvas hover:border-holo-cyan hover:text-holo-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-holo-cyan"
             @click="handleLogout"
@@ -244,13 +244,14 @@ async function handleLogout(): Promise<void> {
             <Store class="h-3.5 w-3.5" :stroke-width="2" aria-hidden="true" />
           </RouterLink>
           <button
-            v-if="authStore.estaAutenticado && props.surface === 'tienda'"
+            v-if="authStore.puedeCerrarSesion && props.surface === 'tienda'"
             type="button"
             class="inline-flex min-h-[36px] items-center gap-1 border border-mist-dark/40 px-2 font-mono text-[11px] font-bold uppercase text-bone-canvas focus-visible:outline-2 focus-visible:outline-holo-cyan"
             aria-label="Salir"
             @click="handleLogout"
           >
             <LogOut class="h-3.5 w-3.5" :stroke-width="2" aria-hidden="true" />
+            <span class="sr-only sm:not-sr-only">Salir</span>
           </button>
           <slot name="header-meta" />
         </div>
@@ -261,7 +262,7 @@ async function handleLogout(): Promise<void> {
     <!-- Main Content -->
     <main
       id="main-content"
-      class="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-4 pt-4 pb-[96px] lg:px-8 lg:pt-6 lg:pb-8"
+      class="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-4 pt-4 pb-[calc(96px+env(safe-area-inset-bottom))] lg:px-8 lg:pt-6 lg:pb-8"
     >
       <slot />
     </main>
@@ -272,7 +273,9 @@ async function handleLogout(): Promise<void> {
       id="mobile-admin-drawer"
       role="dialog"
       aria-label="Menú administrativo completo"
-      class="fixed inset-x-0 bottom-[80px] z-40 border-t-2 border-holo-cyan bg-void-console px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-bone-canvas lg:hidden"
+      tabindex="-1"
+      class="fixed inset-x-0 bottom-[calc(80px+env(safe-area-inset-bottom))] z-40 max-h-[calc(100dvh-140px)] overflow-y-auto border-t-2 border-holo-cyan bg-void-console px-4 py-4 text-bone-canvas lg:hidden"
+      @keydown.esc="mobileDrawerOpen = false"
     >
       <div class="mb-3 flex items-center justify-between">
         <span class="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-holo-cyan">
@@ -293,7 +296,7 @@ async function handleLogout(): Promise<void> {
           v-for="item in desktopNavItems"
           :key="item.to"
           :to="item.to"
-          class="flex min-h-[44px] items-center gap-2 border px-3 font-body text-xs font-semibold uppercase tracking-[0.06em] focus-visible:outline-2 focus-visible:outline-holo-cyan"
+          class="flex min-h-[44px] min-w-0 items-center gap-2 border px-3 font-body text-xs font-semibold uppercase tracking-[0.06em] focus-visible:outline-2 focus-visible:outline-holo-cyan"
           :class="
             isActive(item.to)
               ? 'border-holo-cyan bg-naval-hull text-holo-cyan'

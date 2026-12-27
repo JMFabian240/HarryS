@@ -105,6 +105,14 @@ describe('apiRequest client', () => {
       apiRequest('/\\evil.example/api/v1/auth/logout', { method: 'POST' }),
     ).rejects.toMatchObject({ code: 'RUTA_INVALIDA' })
 
+    await expect(
+      apiRequest('/api/\t/evil', { method: 'POST' }),
+    ).rejects.toMatchObject({ code: 'RUTA_INVALIDA' })
+
+    await expect(
+      apiRequest('/login', { method: 'POST' }),
+    ).rejects.toMatchObject({ code: 'RUTA_INVALIDA' })
+
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -178,6 +186,33 @@ describe('apiRequest client', () => {
       expect(apiError.requestId).toBe('req-12345')
       expect(apiError.retryAfterSeconds).toBe(45)
     }
+  })
+
+  it('parses whitespace-only Retry-After as null and normalizes fetchCsrfToken TypeError (PR7-R2-W3)', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { code: 'LIMITE_EXCEDIDO', message: 'Espera.', details: null },
+          { status: 429, headers: { 'Retry-After': '   ' } },
+        ),
+      )
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+    try {
+      await apiRequest('/api/v1/catalogo')
+      expect.unreachable('Expected ApiError')
+    } catch (error) {
+      expect(error).toBeInstanceOf(ApiError)
+      expect((error as ApiError).retryAfterSeconds).toBeNull()
+    }
+
+    await expect(
+      apiRequest('/api/v1/auth/logout', { method: 'POST' }),
+    ).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 0,
+      code: 'ERROR_RED',
+    })
   })
 
   it('normalizes network TypeError into ApiError ERROR_RED', async () => {

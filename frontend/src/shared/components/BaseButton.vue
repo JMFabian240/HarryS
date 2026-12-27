@@ -32,9 +32,21 @@ const props = withDefaults(defineProps<Props>(), {
 
 const isDisabled = computed(() => props.disabled || props.loading)
 
-const focusRingClass = computed(() =>
-  props.onBone ? 'focus-visible:outline-cyan-bone' : 'focus-visible:outline-holo-cyan',
-)
+const focusRingClass = computed(() => {
+  switch (props.variant) {
+    case 'danger-outline':
+      return props.onBone ? 'focus-visible:outline-alert-bone' : 'focus-visible:outline-holo-cyan'
+    case 'outline-bone':
+    case 'ghost':
+      return 'focus-visible:outline-cyan-bone'
+    case 'outline':
+    case 'secondary':
+      return 'focus-visible:outline-holo-cyan'
+    case 'primary':
+    default:
+      return props.onBone ? 'focus-visible:outline-cyan-bone' : 'focus-visible:outline-holo-cyan'
+  }
+})
 
 const surfaceClasses = computed(() => {
   switch (props.variant) {
@@ -47,7 +59,9 @@ const surfaceClasses = computed(() => {
     case 'outline-bone':
       return 'bg-naval-hull/5 text-ink-bone border-[1.5px] border-naval-hull group-hover:bg-naval-hull/10'
     case 'danger-outline':
-      return 'bg-alert-bone/8 text-alert-bone border-[1.5px] border-alert-bone group-hover:bg-alert-bone/15'
+      return props.onBone
+        ? 'bg-alert-bone/8 text-alert-bone border-[1.5px] border-alert-bone group-hover:bg-alert-bone/15'
+        : 'bg-void-console text-alert-dark border-[1.5px] border-alert-dark/60 group-hover:border-alert-dark'
     case 'ghost':
       return 'bg-transparent text-ink-bone group-hover:bg-naval-hull/8'
     default:
@@ -58,7 +72,7 @@ const surfaceClasses = computed(() => {
 const wrapperTextColor = computed(() => {
   switch (props.variant) {
     case 'danger-outline':
-      return 'text-alert-bone'
+      return props.onBone ? 'text-alert-bone' : 'text-alert-dark'
     case 'outline':
       return 'text-holo-cyan'
     case 'outline-bone':

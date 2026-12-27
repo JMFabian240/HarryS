@@ -121,7 +121,40 @@ describe('auth store', () => {
     const r2 = await store.cargarPerfil()
     expect(r2).toBeNull()
     expect(store.requiereTotp).toBe(true)
+    expect(store.requiereCambioPassword).toBe(false)
+    expect(store.puedeCerrarSesion).toBe(true)
     expect(store.inicializado).toBe(true)
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      jsonResponse(
+        { code: 'CAMBIO_PASSWORD_REQUERIDO', message: 'Debes cambiar tu contraseña.', details: null },
+        403,
+      ),
+    )
+    const r3 = await store.cargarPerfil()
+    expect(r3).toBeNull()
+    expect(store.requiereCambioPassword).toBe(true)
+    expect(store.requiereTotp).toBe(false)
+  })
+
+  it('resets CSRF cache when cargarPerfil 200 changes usuario.id (PR7-R2-W1)', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse({ token: 'csrf-user-1' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(jsonResponse(samplePerfil))
+      .mockResolvedValueOnce(jsonResponse({ token: 'csrf-user-2' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    await apiRequest<void>('/api/v1/auth/logout', { method: 'POST' })
+
+    const store = useAuthStore()
+    await store.cargarPerfil()
+    await apiRequest<void>('/api/v1/auth/logout', { method: 'POST' })
+
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+    const headers = new Headers((fetchMock.mock.calls[4]?.[1] as RequestInit).headers)
+    expect(headers.get('X-CSRF-TOKEN')).toBe('csrf-user-2')
   })
 
   it('keeps inicializado = false on transient 503 so retries work', async () => {

@@ -24,7 +24,7 @@ describe('UI primitives and shell', () => {
 
   it('renders BaseButton variants, compact, loading and unclipped focus ring', () => {
     const wrapper = mount(BaseButton, {
-      props: { variant: 'danger-outline', compact: true, loading: true },
+      props: { variant: 'danger-outline', compact: true, loading: true, onBone: true },
       slots: { default: 'Pausar' },
     })
 
@@ -47,6 +47,26 @@ describe('UI primitives and shell', () => {
       slots: { default: 'Entrar' },
     })
     expect(primaryBone.get('button').classes()).toContain('focus-visible:outline-cyan-bone')
+
+    const dangerDark = mount(BaseButton, {
+      props: { variant: 'danger-outline', onBone: false },
+      slots: { default: 'Eliminar' },
+    })
+    expect(dangerDark.get('button').classes()).toContain('text-alert-dark')
+    expect(dangerDark.get('button').classes()).toContain('focus-visible:outline-holo-cyan')
+
+    const dangerBone = mount(BaseButton, {
+      props: { variant: 'danger-outline', onBone: true },
+      slots: { default: 'Eliminar' },
+    })
+    expect(dangerBone.get('button').classes()).toContain('text-alert-bone')
+    expect(dangerBone.get('button').classes()).toContain('focus-visible:outline-alert-bone')
+
+    const outlineBone = mount(BaseButton, {
+      props: { variant: 'outline-bone' },
+      slots: { default: 'Cancelar' },
+    })
+    expect(outlineBone.get('button').classes()).toContain('focus-visible:outline-cyan-bone')
   })
 
   it('renders BaseButton as RouterLink when to prop is provided (no button inside a)', async () => {
@@ -158,15 +178,33 @@ describe('UI primitives and shell', () => {
     const moreBtn = adminWrapper.get('button[aria-controls="mobile-admin-drawer"]')
     await moreBtn.trigger('click')
     const drawer = adminWrapper.get('#mobile-admin-drawer')
+    expect(drawer.classes()).toContain('bottom-[calc(80px+env(safe-area-inset-bottom))]')
+    expect(adminWrapper.get('main').classes()).toContain('pb-[calc(96px+env(safe-area-inset-bottom))]')
     expect(drawer.find('a[href="/admin/finanzas"]').exists()).toBe(true)
     expect(drawer.find('a[href="/admin/outbox"]').exists()).toBe(true)
     expect(drawer.find('a[href="/"]').exists()).toBe(true)
     expect(drawer.text()).toContain('Salir')
 
+    // Escape closes the drawer.
+    await adminWrapper.get('#mobile-admin-drawer').trigger('keydown', { key: 'Escape' })
+    expect(adminWrapper.find('#mobile-admin-drawer').exists()).toBe(false)
+
+    // Re-open for logout error handling check.
+    await moreBtn.trigger('click')
+    const reopenedDrawer = adminWrapper.get('#mobile-admin-drawer')
     vi.spyOn(authStore, 'cerrarSesion').mockRejectedValueOnce(new Error('network fail'))
-    await drawer.get('button[data-testid="mobile-logout-btn"]').trigger('click')
+    await reopenedDrawer.get('button[data-testid="mobile-logout-btn"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/login')
+
+    // Restricted session (usuario === null) still displays Salir (PR7-R2-W1).
+    authStore.usuario = null
+    authStore.requiereCambioPassword = true
+    const restrictedWrapper = mount(AppShell, {
+      props: { surface: 'tienda' },
+      global: { plugins: [pinia, router] },
+    })
+    expect(restrictedWrapper.text()).toContain('Salir')
   })
 
   it('CatalogoView renders remate stock, promo metadata, hides empty state on error and guards bad dates', async () => {

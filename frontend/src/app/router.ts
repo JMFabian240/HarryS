@@ -21,8 +21,16 @@ declare module 'vue-router' {
   }
 }
 
+const ASCII_CONTROL_REGEX = /[\u0000-\u001f\u007f]/
+
 export function sanitizeRedirectPath(raw: unknown): string {
-  if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) {
+  if (
+    typeof raw !== 'string' ||
+    !raw.startsWith('/') ||
+    raw.startsWith('//') ||
+    raw.includes('\\') ||
+    ASCII_CONTROL_REGEX.test(raw)
+  ) {
     return '/'
   }
   return raw
@@ -134,12 +142,13 @@ export function attachAuthGuards(router: Router): void {
     }
 
     // Precedence: PS-39 (TOTP setup) takes priority over PS-14 (mandatory password change).
-    if (authStore.requiereTotp && to.name !== 'verificar-2fa') {
-      return { name: 'verificar-2fa' }
+    // Checked before !estaAutenticado so restricted sessions (403 with usuario=null) can reach their recovery route.
+    if (authStore.requiereTotp) {
+      return to.name === 'verificar-2fa' ? true : { name: 'verificar-2fa' }
     }
 
-    if (authStore.requiereCambioPassword && to.name !== 'cuenta') {
-      return { name: 'cuenta' }
+    if (authStore.requiereCambioPassword) {
+      return to.name === 'cuenta' ? true : { name: 'cuenta' }
     }
 
     if (!authStore.estaAutenticado) {

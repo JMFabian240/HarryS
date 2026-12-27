@@ -10,11 +10,14 @@ describe('router guards', () => {
     setActivePinia(createPinia())
   })
 
-  it('sanitizes redirect paths against open redirects (PS-48)', () => {
+  it('sanitizes redirect paths against open redirects and ASCII controls (PS-48)', () => {
     expect(sanitizeRedirectPath('/cuenta?tab=1')).toBe('/cuenta?tab=1')
     expect(sanitizeRedirectPath('//evil.com')).toBe('/')
     expect(sanitizeRedirectPath('https://evil.com')).toBe('/')
     expect(sanitizeRedirectPath('/\\evil.com')).toBe('/')
+    expect(sanitizeRedirectPath('/\t/evil.com')).toBe('/')
+    expect(sanitizeRedirectPath('/\n/evil.com')).toBe('/')
+    expect(sanitizeRedirectPath('/cuenta\r\n')).toBe('/')
     expect(sanitizeRedirectPath('')).toBe('/')
   })
 
@@ -89,6 +92,41 @@ describe('router guards', () => {
     await router.isReady()
 
     expect(router.currentRoute.value.name).toBe('cuenta')
+  })
+
+  it('allows restricted 403 CAMBIO_PASSWORD_REQUERIDO session (usuario=null) to stay on /cuenta (PR7-R2-C1)', async () => {
+    const authStore = useAuthStore()
+    vi.spyOn(authStore, 'cargarPerfil').mockImplementationOnce(async () => {
+      authStore.usuario = null
+      authStore.requiereCambioPassword = true
+      authStore.requiereTotp = false
+      authStore.inicializado = true
+      return null
+    })
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/admin/inventario')
+    await router.isReady()
+
+    expect(router.currentRoute.value.name).toBe('cuenta')
+    expect(router.currentRoute.value.path).toBe('/cuenta')
+  })
+
+  it('allows restricted 403 TOTP_REQUERIDO session (usuario=null) to reach /verificar-2fa (PR7-R2-C1)', async () => {
+    const authStore = useAuthStore()
+    vi.spyOn(authStore, 'cargarPerfil').mockImplementationOnce(async () => {
+      authStore.usuario = null
+      authStore.requiereTotp = true
+      authStore.requiereCambioPassword = false
+      authStore.inicializado = true
+      return null
+    })
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/admin/venta-directa')
+    await router.isReady()
+
+    expect(router.currentRoute.value.name).toBe('verificar-2fa')
   })
 
   it('keeps inicializado = false on transient 503 during guard profile check so retry works', async () => {

@@ -18,12 +18,19 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     estaAutenticado: (state): boolean => state.usuario !== null,
     esAdmin: (state): boolean => state.usuario?.rol === 'ADMIN',
+    tieneSesionRestringida: (state): boolean =>
+      state.requiereCambioPassword || state.requiereTotp,
+    puedeCerrarSesion: (state): boolean =>
+      state.usuario !== null || state.requiereCambioPassword || state.requiereTotp,
   },
   actions: {
     async cargarPerfil(): Promise<PerfilResponse | null> {
       this.cargando = true
       try {
         const perfil = await apiRequest<PerfilResponse>('/api/v1/auth/perfil')
+        if (this.usuario?.id !== perfil.usuario.id) {
+          resetCsrfCache()
+        }
         this.usuario = perfil.usuario
         this.requiereCambioPassword = false
         this.requiereTotp = false
@@ -37,11 +44,13 @@ export const useAuthStore = defineStore('auth', {
           }
           if (error.status === 403 && error.code === 'CAMBIO_PASSWORD_REQUERIDO') {
             this.requiereCambioPassword = true
+            this.requiereTotp = false
             this.inicializado = true
             return null
           }
           if (error.status === 403 && error.code === 'TOTP_REQUERIDO') {
             this.requiereTotp = true
+            this.requiereCambioPassword = false
             this.inicializado = true
             return null
           }
