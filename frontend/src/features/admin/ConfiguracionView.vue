@@ -20,6 +20,7 @@ const restableciendo = ref(false)
 const modalResetAbierto = ref(false)
 
 const error = ref<string | null>(null)
+const resetError = ref<string | null>(null)
 const mensajeExito = ref<string | null>(null)
 
 const original = ref<ConfiguracionSistemaDto | null>(null)
@@ -47,6 +48,22 @@ async function cargarConfiguracion(): Promise<void> {
   }
 }
 
+const NUMERIC_FIELD_LABELS: Partial<Record<keyof ConfiguracionSistemaDto, string>> = {
+  corte_minutos_default: 'Corte default (min)',
+  limite_cancelacion_min: 'Límite cancelación (min)',
+  gracia_cancelacion_min: 'Gracia cancelación (min)',
+  expiracion_ventana_min: 'Expiración ventana (min)',
+  expiracion_horas: 'Expiración cierre (h)',
+  depuracion_cuentas_horas: 'Depuración cuentas (h)',
+  max_unidades_por_producto_app: 'Máx. unidades por producto',
+  max_ordenes_activas_cliente: 'Máx. órdenes activas',
+  max_canjes_activos_cliente: 'Máx. canjes activos',
+  max_dias_reprogramacion: 'Máx. días reprogramación',
+  limite_strikes: 'Límite de strikes',
+  meta_rehabilitacion_strikes: 'Meta rehabilitación strikes',
+  depuracion_correos_dias: 'Depuración correos (días)',
+}
+
 function construirPatch(): ConfiguracionSistemaPatchRequest | null {
   if (!original.value || !form.value) {
     return null
@@ -60,6 +77,16 @@ function construirPatch(): ConfiguracionSistemaPatchRequest | null {
   if (tasaCentavos === null || tasaCentavos < 1) {
     error.value = 'La tasa por punto debe ser un importe válido mayor a $0.00.'
     return null
+  }
+
+  for (const [field, label] of Object.entries(NUMERIC_FIELD_LABELS) as Array<
+    [keyof ConfiguracionSistemaDto, string]
+  >) {
+    const rawValue = form.value[field]
+    if (typeof rawValue !== 'number' || !Number.isFinite(rawValue)) {
+      error.value = `El campo "${label}" debe contener un número válido.`
+      return null
+    }
   }
 
   const next: ConfiguracionSistemaDto = {
@@ -134,6 +161,7 @@ async function guardarConfiguracion(): Promise<void> {
 
 async function confirmarRestablecer(): Promise<void> {
   restableciendo.value = true
+  resetError.value = null
   error.value = null
   mensajeExito.value = null
   try {
@@ -142,10 +170,25 @@ async function confirmarRestablecer(): Promise<void> {
     modalResetAbierto.value = false
     mensajeExito.value = 'Valores de fábrica restablecidos en configuracion_sistema (id = 1).'
   } catch (err) {
-    error.value = extractErrorMessage(err, 'No fue posible restablecer la configuración.')
+    const msg = extractErrorMessage(err, 'No fue posible restablecer la configuración.')
+    resetError.value = msg
+    error.value = msg
   } finally {
     restableciendo.value = false
   }
+}
+
+function abrirModalReset(): void {
+  resetError.value = null
+  modalResetAbierto.value = true
+}
+
+function cerrarModalReset(): void {
+  if (restableciendo.value) {
+    return
+  }
+  resetError.value = null
+  modalResetAbierto.value = false
 }
 
 onMounted(() => {
@@ -178,7 +221,7 @@ onMounted(() => {
           on-bone
           data-testid="cfg-reset-open"
           :disabled="cargando || guardando"
-          @click="modalResetAbierto = true"
+          @click="abrirModalReset"
         >
           <RotateCcw class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
           <span>Restablecer valores de fábrica</span>
@@ -547,9 +590,18 @@ onMounted(() => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="cfg-reset-title"
+      tabindex="-1"
       class="fixed inset-0 z-50 flex items-center justify-center bg-void-console/80 p-4"
+      @keydown.escape="cerrarModalReset"
     >
       <ArmorPlate hud class="w-full max-w-lg space-y-4">
+        <div
+          v-if="resetError"
+          role="alert"
+          class="border border-alert-dark bg-void-console px-3 py-2 font-body text-xs font-semibold text-alert-dark"
+        >
+          {{ resetError }}
+        </div>
         <div class="flex items-start gap-3">
           <AlertTriangle class="mt-0.5 h-6 w-6 shrink-0 text-amber-core" :stroke-width="2" aria-hidden="true" />
           <div class="space-y-1">
@@ -568,7 +620,7 @@ onMounted(() => {
           </div>
         </div>
         <div class="flex flex-wrap justify-end gap-2 border-t border-cyan-signal/20 pt-3">
-          <BaseButton variant="outline" :disabled="restableciendo" @click="modalResetAbierto = false">
+          <BaseButton variant="outline" :disabled="restableciendo" @click="cerrarModalReset">
             Cancelar
           </BaseButton>
           <BaseButton

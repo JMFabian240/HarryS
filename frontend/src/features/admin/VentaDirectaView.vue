@@ -31,9 +31,16 @@ interface CartLine {
 }
 
 const productos = ref<ProductoAdminItem[]>([])
+const productosTotal = ref(0)
+const productosPage = ref(1)
+const PRODUCTOS_PAGE_SIZE = 50
 const cargandoProductos = ref(false)
 const errorProductos = ref<string | null>(null)
 const busqueda = ref('')
+
+function totalPages(totalCount: number, size: number): number {
+  return Math.max(1, Math.ceil(totalCount / size))
+}
 
 // Carrito y borrador de venta directa
 const carrito = ref<CartLine[]>([])
@@ -44,6 +51,7 @@ const cargandoClientes = ref(false)
 const clienteSeleccionado = ref<CuentaAdminItem | null>(null)
 const metodoPago = ref<MetodoPago>('EFECTIVO')
 const idempotencyKey = ref<string>(generateIdempotencyKey())
+const lastAttemptPayload = ref<string | null>(null)
 
 const enviandoVenta = ref(false)
 const errorVenta = ref<string | null>(null)
@@ -133,14 +141,24 @@ function descartarBorrador(): void {
   metodoPago.value = 'EFECTIVO'
   errorVenta.value = null
   idempotencyKey.value = generateIdempotencyKey()
+  lastAttemptPayload.value = null
 }
 
-async function cargarProductos(): Promise<void> {
+async function cargarProductos(targetPage?: number): Promise<void> {
+  if (typeof targetPage === 'number') {
+    productosPage.value = Math.max(1, targetPage)
+  }
   cargandoProductos.value = true
   errorProductos.value = null
   try {
-    const resp = await listarProductosAdmin({ page: 1, page_size: 100, solo_activos: true })
+    const resp = await listarProductosAdmin({
+      page: productosPage.value,
+      page_size: PRODUCTOS_PAGE_SIZE,
+      solo_activos: true,
+    })
     productos.value = resp.items
+    productosTotal.value = resp.total
+    productosPage.value = resp.page
   } catch (error) {
     errorProductos.value = extractErrorMessage(error, 'No fue posible cargar los productos.')
   } finally {
@@ -184,35 +202,47 @@ function limpiarCliente(): void {
   clientesResultados.value = []
 }
 
+function onClienteBusquedaInput(): void {
+  if (clienteSeleccionado.value) {
+    clienteSeleccionado.value = null
+  }
+}
+
 async function confirmarVenta(): Promise<void> {
   if (!puedeCobrar.value) {
     return
   }
   enviandoVenta.value = true
   errorVenta.value = null
+  const clienteId =
+    tipoCliente.value === 'VERIFICADO' ? (clienteSeleccionado.value?.cliente_id ?? null) : null
+  const payload = {
+    cliente_id: clienteId,
+    tipo: 'CONTADO' as const,
+    metodo_pago: metodoPago.value,
+    items: carrito.value.map((line) => ({
+      producto_id: line.producto.id,
+      cantidad: line.cantidad,
+      es_remate: false,
+    })),
+  }
+  const canonicalPayload = JSON.stringify({
+    ...payload,
+    items: [...payload.items].sort((a, b) => a.producto_id - b.producto_id),
+  })
+  if (lastAttemptPayload.value !== null && lastAttemptPayload.value !== canonicalPayload) {
+    idempotencyKey.value = generateIdempotencyKey()
+  }
+  lastAttemptPayload.value = canonicalPayload
   try {
-    const clienteId =
-      tipoCliente.value === 'VERIFICADO' ? (clienteSeleccionado.value?.cliente_id ?? null) : null
-    const resultado = await registrarVentaDirecta(
-      {
-        cliente_id: clienteId,
-        tipo: 'CONTADO',
-        metodo_pago: metodoPago.value,
-        items: carrito.value.map((line) => ({
-          producto_id: line.producto.id,
-          cantidad: line.cantidad,
-          es_remate: false,
-        })),
-      },
-      idempotencyKey.value,
-    )
+    const resultado = await registrarVentaDirecta(payload, idempotencyKey.value)
     ultimaVenta.value = resultado
     ventasRecientes.value = [resultado, ...ventasRecientes.value].slice(0, 10)
     anularOrdenId.value = String(resultado.orden_id)
     descartarBorrador()
     await cargarProductos()
   } catch (error) {
-    // Keep idempotencyKey intact so retrying the same draft is safely idempotent
+    // Keep idempotencyKey intact when retrying the exact same payload
     errorVenta.value = extractErrorMessage(error, 'No fue posible registrar la venta directa.')
   } finally {
     enviandoVenta.value = false
@@ -226,12 +256,17 @@ function prepararAnulacion(orden: OrdenClienteItem): void {
 }
 
 async function ejecutarAnulacion(): Promise<void> {
-  const idParsed = Number.parseInt(String(anularOrdenId.value ?? '').trim(), 10)
+  const rawOrdenId = String(anularOrdenId.value ?? '').trim()
   const motivo = anularMotivo.value.trim()
   errorAnulacion.value = null
   exitoAnulacion.value = null
 
-  if (!Number.isInteger(idParsed) || idParsed <= 0) {
+  if (!/^\d+$/.test(rawOrdenId)) {
+    errorAnulacion.value = 'Ingresa un identificador numérico de orden válido.'
+    return
+  }
+  const idParsed = Number.parseInt(rawOrdenId, 10)
+  if (!Number.isSafeInteger(idParsed) || idParsed <= 0) {
     errorAnulacion.value = 'Ingresa un identificador numérico de orden válido.'
     return
   }
@@ -283,7 +318,7 @@ onMounted(() => {
           Cobro presencial de contado sin tope de 5 unidades. Descuento atómico e idempotente.
         </p>
       </div>
-      <BaseButton variant="outline-bone" compact on-bone :loading="cargandoProductos" @click="cargarProductos">
+      <BaseButton variant="outline-bone" compact on-bone :loading="cargandoProductos" @click="cargarProductos()">
         <RefreshCw class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
         <span>Actualizar stock</span>
       </BaseButton>
@@ -323,7 +358,7 @@ onMounted(() => {
           class="flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-alert-bone bg-bone-note px-4 py-3 text-alert-bone"
         >
           <p class="font-body text-sm font-semibold">{{ errorProductos }}</p>
-          <BaseButton variant="danger-outline" compact on-bone @click="cargarProductos">
+          <BaseButton variant="danger-outline" compact on-bone @click="cargarProductos()">
             Reintentar
           </BaseButton>
         </div>
@@ -397,6 +432,35 @@ onMounted(() => {
               </button>
             </div>
           </ArmorPlate>
+        </div>
+
+        <div
+          v-if="!cargandoProductos && !errorProductos && productosTotal > 0"
+          class="flex flex-wrap items-center justify-between gap-2 pt-2"
+        >
+          <span class="font-mono text-[11px] uppercase text-muted-bone">
+            Página {{ productosPage }} de {{ totalPages(productosTotal, PRODUCTOS_PAGE_SIZE) }}
+          </span>
+          <div class="flex gap-2">
+            <BaseButton
+              variant="outline-bone"
+              compact
+              on-bone
+              :disabled="cargandoProductos || productosPage <= 1"
+              @click="cargarProductos(productosPage - 1)"
+            >
+              Anterior
+            </BaseButton>
+            <BaseButton
+              variant="outline-bone"
+              compact
+              on-bone
+              :disabled="cargandoProductos || productosPage >= totalPages(productosTotal, PRODUCTOS_PAGE_SIZE)"
+              @click="cargarProductos(productosPage + 1)"
+            >
+              Siguiente
+            </BaseButton>
+          </div>
         </div>
       </section>
 
@@ -492,6 +556,7 @@ onMounted(() => {
                   type="text"
                   placeholder="Nombre, usuario o correo..."
                   class="h-11 min-w-0 flex-1 border border-mist-dark/35 bg-armor-plate px-3 font-body text-sm text-bone-canvas placeholder:text-mist-dark focus:border-holo-cyan focus:outline-none"
+                  @input="onClienteBusquedaInput"
                   @keydown.enter.prevent="buscarClientes"
                 />
                 <BaseButton variant="outline" compact :loading="cargandoClientes" @click="buscarClientes">
@@ -592,9 +657,6 @@ onMounted(() => {
                 <span>Descartar carrito local</span>
               </BaseButton>
             </div>
-            <p class="truncate font-mono text-[10px] text-mist-dark">
-              Idempotency-Key: {{ idempotencyKey }}
-            </p>
           </div>
         </div>
 

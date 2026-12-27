@@ -20,8 +20,14 @@ const error = ref<string | null>(null)
 const items = ref<EmailOutboxItem[]>([])
 const proveedores = ref<EmailProveedorUsoResumen[]>([])
 const total = ref(0)
+const page = ref(1)
+const PAGE_SIZE = 20
 const filtroEstado = ref<EstadoCorreoOutbox | ''>('')
 const filtroPrioridad = ref<PrioridadCorreo | ''>('')
+
+function totalPages(totalCount: number, size: number): number {
+  return Math.max(1, Math.ceil(totalCount / size))
+}
 
 function porcentajeUso(enviados: number, limite: number): number {
   if (limite <= 0) {
@@ -44,24 +50,32 @@ function variantEstado(estado: EstadoCorreoOutbox): 'ok' | 'amber' | 'danger' | 
   }
 }
 
-async function cargarOutbox(): Promise<void> {
+async function cargarOutbox(targetPage?: number): Promise<void> {
+  if (typeof targetPage === 'number') {
+    page.value = Math.max(1, targetPage)
+  }
   cargando.value = true
   error.value = null
   try {
     const resp = await listarEstadoOutbox({
-      page: 1,
-      page_size: 20,
+      page: page.value,
+      page_size: PAGE_SIZE,
       estado: filtroEstado.value,
       prioridad: filtroPrioridad.value,
     })
     items.value = resp.items
     proveedores.value = resp.proveedores
     total.value = resp.total
+    page.value = resp.page
   } catch (err) {
     error.value = extractErrorMessage(err, 'No fue posible consultar el estado del outbox.')
   } finally {
     cargando.value = false
   }
+}
+
+function aplicarFiltros(): void {
+  void cargarOutbox(1)
 }
 
 onMounted(() => {
@@ -89,7 +103,7 @@ onMounted(() => {
         on-bone
         data-testid="outbox-refresh"
         :loading="cargando"
-        @click="cargarOutbox"
+        @click="cargarOutbox()"
       >
         <RefreshCw class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
         <span>Actualizar</span>
@@ -102,7 +116,7 @@ onMounted(() => {
       class="flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-alert-bone bg-bone-note px-4 py-3 text-alert-bone"
     >
       <p class="font-body text-sm font-semibold">{{ error }}</p>
-      <BaseButton variant="danger-outline" compact on-bone @click="cargarOutbox">
+      <BaseButton variant="danger-outline" compact on-bone @click="cargarOutbox()">
         Reintentar
       </BaseButton>
     </div>
@@ -162,7 +176,7 @@ onMounted(() => {
             v-model="filtroEstado"
             data-testid="outbox-filter-estado"
             class="h-11 min-w-[160px] border border-mist-dark/35 bg-void-console px-3 font-body text-sm text-bone-canvas focus:border-holo-cyan focus:outline-none"
-            @change="cargarOutbox"
+            @change="aplicarFiltros"
           >
             <option value="">Todos</option>
             <option value="PENDIENTE">PENDIENTE</option>
@@ -181,7 +195,7 @@ onMounted(() => {
             v-model="filtroPrioridad"
             data-testid="outbox-filter-prioridad"
             class="h-11 min-w-[140px] border border-mist-dark/35 bg-void-console px-3 font-body text-sm text-bone-canvas focus:border-holo-cyan focus:outline-none"
-            @change="cargarOutbox"
+            @change="aplicarFiltros"
           >
             <option value="">Todas</option>
             <option value="P1">P1 (Crítico)</option>
@@ -250,6 +264,29 @@ onMounted(() => {
           </tr>
         </tbody>
       </table>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-cyan-signal/20 pt-3">
+        <span class="font-mono text-[11px] uppercase text-mist-dark">
+          Página {{ page }} de {{ totalPages(total, PAGE_SIZE) }}
+        </span>
+        <div class="flex gap-2">
+          <BaseButton
+            variant="outline"
+            compact
+            :disabled="cargando || page <= 1"
+            @click="cargarOutbox(page - 1)"
+          >
+            Anterior
+          </BaseButton>
+          <BaseButton
+            variant="outline"
+            compact
+            :disabled="cargando || page >= totalPages(total, PAGE_SIZE)"
+            @click="cargarOutbox(page + 1)"
+          >
+            Siguiente
+          </BaseButton>
+        </div>
+      </div>
     </ArmorPlate>
   </div>
 </template>

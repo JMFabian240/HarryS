@@ -455,6 +455,344 @@ describe('T15 Admin Views - VentaDirecta, Inventario, Horarios, Configuracion', 
     await flushPromises()
     expect(resetCalled).toBe(true)
   })
+
+  it('PR8-C1: InventarioView handles numeric #inv-prod-tope and rejects values < 1 without TypeError', async () => {
+    let postCalled = false
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      if (url === '/api/v1/auth/csrf') {
+        return jsonResponse({ token: 'csrf-inv-c1' })
+      }
+      if (url === '/api/v1/admin/inventario/categorias') {
+        return jsonResponse([{ id: 1, nombre: 'Comida', orden: 1, activa: true }])
+      }
+      if (url.startsWith('/api/v1/admin/inventario/productos') && method === 'GET') {
+        return jsonResponse({ total: 0, page: 1, page_size: 100, items: [] })
+      }
+      if (url === '/api/v1/admin/inventario/productos' && method === 'POST') {
+        postCalled = true
+        return jsonResponse({ id: 99, ...parseJsonBody(init) }, { status: 201 })
+      }
+      if (url === '/api/v1/admin/inventario/insumos') {
+        return jsonResponse([])
+      }
+      if (url === '/api/v1/admin/inventario/alertas-stock') {
+        return jsonResponse([])
+      }
+      if (url.startsWith('/api/v1/admin/inventario/movimientos')) {
+        return jsonResponse({ total: 0, page: 1, page_size: 20, items: [] })
+      }
+      return jsonResponse({ message: 'ok' })
+    })
+
+    const wrapper = mount(InventarioView)
+    await flushPromises()
+
+    await wrapper.get('#inv-prod-nombre').setValue('Molletes')
+    await wrapper.get('#inv-prod-precio').setValue('35.00')
+    // Vue 3 type="number" v-model coerces input value to a JS number at runtime
+    await wrapper.get('#inv-prod-tope').setValue(0)
+    await wrapper.get('#inv-prod-nombre').element.closest('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flushPromises()
+
+    expect(postCalled).toBe(false)
+    expect(wrapper.get('[role="alert"]').text()).toMatch(/tope/i)
+
+    // Valid integer >= 1 should succeed without throwing TypeError
+    await wrapper.get('#inv-prod-tope').setValue(12)
+    await wrapper.get('#inv-prod-nombre').element.closest('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(postCalled).toBe(true)
+  })
+
+  it('PR8-C2: VentaDirectaView rotates Idempotency-Key when draft changes after failure, rejects decimal annulment ID, and hides raw key', async () => {
+    let attempt = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      if (url.startsWith('/api/v1/admin/inventario/productos') && method === 'GET') {
+        return jsonResponse({
+          total: 1,
+          page: 1,
+          page_size: 100,
+          items: [
+            {
+              id: 10,
+              categoria_id: 1,
+              nombre: 'Torta',
+              descripcion: 'Milanesa',
+              precio_centavos: 4000,
+              costo_promedio_centavos: 2000,
+              stock_fisico: 10,
+              stock_reservado: 0,
+              stock_libre: 10,
+              es_del_dia: false,
+              permite_pedidos_demanda: false,
+              elegible_puntos: true,
+              umbral_stock_bajo: 2,
+              activo: true,
+            },
+          ],
+        })
+      }
+      if (url === '/api/v1/auth/csrf') {
+        return jsonResponse({ token: 'csrf-vd-c2' })
+      }
+      if (url === '/api/v1/admin/ventas-directas' && method === 'POST') {
+        attempt += 1
+        return jsonResponse(
+          { code: 'ERROR_INTERNO', message: `Fallo ${attempt}`, details: null },
+          { status: 500 },
+        )
+      }
+      return jsonResponse({ code: 'NOT_FOUND', message: url, details: null }, { status: 404 })
+    })
+
+    const wrapper = mount(VentaDirectaView)
+    await flushPromises()
+
+    // Raw Idempotency-Key must not be displayed in the ticket
+    expect(wrapper.text()).not.toContain('Idempotency-Key:')
+
+    // First attempt with 1 unit -> fails
+    await wrapper.get('[data-testid="vd-add-10"]').trigger('click')
+    await wrapper.get('[data-testid="vd-submit"]').trigger('click')
+    await flushPromises()
+
+    // Retry with identical draft -> keeps same key
+    await wrapper.get('[data-testid="vd-submit"]').trigger('click')
+    await flushPromises()
+
+    // Mutate draft (add 1 more unit) -> MUST rotate key
+    await wrapper.get('[data-testid="vd-add-10"]').trigger('click')
+    await wrapper.get('[data-testid="vd-submit"]').trigger('click')
+    await flushPromises()
+
+    const fetchMock = vi.mocked(globalThis.fetch)
+    const posts = fetchMock.mock.calls.filter((c) => c[0] === '/api/v1/admin/ventas-directas')
+    expect(posts).toHaveLength(3)
+    const k1 = getHeaders(posts[0]?.[1]).get('Idempotency-Key')
+    const k2 = getHeaders(posts[1]?.[1]).get('Idempotency-Key')
+    const k3 = getHeaders(posts[2]?.[1]).get('Idempotency-Key')
+    expect(k2).toBe(k1)
+    expect(k3).not.toBe(k1)
+
+    // Annulment rejects decimal order IDs like "12.5"
+    await wrapper.get('[data-testid="vd-anular-orden-id"]').setValue('12.5')
+    await wrapper.get('[data-testid="vd-anular-motivo"]').setValue('Motivo válido')
+    await wrapper.get('[data-testid="vd-anular-submit"]').trigger('click')
+    await flushPromises()
+    const anularCalls = fetchMock.mock.calls.filter((c) => String(c[0]).includes('/anular'))
+    expect(anularCalls).toHaveLength(0)
+    expect(wrapper.text()).toMatch(/identificador numérico/i)
+  })
+
+  it('PR8-C3: InventarioView abrirVinculos clears stale links on failure, shows error inside modal, and disables save', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      if (url === '/api/v1/admin/inventario/productos/1/insumos' && method === 'GET') {
+        return jsonResponse([
+          { insumo_id: 5, modo_consumo: 'EXACTO', cantidad_por_unidad: 2, rendimiento_estimado: null },
+        ])
+      }
+      if (url === '/api/v1/admin/inventario/productos/2/insumos' && method === 'GET') {
+        return jsonResponse(
+          { code: 'ERROR_INTERNO', message: 'Error al leer vínculos de P2', details: null },
+          { status: 500 },
+        )
+      }
+      if (url.startsWith('/api/v1/admin/inventario/productos') && method === 'GET') {
+        return jsonResponse({
+          total: 2,
+          page: 1,
+          page_size: 100,
+          items: [
+            {
+              id: 1, categoria_id: 1, nombre: 'Prod 1', precio_centavos: 1000, costo_promedio_centavos: 500,
+              stock_fisico: 5, stock_reservado: 0, stock_libre: 5, es_del_dia: false,
+              permite_pedidos_demanda: false, elegible_puntos: true, umbral_stock_bajo: 1, activo: true,
+            },
+            {
+              id: 2, categoria_id: 1, nombre: 'Prod 2', precio_centavos: 2000, costo_promedio_centavos: 1000,
+              stock_fisico: 5, stock_reservado: 0, stock_libre: 5, es_del_dia: false,
+              permite_pedidos_demanda: false, elegible_puntos: true, umbral_stock_bajo: 1, activo: true,
+            },
+          ],
+        })
+      }
+      if (url === '/api/v1/admin/inventario/categorias') {
+        return jsonResponse([{ id: 1, nombre: 'Comida', orden: 1, activa: true }])
+      }
+      if (url === '/api/v1/admin/inventario/insumos') {
+        return jsonResponse([
+          { id: 5, nombre: 'Pan', unidad: 'pza', es_consumible_menor: false, stock_fisico: 20, costo_promedio_centavos: 100, umbral_stock_bajo: 5, activo: true },
+        ])
+      }
+      if (url === '/api/v1/admin/inventario/alertas-stock') {
+        return jsonResponse([])
+      }
+      if (url.startsWith('/api/v1/admin/inventario/movimientos')) {
+        return jsonResponse({ total: 0, page: 1, page_size: 20, items: [] })
+      }
+      return jsonResponse({ message: 'ok' })
+    })
+
+    const wrapper = mount(InventarioView)
+    await flushPromises()
+
+    // Open product 1 links -> loads insumo 5
+    await wrapper.get('[data-testid="inv-open-insumos-1"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="inv-vinculo-modo-0"]').exists()).toBe(true)
+    await wrapper.get('[role="dialog"] button').trigger('click')
+    await flushPromises()
+
+    // Open product 2 links -> fails 500
+    await wrapper.get('[data-testid="inv-open-insumos-2"]').trigger('click')
+    await flushPromises()
+
+    const dialog = wrapper.get('[role="dialog"]')
+    // Previous link from product 1 must be cleared
+    expect(dialog.find('[data-testid="inv-vinculo-modo-0"]').exists()).toBe(false)
+    // Error must appear INSIDE the dialog
+    expect(dialog.get('[role="alert"]').text()).toContain('Error al leer vínculos de P2')
+    // Save button must be disabled on load failure
+    expect(dialog.get('[data-testid="inv-save-insumos"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('HorariosView reloads after PUT, preserves null times for inactive days, and validates corte/cupo', async () => {
+    let getCount = 0
+    let putCount = 0
+    let lastPutBody: Record<string, unknown> | null = null
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      if (url === '/api/v1/auth/csrf') {
+        return jsonResponse({ token: 'csrf-hor2' })
+      }
+      if (url === '/api/v1/admin/horarios' && method === 'GET') {
+        getCount += 1
+        return jsonResponse({
+          estado_actual: 'Abierta',
+          pausa_emergencia_activa: false,
+          pausa_motivo: null,
+          excepcion_viernes_activa: false,
+          dias: [
+            {
+              dia_semana: 1,
+              activo: true,
+              hora_apertura: '08:00',
+              hora_cierre: '18:00',
+              ventanas: [
+                {
+                  id: getCount > 1 ? 55 : null,
+                  nombre: 'Matutina',
+                  hora_inicio: '09:00',
+                  hora_fin: '11:00',
+                  corte_minutos_previo: 15,
+                  cupo_maximo: null,
+                  activa: true,
+                },
+              ],
+            },
+            {
+              dia_semana: 5,
+              activo: false,
+              hora_apertura: null,
+              hora_cierre: null,
+              ventanas: [],
+            },
+          ],
+        })
+      }
+      if (url === '/api/v1/admin/horarios/semana' && method === 'PUT') {
+        putCount += 1
+        lastPutBody = parseJsonBody(init)
+        return jsonResponse({ message: 'Horarios guardados.' })
+      }
+      return jsonResponse({ code: 'NOT_FOUND', message: url, details: null }, { status: 404 })
+    })
+
+    const wrapper = mount(HorariosView)
+    await flushPromises()
+    expect(getCount).toBe(1)
+
+    // Empty corte_minutos_previo must fail validation (not coerce to 0)
+    await wrapper.get('[data-testid="hor-ventana-corte-1-0"]').setValue('')
+    await wrapper.get('[data-testid="hor-save"]').trigger('click')
+    await flushPromises()
+    expect(putCount).toBe(0)
+    expect(wrapper.get('[role="alert"]').text()).toMatch(/corte/i)
+
+    // Restore valid corte and save -> reloads getHorariosAdmin and preserves null times on inactive day 5
+    await wrapper.get('[data-testid="hor-ventana-corte-1-0"]').setValue('15')
+    await wrapper.get('[data-testid="hor-save"]').trigger('click')
+    await flushPromises()
+    expect(putCount).toBe(1)
+    expect(getCount).toBe(2)
+
+    const dias = (lastPutBody as unknown as { dias: Array<{ dia_semana: number; hora_apertura: string | null; hora_cierre: string | null }> }).dias
+    const viernes = dias.find((d) => d.dia_semana === 5)
+    expect(viernes?.hora_apertura).toBeNull()
+    expect(viernes?.hora_cierre).toBeNull()
+  })
+
+  it('ConfiguracionView rejects empty cleared numeric inputs instead of sending empty string in merge-patch', async () => {
+    const baseConfig = {
+      punto_fijo: 'Explanada',
+      banco: 'BBVA',
+      titular: 'Harry S',
+      clabe_o_cuenta: '012345678901234567',
+      referencia_instruccion: 'Usar código',
+      corte_minutos_default: 15,
+      limite_cancelacion_min: 30,
+      gracia_cancelacion_min: 5,
+      expiracion_ventana_min: 15,
+      expiracion_horas: 1.5,
+      depuracion_cuentas_horas: 24,
+      excepcion_viernes_activa: false,
+      max_unidades_por_producto_app: 5,
+      max_ordenes_activas_cliente: 2,
+      max_canjes_activos_cliente: 1,
+      max_dias_reprogramacion: 3,
+      limite_strikes: 3,
+      meta_rehabilitacion_strikes: 5,
+      fiado_general_activo: false,
+      limite_fiado_general_centavos: 10000,
+      tasa_centavos_por_punto: 1000,
+      depuracion_correos_dias: 30,
+    }
+    let patchCalled = false
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      if (url === '/api/v1/auth/csrf') {
+        return jsonResponse({ token: 'csrf-cfg2' })
+      }
+      if (url === '/api/v1/admin/configuracion' && method === 'GET') {
+        return jsonResponse(baseConfig)
+      }
+      if (url === '/api/v1/admin/configuracion' && method === 'PATCH') {
+        patchCalled = true
+        return jsonResponse(baseConfig)
+      }
+      return jsonResponse({ code: 'NOT_FOUND', message: url, details: null }, { status: 404 })
+    })
+
+    const wrapper = mount(ConfiguracionView)
+    await flushPromises()
+
+    await wrapper.get('#cfg-corte-default').setValue('')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(patchCalled).toBe(false)
+    expect(wrapper.get('[role="alert"]').text()).toMatch(/número válido|corte/i)
+  })
 })
 
 function parseJsonBodyArray(init?: RequestInit): unknown[] {

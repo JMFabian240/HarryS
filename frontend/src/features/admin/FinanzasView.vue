@@ -48,62 +48,143 @@ const audSortBy = ref<'creado_en' | 'accion' | 'entidad'>('creado_en')
 const audSortDir = ref<'desc' | 'asc'>('desc')
 const auditoriaItems = ref<RegistroAuditoriaItem[]>([])
 const auditoriaTotal = ref(0)
+const auditoriaPage = ref(1)
+const AUDITORIA_PAGE_SIZE = 20
+
+let activeRequestSeq = 0
+
+function nextRequestSeq(): number {
+  activeRequestSeq += 1
+  return activeRequestSeq
+}
+
+function totalPages(totalCount: number, size: number): number {
+  return Math.max(1, Math.ceil(totalCount / size))
+}
+
+function validarRangoFechas(desde: string, hasta: string, obligatorio: boolean): string | null {
+  if (obligatorio && (!desde || !hasta)) {
+    return 'Debes seleccionar ambas fechas (desde y hasta).'
+  }
+  if (desde && hasta && desde > hasta) {
+    return 'La fecha "desde" no puede ser posterior a la fecha "hasta".'
+  }
+  return null
+}
 
 async function cargarDiario(): Promise<void> {
-  cargando.value = true
   error.value = null
+  if (!fechaDiario.value) {
+    error.value = 'Selecciona una fecha operativa válida.'
+    return
+  }
+  const seq = nextRequestSeq()
+  cargando.value = true
   try {
-    resumenDiario.value = await getResumenDiario(fechaDiario.value)
+    const resp = await getResumenDiario(fechaDiario.value)
+    if (seq !== activeRequestSeq) {
+      return
+    }
+    resumenDiario.value = resp
   } catch (err) {
-    error.value = extractErrorMessage(err, 'No fue posible cargar el resumen diario.')
+    if (seq === activeRequestSeq) {
+      error.value = extractErrorMessage(err, 'No fue posible cargar el resumen diario.')
+    }
   } finally {
-    cargando.value = false
+    if (seq === activeRequestSeq) {
+      cargando.value = false
+    }
   }
 }
 
 async function cargarPeriodo(): Promise<void> {
-  cargando.value = true
   error.value = null
+  const validationError = validarRangoFechas(periodoDesde.value, periodoHasta.value, true)
+  if (validationError) {
+    error.value = validationError
+    return
+  }
+  const seq = nextRequestSeq()
+  cargando.value = true
   try {
-    reportePeriodo.value = await getReportePeriodo(periodoDesde.value, periodoHasta.value)
+    const resp = await getReportePeriodo(periodoDesde.value, periodoHasta.value)
+    if (seq !== activeRequestSeq) {
+      return
+    }
+    reportePeriodo.value = resp
   } catch (err) {
-    error.value = extractErrorMessage(err, 'No fue posible cargar el reporte por periodo.')
+    if (seq === activeRequestSeq) {
+      error.value = extractErrorMessage(err, 'No fue posible cargar el reporte por periodo.')
+    }
   } finally {
-    cargando.value = false
+    if (seq === activeRequestSeq) {
+      cargando.value = false
+    }
   }
 }
 
 async function cargarRotacion(): Promise<void> {
-  cargando.value = true
   error.value = null
+  const validationError = validarRangoFechas(rotDesde.value, rotHasta.value, true)
+  if (validationError) {
+    error.value = validationError
+    return
+  }
+  const seq = nextRequestSeq()
+  cargando.value = true
   try {
-    rankingRotacion.value = await getRankingRotacion(rotDesde.value, rotHasta.value, rotOrden.value)
+    const resp = await getRankingRotacion(rotDesde.value, rotHasta.value, rotOrden.value)
+    if (seq !== activeRequestSeq) {
+      return
+    }
+    rankingRotacion.value = resp
   } catch (err) {
-    error.value = extractErrorMessage(err, 'No fue posible cargar el ranking de rotación.')
+    if (seq === activeRequestSeq) {
+      error.value = extractErrorMessage(err, 'No fue posible cargar el ranking de rotación.')
+    }
   } finally {
-    cargando.value = false
+    if (seq === activeRequestSeq) {
+      cargando.value = false
+    }
   }
 }
 
-async function cargarAuditoria(): Promise<void> {
-  cargando.value = true
+async function cargarAuditoria(targetPage?: number): Promise<void> {
   error.value = null
+  const validationError = validarRangoFechas(audDesde.value, audHasta.value, false)
+  if (validationError) {
+    error.value = validationError
+    return
+  }
+  if (typeof targetPage === 'number') {
+    auditoriaPage.value = Math.max(1, targetPage)
+  }
+  const seq = nextRequestSeq()
+  cargando.value = true
   try {
     const resp = await listarBitacoraAuditoria({
-      page: 1,
-      page_size: 20,
+      page: auditoriaPage.value,
+      page_size: AUDITORIA_PAGE_SIZE,
       desde: audDesde.value || undefined,
       hasta: audHasta.value || undefined,
       accion: audAccion.value.trim() || undefined,
       sort_by: audSortBy.value,
       sort_dir: audSortDir.value,
     })
+    if (seq !== activeRequestSeq) {
+      return
+    }
     auditoriaItems.value = resp.items
     auditoriaTotal.value = resp.total
+    auditoriaPage.value = resp.page
   } catch (err) {
-    error.value = extractErrorMessage(err, 'No fue posible cargar la bitácora de auditoría.')
+    if (seq === activeRequestSeq) {
+      error.value = extractErrorMessage(err, 'No fue posible cargar la bitácora de auditoría.')
+    }
   } finally {
-    cargando.value = false
+    if (seq === activeRequestSeq) {
+      cargando.value = false
+    }
   }
 }
 
@@ -149,9 +230,15 @@ onMounted(() => {
       </BaseButton>
     </header>
 
-    <nav class="flex gap-1 overflow-x-auto border-b-2 border-naval-hull pb-px" aria-label="Reportes financieros">
+    <nav
+      role="tablist"
+      class="flex gap-1 overflow-x-auto border-b-2 border-naval-hull pb-px"
+      aria-label="Reportes financieros"
+    >
       <button
         type="button"
+        role="tab"
+        :aria-selected="tabActiva === 'diario'"
         data-testid="fin-tab-diario"
         class="min-h-[44px] shrink-0 border-b-2 px-4 font-mono text-[11px] font-bold uppercase tracking-[0.1em]"
         :class="
@@ -165,6 +252,8 @@ onMounted(() => {
       </button>
       <button
         type="button"
+        role="tab"
+        :aria-selected="tabActiva === 'periodo'"
         data-testid="fin-tab-periodo"
         class="min-h-[44px] shrink-0 border-b-2 px-4 font-mono text-[11px] font-bold uppercase tracking-[0.1em]"
         :class="
@@ -178,6 +267,8 @@ onMounted(() => {
       </button>
       <button
         type="button"
+        role="tab"
+        :aria-selected="tabActiva === 'rotacion'"
         data-testid="fin-tab-rotacion"
         class="min-h-[44px] shrink-0 border-b-2 px-4 font-mono text-[11px] font-bold uppercase tracking-[0.1em]"
         :class="
@@ -191,6 +282,8 @@ onMounted(() => {
       </button>
       <button
         type="button"
+        role="tab"
+        :aria-selected="tabActiva === 'auditoria'"
         data-testid="fin-tab-auditoria"
         class="min-h-[44px] shrink-0 border-b-2 px-4 font-mono text-[11px] font-bold uppercase tracking-[0.1em]"
         :class="
@@ -441,6 +534,29 @@ onMounted(() => {
             </tr>
           </tbody>
         </table>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-cyan-signal/20 pt-3">
+          <span class="font-mono text-[11px] uppercase text-mist-dark">
+            Página {{ auditoriaPage }} de {{ totalPages(auditoriaTotal, AUDITORIA_PAGE_SIZE) }}
+          </span>
+          <div class="flex gap-2">
+            <BaseButton
+              variant="outline"
+              compact
+              :disabled="cargando || auditoriaPage <= 1"
+              @click="cargarAuditoria(auditoriaPage - 1)"
+            >
+              Anterior
+            </BaseButton>
+            <BaseButton
+              variant="outline"
+              compact
+              :disabled="cargando || auditoriaPage >= totalPages(auditoriaTotal, AUDITORIA_PAGE_SIZE)"
+              @click="cargarAuditoria(auditoriaPage + 1)"
+            >
+              Siguiente
+            </BaseButton>
+          </div>
+        </div>
       </ArmorPlate>
     </section>
 
@@ -505,7 +621,7 @@ onMounted(() => {
             <option value="desc">DESC</option>
             <option value="asc">ASC</option>
           </select>
-          <BaseButton variant="primary" compact :loading="cargando" @click="cargarAuditoria">
+          <BaseButton variant="primary" compact :loading="cargando" @click="cargarAuditoria(1)">
             Filtrar
           </BaseButton>
         </div>
@@ -545,6 +661,29 @@ onMounted(() => {
             </tr>
           </tbody>
         </table>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-cyan-signal/20 pt-3">
+          <span class="font-mono text-[11px] uppercase text-mist-dark">
+            Página {{ auditoriaPage }} de {{ totalPages(auditoriaTotal, AUDITORIA_PAGE_SIZE) }}
+          </span>
+          <div class="flex gap-2">
+            <BaseButton
+              variant="outline"
+              compact
+              :disabled="cargando || auditoriaPage <= 1"
+              @click="cargarAuditoria(auditoriaPage - 1)"
+            >
+              Anterior
+            </BaseButton>
+            <BaseButton
+              variant="outline"
+              compact
+              :disabled="cargando || auditoriaPage >= totalPages(auditoriaTotal, AUDITORIA_PAGE_SIZE)"
+              @click="cargarAuditoria(auditoriaPage + 1)"
+            >
+              Siguiente
+            </BaseButton>
+          </div>
+        </div>
       </ArmorPlate>
     </section>
   </div>

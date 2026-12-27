@@ -53,8 +53,8 @@ function normalizarDias(entrada: DiaHorarioAdminConfig[]): DiaHorarioAdminConfig
     return {
       dia_semana: value,
       activo: found.activo,
-      hora_apertura: found.hora_apertura ?? '08:00',
-      hora_cierre: found.hora_cierre ?? '18:00',
+      hora_apertura: found.activo ? (found.hora_apertura ?? '08:00') : (found.hora_apertura ?? null),
+      hora_cierre: found.activo ? (found.hora_cierre ?? '18:00') : (found.hora_cierre ?? null),
       ventanas: found.ventanas.map((v) => ({
         id: v.id ?? null,
         nombre: v.nombre,
@@ -101,20 +101,68 @@ function eliminarVentana(dia: DiaHorarioAdminConfig, idx: number): void {
   dia.ventanas.splice(idx, 1)
 }
 
+const cupoError = ref<string | null>(null)
+
 function actualizarCupo(ventana: VentanaAdminConfig, rawValue: string): void {
   const trimmed = rawValue.trim()
   if (!trimmed) {
     ventana.cupo_maximo = null
+    cupoError.value = null
+    return
+  }
+  if (!/^\d+$/.test(trimmed)) {
+    cupoError.value = `El cupo máximo de "${ventana.nombre || 'ventana'}" debe ser un entero mayor o igual a 1.`
+    ventana.cupo_maximo = Number.NaN
     return
   }
   const parsed = Number.parseInt(trimmed, 10)
-  ventana.cupo_maximo = Number.isInteger(parsed) && parsed >= 1 ? parsed : null
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    cupoError.value = `El cupo máximo de "${ventana.nombre || 'ventana'}" debe ser un entero mayor o igual a 1.`
+    ventana.cupo_maximo = parsed
+    return
+  }
+  cupoError.value = null
+  ventana.cupo_maximo = parsed
 }
 
 async function guardarSemana(): Promise<void> {
-  guardando.value = true
   error.value = null
   mensajeExito.value = null
+
+  if (cupoError.value) {
+    error.value = cupoError.value
+    return
+  }
+
+  for (const d of dias.value) {
+    const label = etiquetaDia(d.dia_semana)
+    for (const v of d.ventanas) {
+      const vNombre = v.nombre.trim()
+      if (!vNombre) {
+        error.value = `Todas las ventanas de ${label} requieren un nombre.`
+        return
+      }
+      const corteRaw = String(v.corte_minutos_previo ?? '').trim()
+      if (!corteRaw || !/^\d+$/.test(corteRaw)) {
+        error.value = `El corte previo de "${vNombre}" (${label}) debe ser un número entero mayor o igual a 0.`
+        return
+      }
+      const corteNum = Number(corteRaw)
+      if (!Number.isInteger(corteNum) || corteNum < 0) {
+        error.value = `El corte previo de "${vNombre}" (${label}) debe ser un número entero mayor o igual a 0.`
+        return
+      }
+      if (v.cupo_maximo !== null && v.cupo_maximo !== undefined) {
+        const cupoNum = Number(v.cupo_maximo)
+        if (!Number.isInteger(cupoNum) || cupoNum < 1) {
+          error.value = `El cupo máximo de "${vNombre}" (${label}) debe estar vacío o ser un entero mayor o igual a 1.`
+          return
+        }
+      }
+    }
+  }
+
+  guardando.value = true
   try {
     const payloadDias: DiaHorarioAdminConfig[] = dias.value.map((d) => ({
       dia_semana: d.dia_semana,
@@ -126,10 +174,11 @@ async function guardarSemana(): Promise<void> {
         nombre: v.nombre.trim(),
         hora_inicio: v.hora_inicio,
         hora_fin: v.hora_fin,
-        corte_minutos_previo: Number.isFinite(v.corte_minutos_previo)
-          ? Math.max(0, Math.trunc(v.corte_minutos_previo))
-          : 0,
-        cupo_maximo: v.cupo_maximo && v.cupo_maximo >= 1 ? Math.trunc(v.cupo_maximo) : null,
+        corte_minutos_previo: Number(v.corte_minutos_previo),
+        cupo_maximo:
+          v.cupo_maximo === null || v.cupo_maximo === undefined
+            ? null
+            : Number(v.cupo_maximo),
         activa: v.activa,
       })),
     }))
@@ -137,6 +186,7 @@ async function guardarSemana(): Promise<void> {
       excepcion_viernes_activa: excepcionViernesActiva.value,
       dias: payloadDias,
     })
+    await cargarHorarios()
     mensajeExito.value = resp.message || 'Horarios actualizados correctamente.'
   } catch (err) {
     error.value = extractErrorMessage(err, 'No fue posible guardar la configuración de horarios.')

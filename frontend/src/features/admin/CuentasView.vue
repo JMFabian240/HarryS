@@ -34,15 +34,23 @@ const busqueda = ref('')
 const soloPendientes = ref(false)
 const cuentas = ref<CuentaAdminItem[]>([])
 const cuentasTotal = ref(0)
+const cuentasPage = ref(1)
+const PAGE_SIZE = 20
+
+function totalPages(totalCount: number, size: number): number {
+  return Math.max(1, Math.ceil(totalCount / size))
+}
 
 // Corregir correo pendiente
 const cuentaFixEmail = ref<CuentaAdminItem | null>(null)
 const nuevoEmail = ref('')
 const guardandoEmail = ref(false)
+const emailModalError = ref<string | null>(null)
 
 // Eliminar cuenta pendiente
 const cuentaEliminar = ref<CuentaAdminItem | null>(null)
 const eliminandoCuenta = ref(false)
+const eliminarModalError = ref<string | null>(null)
 
 // Recuperación manual PS-46 (solo CLIENTE)
 const recModal = ref<{ tipo: 'PASSWORD' | 'TOTP'; cuenta: CuentaAdminItem } | null>(null)
@@ -50,16 +58,19 @@ const recPresencial = ref(false)
 const recMotivo = ref('')
 const recTotpAdmin = ref('')
 const enviandoRec = ref(false)
+const recModalError = ref<string | null>(null)
 const passwordTemporalResultado = ref<string | null>(null)
 
 // ARCO
 const arcoFiltroEstado = ref<EstadoSolicitudArco | ''>('')
 const solicitudesArco = ref<SolicitudArcoItem[]>([])
 const arcoTotal = ref(0)
+const arcoPage = ref(1)
 const arcoSeleccionada = ref<SolicitudArcoItem | null>(null)
 const arcoDecision = ref<DecisionArco>('APROBAR')
 const arcoMotivo = ref('')
 const resolviendoArco = ref(false)
+const arcoModalError = ref<string | null>(null)
 
 const puedeEnviarRec = computed(() => {
   return (
@@ -75,18 +86,22 @@ function limpiarMensajes(): void {
   mensajeExito.value = null
 }
 
-async function cargarCuentas(): Promise<void> {
+async function cargarCuentas(targetPage?: number): Promise<void> {
+  if (typeof targetPage === 'number') {
+    cuentasPage.value = Math.max(1, targetPage)
+  }
   cargandoCuentas.value = true
   error.value = null
   try {
     const resp = await listarCuentasAdmin({
-      page: 1,
-      page_size: 20,
+      page: cuentasPage.value,
+      page_size: PAGE_SIZE,
       solo_pendientes: soloPendientes.value ? true : undefined,
       q: busqueda.value.trim() || undefined,
     })
     cuentas.value = resp.items
     cuentasTotal.value = resp.total
+    cuentasPage.value = resp.page
   } catch (err) {
     error.value = extractErrorMessage(err, 'No fue posible cargar las cuentas.')
   } finally {
@@ -94,17 +109,21 @@ async function cargarCuentas(): Promise<void> {
   }
 }
 
-async function cargarArco(): Promise<void> {
+async function cargarArco(targetPage?: number): Promise<void> {
+  if (typeof targetPage === 'number') {
+    arcoPage.value = Math.max(1, targetPage)
+  }
   cargandoArco.value = true
   error.value = null
   try {
     const resp = await listarSolicitudesArco({
-      page: 1,
-      page_size: 20,
+      page: arcoPage.value,
+      page_size: PAGE_SIZE,
       estado: arcoFiltroEstado.value,
     })
     solicitudesArco.value = resp.items
     arcoTotal.value = resp.total
+    arcoPage.value = resp.page
   } catch (err) {
     error.value = extractErrorMessage(err, 'No fue posible cargar las solicitudes ARCO.')
   } finally {
@@ -122,8 +141,14 @@ function cambiarTab(tab: CuentasTab): void {
 // --- Pending actions ---
 function abrirCorregirCorreo(cuenta: CuentaAdminItem): void {
   limpiarMensajes()
+  emailModalError.value = null
   cuentaFixEmail.value = cuenta
   nuevoEmail.value = cuenta.email
+}
+
+function cerrarCorregirCorreo(): void {
+  emailModalError.value = null
+  cuentaFixEmail.value = null
 }
 
 async function confirmarCorregirCorreo(): Promise<void> {
@@ -131,6 +156,7 @@ async function confirmarCorregirCorreo(): Promise<void> {
     return
   }
   limpiarMensajes()
+  emailModalError.value = null
   guardandoEmail.value = true
   try {
     const resp = await corregirCorreoCuentaPendienteAdmin(
@@ -142,7 +168,9 @@ async function confirmarCorregirCorreo(): Promise<void> {
     nuevoEmail.value = ''
     await cargarCuentas()
   } catch (err) {
-    error.value = extractErrorMessage(err, 'No fue posible corregir el correo.')
+    const msg = extractErrorMessage(err, 'No fue posible corregir el correo.')
+    emailModalError.value = msg
+    error.value = msg
   } finally {
     guardandoEmail.value = false
   }
@@ -150,7 +178,13 @@ async function confirmarCorregirCorreo(): Promise<void> {
 
 function abrirEliminarPendiente(cuenta: CuentaAdminItem): void {
   limpiarMensajes()
+  eliminarModalError.value = null
   cuentaEliminar.value = cuenta
+}
+
+function cerrarEliminarPendiente(): void {
+  eliminarModalError.value = null
+  cuentaEliminar.value = null
 }
 
 async function confirmarEliminarPendiente(): Promise<void> {
@@ -158,6 +192,7 @@ async function confirmarEliminarPendiente(): Promise<void> {
     return
   }
   limpiarMensajes()
+  eliminarModalError.value = null
   eliminandoCuenta.value = true
   try {
     await depurarCuentaPendienteAdmin(cuentaEliminar.value.cuenta_id)
@@ -165,7 +200,9 @@ async function confirmarEliminarPendiente(): Promise<void> {
     cuentaEliminar.value = null
     await cargarCuentas()
   } catch (err) {
-    error.value = extractErrorMessage(err, 'No fue posible eliminar la cuenta pendiente.')
+    const msg = extractErrorMessage(err, 'No fue posible eliminar la cuenta pendiente.')
+    eliminarModalError.value = msg
+    error.value = msg
   } finally {
     eliminandoCuenta.value = false
   }
@@ -181,12 +218,14 @@ function limpiarCamposRecuperacion(): void {
 function abrirRecuperacion(tipo: 'PASSWORD' | 'TOTP', cuenta: CuentaAdminItem): void {
   limpiarMensajes()
   limpiarCamposRecuperacion()
+  recModalError.value = null
   passwordTemporalResultado.value = null
   recModal.value = { tipo, cuenta }
 }
 
 function cerrarRecuperacion(): void {
   limpiarCamposRecuperacion()
+  recModalError.value = null
   passwordTemporalResultado.value = null
   recModal.value = null
 }
@@ -196,6 +235,7 @@ async function enviarRecuperacion(): Promise<void> {
     return
   }
   limpiarMensajes()
+  recModalError.value = null
   enviandoRec.value = true
   const payload = {
     identidad_verificada_presencial: true as const,
@@ -210,12 +250,16 @@ async function enviarRecuperacion(): Promise<void> {
       passwordTemporalResultado.value = resp.password_temporal
       mensajeExito.value = 'Contraseña temporal generada y sesiones revocadas.'
     } else {
+      const targetUsername = recModal.value.cuenta.username
       await reiniciarTotpClienteAdmin(recModal.value.cuenta.cuenta_id, payload)
-      mensajeExito.value = `TOTP reiniciado para @${recModal.value.cuenta.username}.`
+      mensajeExito.value = `TOTP reiniciado para @${targetUsername}.`
       cerrarRecuperacion()
+      await cargarCuentas()
     }
   } catch (err) {
-    error.value = extractErrorMessage(err, 'No fue posible completar la recuperación manual.')
+    const msg = extractErrorMessage(err, 'No fue posible completar la recuperación manual.')
+    recModalError.value = msg
+    error.value = msg
   } finally {
     recTotpAdmin.value = ''
     enviandoRec.value = false
@@ -225,9 +269,15 @@ async function enviarRecuperacion(): Promise<void> {
 // --- ARCO ---
 function abrirResolverArco(solicitud: SolicitudArcoItem): void {
   limpiarMensajes()
+  arcoModalError.value = null
   arcoSeleccionada.value = solicitud
   arcoDecision.value = 'APROBAR'
   arcoMotivo.value = ''
+}
+
+function cerrarResolverArco(): void {
+  arcoModalError.value = null
+  arcoSeleccionada.value = null
 }
 
 async function confirmarResolverArco(): Promise<void> {
@@ -235,10 +285,13 @@ async function confirmarResolverArco(): Promise<void> {
     return
   }
   if (arcoMotivo.value.trim().length < 3) {
-    error.value = 'El motivo debe tener al menos 3 caracteres.'
+    const msg = 'El motivo debe tener al menos 3 caracteres.'
+    arcoModalError.value = msg
+    error.value = msg
     return
   }
   limpiarMensajes()
+  arcoModalError.value = null
   resolviendoArco.value = true
   try {
     const resp = await resolverSolicitudArco(arcoSeleccionada.value.id, {
@@ -250,7 +303,9 @@ async function confirmarResolverArco(): Promise<void> {
     arcoMotivo.value = ''
     await cargarArco()
   } catch (err) {
-    error.value = extractErrorMessage(err, 'No fue posible resolver la solicitud ARCO.')
+    const msg = extractErrorMessage(err, 'No fue posible resolver la solicitud ARCO.')
+    arcoModalError.value = msg
+    error.value = msg
   } finally {
     resolviendoArco.value = false
   }
@@ -287,11 +342,17 @@ onMounted(() => {
       </BaseButton>
     </header>
 
-    <nav class="flex gap-1 border-b-2 border-naval-hull pb-px" aria-label="Secciones de cuentas">
+    <nav
+      role="tablist"
+      class="flex gap-1 overflow-x-auto border-b-2 border-naval-hull pb-px"
+      aria-label="Secciones de cuentas"
+    >
       <button
         type="button"
+        role="tab"
+        :aria-selected="tabActiva === 'cuentas'"
         data-testid="cta-tab-cuentas"
-        class="min-h-[44px] border-b-2 px-4 font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
+        class="min-h-[44px] shrink-0 border-b-2 px-4 font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
         :class="
           tabActiva === 'cuentas'
             ? 'border-cyan-bone bg-naval-hull text-holo-cyan'
@@ -303,8 +364,10 @@ onMounted(() => {
       </button>
       <button
         type="button"
+        role="tab"
+        :aria-selected="tabActiva === 'arco'"
         data-testid="cta-tab-arco"
-        class="min-h-[44px] border-b-2 px-4 font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
+        class="min-h-[44px] shrink-0 border-b-2 px-4 font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
         :class="
           tabActiva === 'arco'
             ? 'border-cyan-bone bg-naval-hull text-holo-cyan'
@@ -350,11 +413,11 @@ onMounted(() => {
               v-model="soloPendientes"
               type="checkbox"
               class="h-4 w-4 accent-naval-hull"
-              @change="cargarCuentas"
+              @change="cargarCuentas(1)"
             />
             <span>Solo pendientes</span>
           </label>
-          <BaseButton variant="outline-bone" compact on-bone @click="cargarCuentas">
+          <BaseButton variant="outline-bone" compact on-bone @click="cargarCuentas(1)">
             Filtrar
           </BaseButton>
         </div>
@@ -398,9 +461,14 @@ onMounted(() => {
                 </p>
               </td>
               <td class="py-2.5 pr-3">
-                <StatusTag :variant="c.correo_verificado ? 'ok' : 'amber'">
-                  {{ c.correo_verificado ? 'Verificada' : 'Pendiente' }}
-                </StatusTag>
+                <div class="flex flex-wrap gap-1.5">
+                  <StatusTag :variant="c.correo_verificado ? 'ok' : 'amber'">
+                    {{ c.correo_verificado ? 'Verificada' : 'Pendiente' }}
+                  </StatusTag>
+                  <StatusTag :variant="c.activo ? 'cyan' : 'danger'">
+                    {{ c.activo ? 'Activa' : 'Inactiva' }}
+                  </StatusTag>
+                </div>
               </td>
               <td class="py-2.5 pr-3">
                 <StatusTag :variant="c.totp_activo ? 'cyan' : 'neutral'">
@@ -413,7 +481,7 @@ onMounted(() => {
                     <button
                       type="button"
                       :data-testid="`cta-fix-email-${c.cuenta_id}`"
-                      class="border border-amber-core/60 px-2 py-1 font-mono text-[11px] font-bold uppercase text-amber-core hover:border-amber-core"
+                      class="min-h-[34px] border border-amber-core/60 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-amber-core hover:border-amber-core"
                       @click="abrirCorregirCorreo(c)"
                     >
                       Corregir correo
@@ -421,7 +489,7 @@ onMounted(() => {
                     <button
                       type="button"
                       :data-testid="`cta-del-pendiente-${c.cuenta_id}`"
-                      class="inline-flex items-center gap-1 border border-alert-dark/60 px-2 py-1 font-mono text-[11px] font-bold uppercase text-alert-dark hover:border-alert-dark"
+                      class="inline-flex min-h-[34px] items-center gap-1 border border-alert-dark/60 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-alert-dark hover:border-alert-dark"
                       @click="abrirEliminarPendiente(c)"
                     >
                       <Trash2 class="h-3.5 w-3.5" :stroke-width="2" aria-hidden="true" />
@@ -432,7 +500,7 @@ onMounted(() => {
                     <button
                       type="button"
                       :data-testid="`cta-reset-pwd-${c.cuenta_id}`"
-                      class="inline-flex items-center gap-1 border border-holo-cyan/50 px-2 py-1 font-mono text-[11px] font-bold uppercase text-holo-cyan hover:border-holo-cyan"
+                      class="inline-flex min-h-[34px] items-center gap-1 border border-holo-cyan/50 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-holo-cyan hover:border-holo-cyan"
                       @click="abrirRecuperacion('PASSWORD', c)"
                     >
                       <KeyRound class="h-3.5 w-3.5" :stroke-width="2" aria-hidden="true" />
@@ -441,7 +509,7 @@ onMounted(() => {
                     <button
                       type="button"
                       :data-testid="`cta-reset-totp-${c.cuenta_id}`"
-                      class="inline-flex items-center gap-1 border border-mist-dark/40 px-2 py-1 font-mono text-[11px] font-bold uppercase text-bone-canvas hover:border-holo-cyan"
+                      class="inline-flex min-h-[34px] items-center gap-1 border border-mist-dark/40 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-bone-canvas hover:border-holo-cyan"
                       @click="abrirRecuperacion('TOTP', c)"
                     >
                       <UserCog class="h-3.5 w-3.5" :stroke-width="2" aria-hidden="true" />
@@ -453,6 +521,29 @@ onMounted(() => {
             </tr>
           </tbody>
         </table>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-cyan-signal/20 pt-3">
+          <span class="font-mono text-[11px] uppercase text-mist-dark">
+            Página {{ cuentasPage }} de {{ totalPages(cuentasTotal, PAGE_SIZE) }}
+          </span>
+          <div class="flex gap-2">
+            <BaseButton
+              variant="outline"
+              compact
+              :disabled="cargandoCuentas || cuentasPage <= 1"
+              @click="cargarCuentas(cuentasPage - 1)"
+            >
+              Anterior
+            </BaseButton>
+            <BaseButton
+              variant="outline"
+              compact
+              :disabled="cargandoCuentas || cuentasPage >= totalPages(cuentasTotal, PAGE_SIZE)"
+              @click="cargarCuentas(cuentasPage + 1)"
+            >
+              Siguiente
+            </BaseButton>
+          </div>
+        </div>
       </ArmorPlate>
     </section>
 
@@ -466,7 +557,7 @@ onMounted(() => {
           id="arco-estado-filter"
           v-model="arcoFiltroEstado"
           class="h-11 border border-naval-hull bg-bone-note px-3 font-body text-sm text-ink-bone"
-          @change="cargarArco"
+          @change="cargarArco(1)"
         >
           <option value="">Todas</option>
           <option value="PENDIENTE">PENDIENTE</option>
@@ -531,7 +622,7 @@ onMounted(() => {
                   v-if="sol.estado === 'PENDIENTE'"
                   type="button"
                   :data-testid="`arco-open-${sol.id}`"
-                  class="border border-amber-core/60 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-amber-core hover:border-amber-core"
+                  class="min-h-[34px] border border-amber-core/60 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-amber-core hover:border-amber-core"
                   @click="abrirResolverArco(sol)"
                 >
                   Resolver
@@ -540,6 +631,29 @@ onMounted(() => {
             </tr>
           </tbody>
         </table>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-cyan-signal/20 pt-3">
+          <span class="font-mono text-[11px] uppercase text-mist-dark">
+            Página {{ arcoPage }} de {{ totalPages(arcoTotal, PAGE_SIZE) }}
+          </span>
+          <div class="flex gap-2">
+            <BaseButton
+              variant="outline"
+              compact
+              :disabled="cargandoArco || arcoPage <= 1"
+              @click="cargarArco(arcoPage - 1)"
+            >
+              Anterior
+            </BaseButton>
+            <BaseButton
+              variant="outline"
+              compact
+              :disabled="cargandoArco || arcoPage >= totalPages(arcoTotal, PAGE_SIZE)"
+              @click="cargarArco(arcoPage + 1)"
+            >
+              Siguiente
+            </BaseButton>
+          </div>
+        </div>
       </ArmorPlate>
     </section>
 
@@ -548,12 +662,22 @@ onMounted(() => {
       v-if="cuentaFixEmail"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="cta-fix-email-title"
+      tabindex="-1"
       class="fixed inset-0 z-50 flex items-center justify-center bg-void-console/80 p-4"
+      @keydown.escape="cerrarCorregirCorreo"
     >
       <ArmorPlate hud class="w-full max-w-md space-y-4">
-        <h2 class="font-display text-2xl font-extrabold uppercase text-bone-canvas">
+        <h2 id="cta-fix-email-title" class="font-display text-2xl font-extrabold uppercase text-bone-canvas">
           Corregir correo · @{{ cuentaFixEmail.username }}
         </h2>
+        <div
+          v-if="emailModalError"
+          role="alert"
+          class="border border-alert-dark bg-void-console px-3 py-2 font-body text-xs font-semibold text-alert-dark"
+        >
+          {{ emailModalError }}
+        </div>
         <div class="space-y-1">
           <label for="cta-new-email" class="block font-mono text-[11px] font-bold uppercase text-mist-dark">
             Nuevo correo electrónico
@@ -568,7 +692,7 @@ onMounted(() => {
           />
         </div>
         <div class="flex justify-end gap-2">
-          <BaseButton variant="outline" compact @click="cuentaFixEmail = null">Cancelar</BaseButton>
+          <BaseButton variant="outline" compact @click="cerrarCorregirCorreo">Cancelar</BaseButton>
           <BaseButton
             variant="primary"
             compact
@@ -587,18 +711,28 @@ onMounted(() => {
       v-if="cuentaEliminar"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="cta-del-title"
+      tabindex="-1"
       class="fixed inset-0 z-50 flex items-center justify-center bg-void-console/80 p-4"
+      @keydown.escape="cerrarEliminarPendiente"
     >
       <ArmorPlate hud class="w-full max-w-md space-y-4">
-        <h2 class="font-display text-2xl font-extrabold uppercase text-bone-canvas">
+        <h2 id="cta-del-title" class="font-display text-2xl font-extrabold uppercase text-bone-canvas">
           Eliminar cuenta pendiente
         </h2>
+        <div
+          v-if="eliminarModalError"
+          role="alert"
+          class="border border-alert-dark bg-void-console px-3 py-2 font-body text-xs font-semibold text-alert-dark"
+        >
+          {{ eliminarModalError }}
+        </div>
         <p class="font-body text-sm text-mist-dark">
           Se eliminará la cuenta no verificada <strong class="text-bone-canvas">@{{ cuentaEliminar.username }}</strong>
           y se liberará su correo y usuario.
         </p>
         <div class="flex justify-end gap-2">
-          <BaseButton variant="outline" compact @click="cuentaEliminar = null">Cancelar</BaseButton>
+          <BaseButton variant="outline" compact @click="cerrarEliminarPendiente">Cancelar</BaseButton>
           <BaseButton
             variant="danger-outline"
             compact
@@ -617,13 +751,16 @@ onMounted(() => {
       v-if="recModal"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="cta-rec-title"
+      tabindex="-1"
       class="fixed inset-0 z-50 flex items-center justify-center bg-void-console/80 p-4"
+      @keydown.escape="cerrarRecuperacion"
     >
       <ArmorPlate hud class="w-full max-w-lg space-y-4">
         <div class="flex items-start gap-3">
           <ShieldAlert class="mt-0.5 h-6 w-6 shrink-0 text-amber-core" :stroke-width="2" aria-hidden="true" />
           <div class="space-y-1">
-            <h2 class="font-display text-2xl font-extrabold uppercase text-bone-canvas">
+            <h2 id="cta-rec-title" class="font-display text-2xl font-extrabold uppercase text-bone-canvas">
               {{
                 recModal.tipo === 'PASSWORD'
                   ? 'Restablecer contraseña (PS-46)'
@@ -635,6 +772,13 @@ onMounted(() => {
               Exige las 3 pruebas de seguridad. El código TOTP nunca se almacena ni audita.
             </p>
           </div>
+        </div>
+        <div
+          v-if="recModalError"
+          role="alert"
+          class="border border-alert-dark bg-void-console px-3 py-2 font-body text-xs font-semibold text-alert-dark"
+        >
+          {{ recModalError }}
         </div>
 
         <div
@@ -726,12 +870,22 @@ onMounted(() => {
       v-if="arcoSeleccionada"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="cta-arco-title"
+      tabindex="-1"
       class="fixed inset-0 z-50 flex items-center justify-center bg-void-console/80 p-4"
+      @keydown.escape="cerrarResolverArco"
     >
       <ArmorPlate hud class="w-full max-w-md space-y-4">
-        <h2 class="font-display text-2xl font-extrabold uppercase text-bone-canvas">
+        <h2 id="cta-arco-title" class="font-display text-2xl font-extrabold uppercase text-bone-canvas">
           Resolver solicitud ARCO #{{ arcoSeleccionada.id }}
         </h2>
+        <div
+          v-if="arcoModalError"
+          role="alert"
+          class="border border-alert-dark bg-void-console px-3 py-2 font-body text-xs font-semibold text-alert-dark"
+        >
+          {{ arcoModalError }}
+        </div>
         <p class="font-body text-xs text-mist-dark">
           Tipo: <span class="font-mono text-holo-cyan">{{ arcoSeleccionada.tipo }}</span>
           <span v-if="arcoSeleccionada.tiene_strikes_activos" class="text-amber-core">
@@ -766,7 +920,7 @@ onMounted(() => {
           />
         </div>
         <div class="flex justify-end gap-2">
-          <BaseButton variant="outline" compact @click="arcoSeleccionada = null">Cancelar</BaseButton>
+          <BaseButton variant="outline" compact @click="cerrarResolverArco">Cancelar</BaseButton>
           <BaseButton
             variant="primary"
             compact

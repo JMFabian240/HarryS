@@ -5,7 +5,7 @@ import { resetCsrfCache } from '@/shared/api/client'
 import CuentasView from '@/features/admin/CuentasView.vue'
 import FinanzasView from '@/features/admin/FinanzasView.vue'
 import OutboxView from '@/features/admin/OutboxView.vue'
-import { lineTotalCentavos, parsePesosToCentavos } from '@/features/admin/helpers'
+import { generateIdempotencyKey, lineTotalCentavos, parsePesosToCentavos } from '@/features/admin/helpers'
 
 function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -341,5 +341,99 @@ describe('T15 Admin Helpers & Views - Cuentas, Finanzas, Outbox', () => {
     await wrapper.get('[data-testid="outbox-refresh"]').trigger('click')
     await flushPromises()
     expect(requestedUrls.length).toBe(countBefore + 1)
+  })
+
+  it('generateIdempotencyKey fallback returns strict RFC 4122 UUID v4 when randomUUID is unavailable', () => {
+    const originalCrypto = globalThis.crypto
+    const stubCrypto = {
+      getRandomValues: (arr: Uint8Array) => {
+        for (let i = 0; i < arr.length; i += 1) {
+          arr[i] = (i * 17 + 0xff) & 0xff
+        }
+        return arr
+      },
+    }
+    Object.defineProperty(globalThis, 'crypto', { value: stubCrypto, configurable: true })
+    try {
+      const key = generateIdempotencyKey()
+      expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    } finally {
+      Object.defineProperty(globalThis, 'crypto', { value: originalCrypto, configurable: true })
+    }
+  })
+
+  it('CuentasView reloads accounts after reiniciar-totp and renders modal errors inside dialog', async () => {
+    let getCuentasCount = 0
+    let totpResetDone = false
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      if (url === '/api/v1/auth/csrf') {
+        return jsonResponse({ token: 'csrf-cta2' })
+      }
+      if (url === '/api/v1/admin/cuentas/20/reiniciar-totp' && method === 'POST') {
+        totpResetDone = true
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/v1/admin/cuentas/21/corregir-correo' && method === 'PATCH') {
+        return jsonResponse(
+          { code: 'EMAIL_INVALIDO', message: 'El correo ya está registrado', details: null },
+          { status: 409 },
+        )
+      }
+      if (url.startsWith('/api/v1/admin/cuentas') && method === 'GET') {
+        getCuentasCount += 1
+        return jsonResponse({
+          total: 2,
+          page: 1,
+          page_size: 20,
+          items: [
+            {
+              cuenta_id: 20, usuario_id: 200, cliente_id: 2, username: 'ana.lopez',
+              nombre: 'Ana López', email: 'ana@uni.mx', rol: 'CLIENTE',
+              correo_verificado: true, totp_activo: !totpResetDone, activo: true,
+              strikes_compras: 0, strikes_apartados_pedidos: 0,
+              bloqueo_compras: false, bloqueo_apartados_pedidos: false,
+              adeudo_fiado_centavos: 0, puntos_disponibles: 10,
+            },
+            {
+              cuenta_id: 21, usuario_id: 201, cliente_id: 3, username: 'luis.p',
+              nombre: 'Luis Pérez', email: 'luis@typo.mx', rol: 'CLIENTE',
+              correo_verificado: false, totp_activo: false, activo: false,
+              strikes_compras: 0, strikes_apartados_pedidos: 0,
+              bloqueo_compras: false, bloqueo_apartados_pedidos: false,
+              adeudo_fiado_centavos: 0, puntos_disponibles: 0,
+            },
+          ],
+        })
+      }
+      return jsonResponse({ code: 'NOT_FOUND', message: url, details: null }, { status: 404 })
+    })
+
+    const wrapper = mount(CuentasView)
+    await flushPromises()
+    expect(getCuentasCount).toBe(1)
+    expect(wrapper.text()).toContain('Inactiva')
+
+    // Error on pending email fix must render INSIDE the modal dialog
+    await wrapper.get('[data-testid="cta-fix-email-21"]').trigger('click')
+    await wrapper.get('[data-testid="cta-new-email"]').setValue('ocupado@uni.mx')
+    await wrapper.get('[data-testid="cta-fix-email-submit"]').trigger('click')
+    await flushPromises()
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.get('[role="alert"]').text()).toContain('El correo ya está registrado')
+    await dialog.find('button').trigger('click')
+
+    // reiniciar-totp must reload accounts so TOTP badge updates immediately
+    await wrapper.get('[data-testid="cta-reset-totp-20"]').trigger('click')
+    await wrapper.get('[data-testid="cta-rec-presencial"]').setValue(true)
+    await wrapper.get('[data-testid="cta-rec-motivo"]').setValue('Perdió su dispositivo')
+    await wrapper.get('[data-testid="cta-rec-totp"]').setValue('654321')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(totpResetDone).toBe(true)
+    expect(getCuentasCount).toBe(2)
   })
 })

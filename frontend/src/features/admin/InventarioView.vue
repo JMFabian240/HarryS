@@ -56,11 +56,20 @@ const mensajeExito = ref<string | null>(null)
 
 const categorias = ref<CategoriaAdminItem[]>([])
 const productos = ref<ProductoAdminItem[]>([])
+const productosTotal = ref(0)
+const productosPage = ref(1)
+const PRODUCTOS_PAGE_SIZE = 50
 const insumos = ref<InsumoAdminItem[]>([])
 const alertas = ref<AlertaStockItem[]>([])
 const movimientos = ref<MovimientoInventarioItem[]>([])
 const movimientosTotal = ref(0)
+const movimientosPage = ref(1)
+const MOVIMIENTOS_PAGE_SIZE = 20
 const filtroMovTipo = ref<TipoMovimientoInventario | ''>('')
+
+function totalPages(totalCount: number, size: number): number {
+  return Math.max(1, Math.ceil(totalCount / size))
+}
 
 // --- Categoría form ---
 const catEditId = ref<number | null>(null)
@@ -100,6 +109,8 @@ const vinculoProducto = ref<ProductoAdminItem | null>(null)
 const vinculos = ref<ProductoInsumoVinculoItem[]>([])
 const cargandoVinculos = ref(false)
 const guardandoVinculos = ref(false)
+const vinculoError = ref('')
+const vinculoLoadError = ref(false)
 
 // --- Entrada de surtido ---
 interface EntradaLineaDraft {
@@ -128,7 +139,7 @@ const prepAdvertencias = ref<string[]>([])
 const ajusteForm = reactive({
   entidad: 'PRODUCTO' as 'PRODUCTO' | 'INSUMO',
   id: 0,
-  existencia_contada: 0,
+  existencia_contada: '' as string | number,
   motivo: '',
 })
 const guardandoAjuste = ref(false)
@@ -170,25 +181,32 @@ async function cargarTodo(): Promise<void> {
   try {
     const [cats, prods, ins, alerts, movs] = await Promise.all([
       listarCategoriasAdmin(),
-      listarProductosAdmin({ page: 1, page_size: 100 }),
+      listarProductosAdmin({ page: productosPage.value, page_size: PRODUCTOS_PAGE_SIZE }),
       listarInsumosAdmin(),
       listarAlertasStockBajo(),
-      listarMovimientosInventario({ page: 1, page_size: 20, tipo: filtroMovTipo.value }),
+      listarMovimientosInventario({
+        page: movimientosPage.value,
+        page_size: MOVIMIENTOS_PAGE_SIZE,
+        tipo: filtroMovTipo.value,
+      }),
     ])
     categorias.value = cats
     productos.value = prods.items
+    productosTotal.value = prods.total
+    productosPage.value = prods.page
     insumos.value = ins
     alertas.value = alerts
     movimientos.value = movs.items
     movimientosTotal.value = movs.total
+    movimientosPage.value = movs.page
 
     if (prodForm.categoria_id === 0 && cats[0]) {
       prodForm.categoria_id = cats[0].id
     }
-    if (bajaForm.id === 0 && prods.items[0]) {
+    if (bajaForm.entidad === 'PRODUCTO' && bajaForm.id === 0 && prods.items[0]) {
       bajaForm.id = prods.items[0].id
     }
-    if (ajusteForm.id === 0 && prods.items[0]) {
+    if (ajusteForm.entidad === 'PRODUCTO' && ajusteForm.id === 0 && prods.items[0]) {
       ajusteForm.id = prods.items[0].id
     }
   } catch (err) {
@@ -198,15 +216,36 @@ async function cargarTodo(): Promise<void> {
   }
 }
 
-async function recargarMovimientos(): Promise<void> {
+async function recargarProductos(targetPage?: number): Promise<void> {
+  if (typeof targetPage === 'number') {
+    productosPage.value = Math.max(1, targetPage)
+  }
+  try {
+    const prods = await listarProductosAdmin({
+      page: productosPage.value,
+      page_size: PRODUCTOS_PAGE_SIZE,
+    })
+    productos.value = prods.items
+    productosTotal.value = prods.total
+    productosPage.value = prods.page
+  } catch (err) {
+    error.value = extractErrorMessage(err, 'No fue posible cargar los productos.')
+  }
+}
+
+async function recargarMovimientos(targetPage?: number): Promise<void> {
+  if (typeof targetPage === 'number') {
+    movimientosPage.value = Math.max(1, targetPage)
+  }
   try {
     const movs = await listarMovimientosInventario({
-      page: 1,
-      page_size: 20,
+      page: movimientosPage.value,
+      page_size: MOVIMIENTOS_PAGE_SIZE,
       tipo: filtroMovTipo.value,
     })
     movimientos.value = movs.items
     movimientosTotal.value = movs.total
+    movimientosPage.value = movs.page
   } catch (err) {
     error.value = extractErrorMessage(err, 'No fue posible cargar los movimientos.')
   }
@@ -302,12 +341,23 @@ async function guardarProducto(): Promise<void> {
     error.value = 'Ingresa un precio válido con hasta 2 decimales.'
     return
   }
-  const topeParsed = prodForm.tope_demanda_diario.trim()
-    ? Number.parseInt(prodForm.tope_demanda_diario.trim(), 10)
-    : null
-
   guardandoProd.value = true
   try {
+    const topeRaw = String(prodForm.tope_demanda_diario ?? '').trim()
+    let topeDemandaDiario: number | null = null
+    if (topeRaw !== '') {
+      if (!/^\d+$/.test(topeRaw)) {
+        error.value = 'El tope de demanda diario debe ser un número entero mayor o igual a 1.'
+        return
+      }
+      const parsedTope = Number(topeRaw)
+      if (!Number.isSafeInteger(parsedTope) || parsedTope < 1) {
+        error.value = 'El tope de demanda diario debe ser un número entero mayor o igual a 1.'
+        return
+      }
+      topeDemandaDiario = parsedTope
+    }
+
     const basePayload = {
       categoria_id: prodForm.categoria_id,
       nombre: prodForm.nombre.trim(),
@@ -315,7 +365,7 @@ async function guardarProducto(): Promise<void> {
       precio_centavos: precioCentavos,
       es_del_dia: prodForm.es_del_dia,
       permite_pedidos_demanda: prodForm.permite_pedidos_demanda,
-      tope_demanda_diario: topeParsed && topeParsed >= 1 ? topeParsed : null,
+      tope_demanda_diario: topeDemandaDiario,
       elegible_puntos: prodForm.elegible_puntos,
       umbral_stock_bajo: Math.max(0, Math.trunc(prodForm.umbral_stock_bajo)),
     }
@@ -416,8 +466,18 @@ async function guardarInsumo(): Promise<void> {
 }
 
 // --- Vínculos XOR producto-insumo ---
+function cerrarVinculos(): void {
+  vinculoProducto.value = null
+  vinculos.value = []
+  vinculoError.value = ''
+  vinculoLoadError.value = false
+}
+
 async function abrirVinculos(producto: ProductoAdminItem): Promise<void> {
   limpiarMensajes()
+  vinculos.value = []
+  vinculoError.value = ''
+  vinculoLoadError.value = false
   vinculoProducto.value = producto
   cargandoVinculos.value = true
   try {
@@ -429,7 +489,9 @@ async function abrirVinculos(producto: ProductoAdminItem): Promise<void> {
       rendimiento_estimado: v.modo_consumo === 'VARIABLE' ? (v.rendimiento_estimado ?? 1) : null,
     }))
   } catch (err) {
-    error.value = extractErrorMessage(err, 'No fue posible cargar los insumos vinculados.')
+    const msg = extractErrorMessage(err, 'No fue posible cargar los insumos vinculados.')
+    vinculoError.value = msg
+    vinculoLoadError.value = true
   } finally {
     cargandoVinculos.value = false
   }
@@ -461,20 +523,21 @@ function eliminarVinculo(idx: number): void {
 }
 
 async function guardarVinculos(): Promise<void> {
-  if (!vinculoProducto.value) {
+  if (!vinculoProducto.value || cargandoVinculos.value || vinculoLoadError.value) {
     return
   }
   limpiarMensajes()
+  vinculoError.value = ''
   const payload: ProductoInsumoVinculoItem[] = []
   for (const v of vinculos.value) {
     if (v.insumo_id <= 0) {
-      error.value = 'Selecciona un insumo válido en cada vínculo.'
+      vinculoError.value = 'Selecciona un insumo válido en cada vínculo.'
       return
     }
     if (v.modo_consumo === 'EXACTO') {
       const qty = Number(v.cantidad_por_unidad)
       if (!Number.isFinite(qty) || qty <= 0) {
-        error.value = 'En modo EXACTO, cantidad_por_unidad debe ser mayor que 0.'
+        vinculoError.value = 'En modo EXACTO, cantidad_por_unidad debe ser mayor que 0.'
         return
       }
       payload.push({
@@ -486,7 +549,7 @@ async function guardarVinculos(): Promise<void> {
     } else {
       const rend = Number(v.rendimiento_estimado)
       if (!Number.isFinite(rend) || rend <= 0) {
-        error.value = 'En modo VARIABLE, rendimiento_estimado debe ser mayor que 0.'
+        vinculoError.value = 'En modo VARIABLE, rendimiento_estimado debe ser mayor que 0.'
         return
       }
       payload.push({
@@ -502,11 +565,19 @@ async function guardarVinculos(): Promise<void> {
   try {
     const resp = await reemplazarVinculosInsumosProducto(vinculoProducto.value.id, payload)
     mensajeExito.value = resp.message || 'Vínculos de insumos actualizados.'
-    vinculoProducto.value = null
+    cerrarVinculos()
   } catch (err) {
-    error.value = extractErrorMessage(err, 'No fue posible guardar los vínculos de insumos.')
+    vinculoError.value = extractErrorMessage(err, 'No fue posible guardar los vínculos de insumos.')
   } finally {
     guardandoVinculos.value = false
+  }
+}
+
+function cambiarTipoEntrada(): void {
+  if (entradaTipo.value !== 'MIX') {
+    for (const linea of entradaLineas.value) {
+      linea.costoAsignadoPesos = ''
+    }
   }
 }
 
@@ -534,10 +605,11 @@ async function enviarEntrada(): Promise<void> {
       error.value = 'Verifica que cada línea tenga un producto/insumo y cantidad mayor a 0.'
       return
     }
-    const costoManual = linea.costoAsignadoPesos.trim()
-      ? parsePesosToCentavos(linea.costoAsignadoPesos)
-      : null
-    if (linea.costoAsignadoPesos.trim() && costoManual === null) {
+    const costoManual =
+      entradaTipo.value === 'MIX' && linea.costoAsignadoPesos.trim()
+        ? parsePesosToCentavos(linea.costoAsignadoPesos)
+        : null
+    if (entradaTipo.value === 'MIX' && linea.costoAsignadoPesos.trim() && costoManual === null) {
       error.value = 'El costo asignado manual debe tener hasta 2 decimales.'
       return
     }
@@ -545,7 +617,7 @@ async function enviarEntrada(): Promise<void> {
       producto_id: linea.entidad === 'PRODUCTO' ? linea.id : null,
       insumo_id: linea.entidad === 'INSUMO' ? linea.id : null,
       cantidad: Number(linea.cantidad),
-      costo_asignado_centavos: costoManual,
+      ...(entradaTipo.value === 'MIX' ? { costo_asignado_centavos: costoManual } : {}),
     })
   }
 
@@ -609,6 +681,16 @@ async function enviarAjuste(): Promise<void> {
     error.value = 'Selecciona un producto o insumo para ajustar.'
     return
   }
+  const contadaRaw = String(ajusteForm.existencia_contada ?? '').trim()
+  if (contadaRaw === '') {
+    error.value = 'Ingresa la existencia física contada.'
+    return
+  }
+  const contadaNum = Number(contadaRaw)
+  if (!Number.isFinite(contadaNum) || contadaNum < 0) {
+    error.value = 'La existencia física contada debe ser un número mayor o igual a 0.'
+    return
+  }
   if (ajusteForm.motivo.trim().length < 3) {
     error.value = 'El motivo del ajuste debe tener al menos 3 caracteres.'
     return
@@ -618,12 +700,13 @@ async function enviarAjuste(): Promise<void> {
     const resp = await registrarAjusteFisico({
       producto_id: ajusteForm.entidad === 'PRODUCTO' ? ajusteForm.id : null,
       insumo_id: ajusteForm.entidad === 'INSUMO' ? ajusteForm.id : null,
-      existencia_contada: Math.max(0, Number(ajusteForm.existencia_contada)),
+      existencia_contada: contadaNum,
       motivo: ajusteForm.motivo.trim(),
     })
     ajusteAdvertencias.value = resp.advertencias
     mensajeExito.value = `Ajuste físico registrado (#${resp.movimiento_id}).`
     ajusteForm.motivo = ''
+    ajusteForm.existencia_contada = ''
     await cargarTodo()
   } catch (err) {
     error.value = extractErrorMessage(err, 'No fue posible registrar el ajuste físico.')
@@ -693,12 +776,15 @@ onMounted(() => {
 
     <!-- Pestañas -->
     <nav
+      role="tablist"
       class="flex gap-1 overflow-x-auto border-b-2 border-naval-hull pb-px"
       aria-label="Secciones de inventario"
     >
       <button
         v-for="tab in tabs"
         :key="tab.key"
+        role="tab"
+        :aria-selected="tabActiva === tab.key"
         :data-testid="tab.testId"
         type="button"
         class="min-h-[44px] shrink-0 border-b-2 px-3 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors focus-visible:outline-2 focus-visible:outline-cyan-bone"
@@ -883,7 +969,7 @@ onMounted(() => {
                 <div class="inline-flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
-                    class="border border-mist-dark/35 px-2 py-1 font-mono text-[11px] font-bold uppercase text-bone-canvas hover:border-holo-cyan hover:text-holo-cyan"
+                    class="min-h-[34px] border border-mist-dark/35 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-bone-canvas hover:border-holo-cyan hover:text-holo-cyan"
                     @click="editarProducto(prod)"
                   >
                     Editar
@@ -891,14 +977,14 @@ onMounted(() => {
                   <button
                     type="button"
                     :data-testid="`inv-open-insumos-${prod.id}`"
-                    class="inline-flex items-center gap-1 border border-holo-cyan/40 px-2 py-1 font-mono text-[11px] font-bold uppercase text-holo-cyan hover:border-holo-cyan"
+                    class="inline-flex min-h-[34px] items-center gap-1 border border-holo-cyan/40 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-holo-cyan hover:border-holo-cyan"
                     @click="abrirVinculos(prod)"
                   >
                     <Link2 class="h-3.5 w-3.5" :stroke-width="2" aria-hidden="true" />
                     <span>Insumos</span>
                   </button>
                   <label
-                    class="inline-flex cursor-pointer items-center gap-1 border border-amber-core/50 px-2 py-1 font-mono text-[11px] font-bold uppercase text-amber-core hover:border-amber-core"
+                    class="inline-flex min-h-[34px] cursor-pointer items-center gap-1 border border-amber-core/50 px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-amber-core hover:border-amber-core focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-holo-cyan"
                   >
                     <Upload class="h-3.5 w-3.5" :stroke-width="2" aria-hidden="true" />
                     <span>{{ subiendoImagenId === prod.id ? 'Subiendo...' : 'Imagen' }}</span>
@@ -915,6 +1001,32 @@ onMounted(() => {
             </tr>
           </tbody>
         </table>
+        <div
+          v-if="productosTotal > 0"
+          class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-cyan-signal/20 pt-3"
+        >
+          <span class="font-mono text-[11px] uppercase text-mist-dark">
+            Página {{ productosPage }} de {{ totalPages(productosTotal, PRODUCTOS_PAGE_SIZE) }}
+          </span>
+          <div class="flex gap-2">
+            <BaseButton
+              variant="outline"
+              compact
+              :disabled="cargando || productosPage <= 1"
+              @click="recargarProductos(productosPage - 1)"
+            >
+              Anterior
+            </BaseButton>
+            <BaseButton
+              variant="outline"
+              compact
+              :disabled="cargando || productosPage >= totalPages(productosTotal, PRODUCTOS_PAGE_SIZE)"
+              @click="recargarProductos(productosPage + 1)"
+            >
+              Siguiente
+            </BaseButton>
+          </div>
+        </div>
       </ArmorPlate>
     </section>
 
@@ -1124,7 +1236,8 @@ onMounted(() => {
               <select
                 id="inv-ent-tipo"
                 v-model="entradaTipo"
-                class="h-11 w-full border border-mist-dark/35 bg-void-console px-3 font-body text-sm text-bone-canvas focus:border-holo-cyan focus:outline-none"
+                class="h-11 w-full min-w-0 border border-mist-dark/35 bg-void-console px-3 font-body text-sm text-bone-canvas focus:border-holo-cyan focus:outline-none"
+                @change="cambiarTipoEntrada"
               >
                 <option value="PAQUETE">PAQUETE</option>
                 <option value="MIX">MIX</option>
@@ -1152,7 +1265,7 @@ onMounted(() => {
             <select
               v-model="linea.entidad"
               :aria-label="`Tipo de entidad línea ${idx + 1}`"
-              class="h-11 border border-mist-dark/35 bg-armor-plate px-2 font-body text-xs text-bone-canvas"
+              class="h-11 w-full min-w-0 border border-mist-dark/35 bg-armor-plate px-2 font-body text-xs text-bone-canvas"
               @change="linea.id = 0"
             >
               <option value="PRODUCTO">Producto</option>
@@ -1161,7 +1274,7 @@ onMounted(() => {
             <select
               v-model.number="linea.id"
               :aria-label="`Elemento línea ${idx + 1}`"
-              class="h-11 border border-mist-dark/35 bg-armor-plate px-2 font-body text-xs text-bone-canvas"
+              class="h-11 w-full min-w-0 border border-mist-dark/35 bg-armor-plate px-2 font-body text-xs text-bone-canvas"
             >
               <option :value="0">Seleccionar...</option>
               <template v-if="linea.entidad === 'PRODUCTO'">
@@ -1175,9 +1288,9 @@ onMounted(() => {
               v-model.number="linea.cantidad"
               :aria-label="`Cantidad línea ${idx + 1}`"
               type="number"
-              step="0.001"
-              min="0.001"
-              class="h-11 border border-mist-dark/35 bg-armor-plate px-2 font-mono text-xs tabular-nums text-bone-canvas"
+              :step="linea.entidad === 'INSUMO' ? '0.001' : '1'"
+              :min="linea.entidad === 'INSUMO' ? '0.001' : '1'"
+              class="h-11 w-full min-w-0 border border-mist-dark/35 bg-armor-plate px-2 font-mono text-xs tabular-nums text-bone-canvas"
             />
             <div class="flex gap-1">
               <input
@@ -1320,9 +1433,9 @@ onMounted(() => {
             </label>
             <input
               id="inv-aju-contada"
-              v-model.number="ajusteForm.existencia_contada"
+              v-model="ajusteForm.existencia_contada"
               type="number"
-              step="0.001"
+              :step="ajusteForm.entidad === 'INSUMO' ? '0.001' : '1'"
               min="0"
               class="h-11 w-full border border-mist-dark/35 bg-void-console px-3 font-mono text-sm tabular-nums text-bone-canvas"
             />
@@ -1412,8 +1525,8 @@ onMounted(() => {
                 v-model.number="bajaForm.cantidad"
                 data-testid="inv-baja-cantidad"
                 type="number"
-                step="0.001"
-                min="0.001"
+                :step="bajaForm.entidad === 'INSUMO' ? '0.001' : '1'"
+                :min="bajaForm.entidad === 'INSUMO' ? '0.001' : '1'"
                 class="h-11 w-full border border-mist-dark/35 bg-void-console px-3 font-mono text-sm tabular-nums text-bone-canvas"
               />
             </div>
@@ -1477,8 +1590,8 @@ onMounted(() => {
             <select
               id="inv-mov-tipo"
               v-model="filtroMovTipo"
-              class="h-11 border border-mist-dark/35 bg-void-console px-3 font-body text-xs text-bone-canvas"
-              @change="recargarMovimientos"
+              class="h-11 min-w-0 border border-mist-dark/35 bg-void-console px-3 font-body text-xs text-bone-canvas"
+              @change="recargarMovimientos(1)"
             >
               <option value="">Todos los tipos</option>
               <option value="ENTRADA_PAQUETE">ENTRADA_PAQUETE</option>
@@ -1531,6 +1644,29 @@ onMounted(() => {
               </tr>
             </tbody>
           </table>
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-cyan-signal/20 pt-3">
+            <span class="font-mono text-[11px] uppercase text-mist-dark">
+              Página {{ movimientosPage }} de {{ totalPages(movimientosTotal, MOVIMIENTOS_PAGE_SIZE) }}
+            </span>
+            <div class="flex gap-2">
+              <BaseButton
+                variant="outline"
+                compact
+                :disabled="cargando || movimientosPage <= 1"
+                @click="recargarMovimientos(movimientosPage - 1)"
+              >
+                Anterior
+              </BaseButton>
+              <BaseButton
+                variant="outline"
+                compact
+                :disabled="cargando || movimientosPage >= totalPages(movimientosTotal, MOVIMIENTOS_PAGE_SIZE)"
+                @click="recargarMovimientos(movimientosPage + 1)"
+              >
+                Siguiente
+              </BaseButton>
+            </div>
+          </div>
         </div>
       </ArmorPlate>
     </section>
@@ -1541,7 +1677,9 @@ onMounted(() => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="inv-vinculos-title"
+      tabindex="-1"
       class="fixed inset-0 z-50 flex items-center justify-center bg-void-console/80 p-4"
+      @keydown.escape="cerrarVinculos"
     >
       <ArmorPlate hud class="max-h-[90dvh] w-full max-w-2xl space-y-4 overflow-y-auto">
         <div class="flex items-start justify-between gap-2">
@@ -1553,7 +1691,15 @@ onMounted(() => {
               Regla XOR: EXACTO usa cantidad por unidad; VARIABLE usa rendimiento estimado.
             </p>
           </div>
-          <BaseButton variant="outline" compact @click="vinculoProducto = null">Cerrar</BaseButton>
+          <BaseButton variant="outline" compact @click="cerrarVinculos">Cerrar</BaseButton>
+        </div>
+
+        <div
+          v-if="vinculoError"
+          role="alert"
+          class="border border-alert-dark bg-void-console px-3 py-2 font-body text-xs font-semibold text-alert-dark"
+        >
+          {{ vinculoError }}
         </div>
 
         <p v-if="cargandoVinculos" class="font-body text-sm text-mist-dark">Cargando vínculos...</p>
@@ -1567,7 +1713,7 @@ onMounted(() => {
             <select
               v-model.number="v.insumo_id"
               :aria-label="`Insumo vínculo ${idx + 1}`"
-              class="h-11 border border-mist-dark/35 bg-armor-plate px-2 font-body text-xs text-bone-canvas"
+              class="h-11 w-full min-w-0 border border-mist-dark/35 bg-armor-plate px-2 font-body text-xs text-bone-canvas"
             >
               <option v-for="i in insumos" :key="i.id" :value="i.id">{{ i.nombre }} ({{ i.unidad }})</option>
             </select>
@@ -1575,7 +1721,7 @@ onMounted(() => {
               :value="v.modo_consumo"
               :data-testid="`inv-vinculo-modo-${idx}`"
               :aria-label="`Modo consumo vínculo ${idx + 1}`"
-              class="h-11 border border-mist-dark/35 bg-armor-plate px-2 font-mono text-xs text-bone-canvas"
+              class="h-11 w-full min-w-0 border border-mist-dark/35 bg-armor-plate px-2 font-mono text-xs text-bone-canvas"
               @change="
                 cambiarModoVinculo(
                   v,
@@ -1594,7 +1740,7 @@ onMounted(() => {
               step="0.001"
               min="0.001"
               placeholder="Cant./unidad"
-              class="h-11 border border-mist-dark/35 bg-armor-plate px-2 font-mono text-xs tabular-nums text-bone-canvas"
+              class="h-11 w-full min-w-0 border border-mist-dark/35 bg-armor-plate px-2 font-mono text-xs tabular-nums text-bone-canvas"
             />
             <input
               v-else
@@ -1604,7 +1750,7 @@ onMounted(() => {
               step="0.01"
               min="0.01"
               placeholder="Rendimiento"
-              class="h-11 border border-mist-dark/35 bg-armor-plate px-2 font-mono text-xs tabular-nums text-bone-canvas"
+              class="h-11 w-full min-w-0 border border-mist-dark/35 bg-armor-plate px-2 font-mono text-xs tabular-nums text-bone-canvas"
             />
             <button
               type="button"
@@ -1616,7 +1762,7 @@ onMounted(() => {
           </div>
 
           <div class="flex flex-wrap justify-between gap-2 pt-2">
-            <BaseButton variant="outline" compact @click="agregarVinculo">
+            <BaseButton variant="outline" compact :disabled="vinculoLoadError" @click="agregarVinculo">
               <Plus class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
               <span>Agregar insumo</span>
             </BaseButton>
@@ -1624,6 +1770,7 @@ onMounted(() => {
               variant="primary"
               data-testid="inv-save-insumos"
               :loading="guardandoVinculos"
+              :disabled="cargandoVinculos || vinculoLoadError"
               @click="guardarVinculos"
             >
               Guardar vínculos
