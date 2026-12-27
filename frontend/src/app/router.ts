@@ -11,6 +11,7 @@ import RegistroView from '@/features/auth/RegistroView.vue'
 import Verificar2FaView from '@/features/auth/Verificar2FaView.vue'
 import RecuperarPasswordView from '@/features/auth/RecuperarPasswordView.vue'
 import CuentaView from '@/features/auth/CuentaView.vue'
+import NotFoundView from '@/features/common/NotFoundView.vue'
 import { useAuthStore } from '@/shared/stores/auth'
 
 declare module 'vue-router' {
@@ -18,6 +19,13 @@ declare module 'vue-router' {
     requiresAuth?: boolean
     requiresAdmin?: boolean
   }
+}
+
+export function sanitizeRedirectPath(raw: unknown): string {
+  if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) {
+    return '/'
+  }
+  return raw
 }
 
 export const routes: RouteRecordRaw[] = [
@@ -95,6 +103,11 @@ export const routes: RouteRecordRaw[] = [
       },
     ],
   },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: NotFoundView,
+  },
 ]
 
 export function attachAuthGuards(router: Router): void {
@@ -112,14 +125,27 @@ export function attachAuthGuards(router: Router): void {
         await authStore.cargarPerfil()
       } catch (error) {
         console.error('Error al verificar sesión durante navegación:', error)
-        authStore.limpiarSesion()
+        // Do NOT call limpiarSesion() here so inicializado remains false for retries.
+        return {
+          name: 'login',
+          query: { redirect: sanitizeRedirectPath(to.fullPath) },
+        }
       }
+    }
+
+    // Precedence: PS-39 (TOTP setup) takes priority over PS-14 (mandatory password change).
+    if (authStore.requiereTotp && to.name !== 'verificar-2fa') {
+      return { name: 'verificar-2fa' }
+    }
+
+    if (authStore.requiereCambioPassword && to.name !== 'cuenta') {
+      return { name: 'cuenta' }
     }
 
     if (!authStore.estaAutenticado) {
       return {
         name: 'login',
-        query: { redirect: to.fullPath },
+        query: { redirect: sanitizeRedirectPath(to.fullPath) },
       }
     }
 

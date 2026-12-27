@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
 import AppShell from '@/shared/components/AppShell.vue'
 import ArmorPlate from '@/shared/components/ArmorPlate.vue'
 import BaseButton from '@/shared/components/BaseButton.vue'
@@ -20,9 +19,7 @@ import StatusTag from '@/shared/components/StatusTag.vue'
           </p>
         </div>
 
-        <RouterLink to="/login">
-          <BaseButton variant="outline" compact>Volver al acceso</BaseButton>
-        </RouterLink>
+        <BaseButton to="/login" variant="outline">Volver al acceso</BaseButton>
       </ArmorPlate>
     </div>
   </AppShell>

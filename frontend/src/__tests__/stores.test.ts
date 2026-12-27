@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetCsrfCache } from '@/shared/api/client'
+import { apiRequest, resetCsrfCache } from '@/shared/api/client'
 import type { CatalogoResponse, EstadoTiendaResponse, PerfilResponse } from '@/shared/api/types'
 import { useAuthStore } from '@/shared/stores/auth'
 import { useCatalogoStore } from '@/shared/stores/catalogo'
@@ -83,7 +83,7 @@ describe('auth store', () => {
   it('clears session on 401 when loading profile', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       jsonResponse(
-        { code: 'NO_AUTENTICADO', message: 'Sesión expirada.', details: null },
+        { code: 'SESION_REQUERIDA', message: 'Sesión expirada.', details: null },
         401,
       ),
     )
@@ -95,6 +95,72 @@ describe('auth store', () => {
     expect(store.estaAutenticado).toBe(false)
     expect(store.esAdmin).toBe(false)
     expect(store.inicializado).toBe(true)
+  })
+
+  it('preserves restricted flags on 403 CAMBIO_PASSWORD_REQUERIDO and TOTP_REQUERIDO', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { code: 'CAMBIO_PASSWORD_REQUERIDO', message: 'Debes cambiar tu contraseña.', details: null },
+          403,
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { code: 'TOTP_REQUERIDO', message: 'Debes activar TOTP.', details: null },
+          403,
+        ),
+      )
+
+    const store = useAuthStore()
+    const r1 = await store.cargarPerfil()
+    expect(r1).toBeNull()
+    expect(store.requiereCambioPassword).toBe(true)
+    expect(store.inicializado).toBe(true)
+
+    const r2 = await store.cargarPerfil()
+    expect(r2).toBeNull()
+    expect(store.requiereTotp).toBe(true)
+    expect(store.inicializado).toBe(true)
+  })
+
+  it('keeps inicializado = false on transient 503 so retries work', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      jsonResponse(
+        { code: 'SERVICIO_NO_DISPONIBLE', message: 'Sin DB.', details: null },
+        503,
+      ),
+    )
+
+    const store = useAuthStore()
+    await expect(store.cargarPerfil()).rejects.toMatchObject({ status: 503 })
+    expect(store.inicializado).toBe(false)
+  })
+
+  it('resets CSRF cache on establecerUsuario and limpiarSesion', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse({ token: 'csrf-old' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(jsonResponse({ token: 'csrf-new' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(jsonResponse({ token: 'csrf-after-clear' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    await apiRequest<void>('/api/v1/auth/logout', { method: 'POST' })
+
+    const store = useAuthStore()
+    store.establecerUsuario(samplePerfil.usuario)
+    await apiRequest<void>('/api/v1/auth/logout', { method: 'POST' })
+
+    store.limpiarSesion()
+    await apiRequest<void>('/api/v1/auth/logout', { method: 'POST' })
+
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+    const secondHeaders = new Headers((fetchMock.mock.calls[3]?.[1] as RequestInit).headers)
+    const thirdHeaders = new Headers((fetchMock.mock.calls[5]?.[1] as RequestInit).headers)
+    expect(secondHeaders.get('X-CSRF-TOKEN')).toBe('csrf-new')
+    expect(thirdHeaders.get('X-CSRF-TOKEN')).toBe('csrf-after-clear')
   })
 
   it('logs out, clears user state and resets CSRF cache', async () => {
@@ -135,23 +201,63 @@ describe('catalogo store', () => {
     expect(store.categorias).toHaveLength(1)
     expect(store.productos).toHaveLength(1)
     expect(store.actualizadoEn).toBe('2026-03-10T18:30:00Z')
+    expect(store.errorCatalogo).toBeNull()
     expect(store.error).toBeNull()
   })
 
-  it('preserves cached data and records error on failure', async () => {
+  it('separates errorCatalogo and errorEstadoTienda and preserves cached data', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(jsonResponse(sampleCatalogo))
       .mockResolvedValueOnce(
         jsonResponse({ code: 'OFFLINE', message: 'Sin conexión.', details: null }, 503),
       )
+      .mockResolvedValueOnce(jsonResponse(sampleEstado))
 
     const store = useCatalogoStore()
     await store.cargarCatalogo()
     const failed = await store.cargarCatalogo()
+    await store.cargarEstadoTienda()
 
     expect(failed).toBeNull()
     expect(store.productos).toHaveLength(1)
+    expect(store.errorCatalogo).toBe('Sin conexión.')
+    expect(store.errorEstadoTienda).toBeNull()
     expect(store.error).toBe('Sin conexión.')
+  })
+
+  it('discards out-of-order catalogo responses', async () => {
+    let resolveSlow!: (res: Response) => void
+    const slowPromise = new Promise<Response>((resolve) => {
+      resolveSlow = resolve
+    })
+
+    const newerCatalogo: CatalogoResponse = {
+      actualizado_en: '2026-03-10T19:00:00Z',
+      categorias: [],
+      productos: [
+        {
+          id: 99,
+          categoria_id: 1,
+          nombre: 'Más Reciente',
+          precio_centavos: 1500,
+          stock_regular_libre: 5,
+          elegible_puntos: false,
+        },
+      ],
+    }
+
+    vi.spyOn(globalThis, 'fetch')
+      .mockReturnValueOnce(slowPromise)
+      .mockResolvedValueOnce(jsonResponse(newerCatalogo))
+
+    const store = useCatalogoStore()
+    const p1 = store.cargarCatalogo({ categoriaId: 1 })
+    const p2 = store.cargarCatalogo({ categoriaId: 2 })
+    await p2
+    resolveSlow(jsonResponse(sampleCatalogo))
+    await p1
+
+    expect(store.productos[0]?.id).toBe(99)
   })
 
   it('loads estado tienda', async () => {

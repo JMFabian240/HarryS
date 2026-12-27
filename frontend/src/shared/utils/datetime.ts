@@ -8,6 +8,7 @@ const fechaHoraMxFormatter = new Intl.DateTimeFormat('es-MX', {
   hour: '2-digit',
   minute: '2-digit',
   hour12: false,
+  hourCycle: 'h23',
 })
 
 const horaMxFormatter = new Intl.DateTimeFormat('es-MX', {
@@ -15,6 +16,7 @@ const horaMxFormatter = new Intl.DateTimeFormat('es-MX', {
   hour: '2-digit',
   minute: '2-digit',
   hour12: false,
+  hourCycle: 'h23',
 })
 
 function parseIsoDate(iso: string): Date {

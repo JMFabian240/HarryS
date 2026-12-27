@@ -40,7 +40,7 @@ const tagClasses = computed(() => {
     case 'ok':
       return 'bg-ok-dark/15 text-ok-dark border border-ok-dark/40'
     case 'danger':
-      return 'bg-alert-dark/15 text-alert-dark border border-alert-dark/40'
+      return 'bg-void-console text-alert-dark border border-alert-dark/60'
     case 'steel':
       return 'bg-naval-hull-elevated text-bone-canvas border border-mist-dark/25'
     case 'neutral':

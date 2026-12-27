@@ -6,6 +6,7 @@ export default [
   {
     ignores: ['dist/**', 'dev-dist/**', 'node_modules/**', 'coverage/**'],
   },
+  ...tseslint.configs.recommended,
   ...pluginVue.configs['flat/recommended'],
   {
     files: ['**/*.ts'],
@@ -25,6 +26,8 @@ export default [
   {
     rules: {
       'vue/no-v-html': 'error',
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/ban-ts-comment': 'error',
     },
   },
 ]

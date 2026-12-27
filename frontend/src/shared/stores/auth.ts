@@ -27,16 +27,28 @@ export const useAuthStore = defineStore('auth', {
         this.usuario = perfil.usuario
         this.requiereCambioPassword = false
         this.requiereTotp = false
+        this.inicializado = true
         return perfil
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
-          this.limpiarSesion()
-          return null
+        if (error instanceof ApiError) {
+          if (error.status === 401) {
+            this.limpiarSesion()
+            return null
+          }
+          if (error.status === 403 && error.code === 'CAMBIO_PASSWORD_REQUERIDO') {
+            this.requiereCambioPassword = true
+            this.inicializado = true
+            return null
+          }
+          if (error.status === 403 && error.code === 'TOTP_REQUERIDO') {
+            this.requiereTotp = true
+            this.inicializado = true
+            return null
+          }
         }
         throw error
       } finally {
         this.cargando = false
-        this.inicializado = true
       }
     },
 
@@ -45,7 +57,6 @@ export const useAuthStore = defineStore('auth', {
         await apiRequest<void>('/api/v1/auth/logout', { method: 'POST' })
       } finally {
         this.limpiarSesion()
-        resetCsrfCache()
       }
     },
 
@@ -53,6 +64,7 @@ export const useAuthStore = defineStore('auth', {
       usuario: UsuarioSesion | null,
       opciones: EstablecerUsuarioOpciones = {},
     ): void {
+      resetCsrfCache()
       this.usuario = usuario
       this.inicializado = true
       this.requiereCambioPassword = opciones.requiereCambioPassword ?? false
@@ -60,6 +72,7 @@ export const useAuthStore = defineStore('auth', {
     },
 
     limpiarSesion(): void {
+      resetCsrfCache()
       this.usuario = null
       this.requiereCambioPassword = false
       this.requiereTotp = false

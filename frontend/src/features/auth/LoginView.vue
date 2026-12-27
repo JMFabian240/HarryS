@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
 import AppShell from '@/shared/components/AppShell.vue'
 import ArmorPlate from '@/shared/components/ArmorPlate.vue'
 import BaseButton from '@/shared/components/BaseButton.vue'
@@ -25,12 +24,8 @@ import StatusTag from '@/shared/components/StatusTag.vue'
         </p>
 
         <div class="flex flex-wrap gap-3">
-          <RouterLink to="/registro">
-            <BaseButton variant="primary" compact>Crear cuenta</BaseButton>
-          </RouterLink>
-          <RouterLink to="/recuperar-password">
-            <BaseButton variant="outline" compact>Recuperar contraseña</BaseButton>
-          </RouterLink>
+          <BaseButton to="/registro" variant="primary">Crear cuenta</BaseButton>
+          <BaseButton to="/recuperar-password" variant="outline">Recuperar contraseña</BaseButton>
         </div>
       </ArmorPlate>
     </div>

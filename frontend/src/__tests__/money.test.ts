@@ -21,5 +21,8 @@ describe('money utils', () => {
     expect(formatMxnFromCentavos(125050)).toContain('1,250.50')
     expect(formatMxnFromCentavos(-350)).toContain('3.50')
     expect(formatMxnFromCentavos(-350)).toContain('-')
+    expect(formatMxnFromCentavos(Number.MAX_SAFE_INTEGER)).toContain('90,071,992,547,409.91')
+    expect(formatMxnFromCentavos(-Number.MAX_SAFE_INTEGER)).toContain('90,071,992,547,409.91')
+    expect(formatMxnFromCentavos(-Number.MAX_SAFE_INTEGER)).toContain('-')
   })
 })

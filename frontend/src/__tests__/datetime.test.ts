@@ -15,6 +15,12 @@ describe('datetime utils', () => {
     expect(formatHoraMx(iso)).toBe('09:05')
   })
 
+  it('formats midnight as 00:xx instead of 24:xx', () => {
+    const midnightIso = '2026-03-10T06:05:00Z'
+    expect(formatHoraMx(midnightIso)).toBe('00:05')
+    expect(formatFechaHoraMx(midnightIso)).toContain('00:05')
+  })
+
   it('throws on invalid ISO string', () => {
     expect(() => formatFechaHoraMx('not-a-date')).toThrow(RangeError)
     expect(() => formatHoraMx('invalid')).toThrow(RangeError)

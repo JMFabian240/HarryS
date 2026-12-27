@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeft,
@@ -7,6 +7,7 @@ import {
   LogIn,
   LogOut,
   Mail,
+  Menu,
   Package,
   ShieldCheck,
   ShoppingBag,
@@ -15,6 +16,7 @@ import {
   TrendingUp,
   User,
   Users,
+  X,
 } from 'lucide-vue-next'
 import type { Component } from 'vue'
 import { useAuthStore } from '@/shared/stores/auth'
@@ -40,6 +42,7 @@ const props = withDefaults(defineProps<Props>(), {
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const mobileDrawerOpen = ref(false)
 
 const desktopNavItems = computed<NavItem[]>(() => {
   if (props.surface === 'admin') {
@@ -68,9 +71,16 @@ const desktopNavItems = computed<NavItem[]>(() => {
   return items
 })
 
+const mobileAdminDirectItems = computed<NavItem[]>(() => [
+  { label: 'Venta directa', shortLabel: 'Venta', to: '/admin/venta-directa', icon: ShoppingBag },
+  { label: 'Inventario', shortLabel: 'Stock', to: '/admin/inventario', icon: Package },
+  { label: 'Horarios', shortLabel: 'Horarios', to: '/admin/horarios', icon: Clock },
+  { label: 'Cuentas', shortLabel: 'Cuentas', to: '/admin/cuentas', icon: Users },
+])
+
 const mobileNavItems = computed<NavItem[]>(() => {
   if (props.surface === 'admin') {
-    return desktopNavItems.value.slice(0, 5)
+    return mobileAdminDirectItems.value
   }
   if (authStore.estaAutenticado) {
     return desktopNavItems.value.slice(0, 5)
@@ -92,6 +102,19 @@ const statusTagVariant = computed(() => {
   return 'danger' as const
 })
 
+const mobileStatusLabel = computed(() => {
+  if (props.surface === 'admin') {
+    return 'Admin'
+  }
+  if (props.estadoTienda === 'Abierta') {
+    return 'Abierta'
+  }
+  if (props.estadoTienda === 'Fuera de horario (Solo pedidos)') {
+    return 'Solo pedidos'
+  }
+  return 'Consulta'
+})
+
 function isActive(targetPath: string): boolean {
   if (targetPath === '/') {
     return route.path === '/'
@@ -100,8 +123,15 @@ function isActive(targetPath: string): boolean {
 }
 
 async function handleLogout(): Promise<void> {
-  await authStore.cerrarSesion()
-  await router.push('/login')
+  mobileDrawerOpen.value = false
+  try {
+    await authStore.cerrarSesion()
+  } catch (error) {
+    console.error('Error al cerrar sesión en el servidor:', error)
+    authStore.limpiarSesion()
+  } finally {
+    await router.push('/login')
+  }
 }
 </script>
 
@@ -116,8 +146,8 @@ async function handleLogout(): Promise<void> {
 
     <!-- Desktop topbar (72px) -->
     <header class="sticky top-0 z-30 hidden bg-naval-hull text-bone-canvas lg:block">
-      <div class="flex h-[72px] w-full items-center justify-between gap-4 px-7">
-        <div class="flex min-w-0 items-center gap-6">
+      <div class="flex h-[72px] w-full items-center justify-between gap-3 px-4 xl:gap-4 xl:px-7">
+        <div class="flex min-w-0 items-center gap-4 xl:gap-6">
           <RouterLink
             :to="props.surface === 'admin' ? '/admin/venta-directa' : '/'"
             class="flex shrink-0 items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-holo-cyan"
@@ -129,14 +159,14 @@ async function handleLogout(): Promise<void> {
           </RouterLink>
 
           <nav
-            class="flex min-w-0 items-center gap-1"
+            class="flex min-w-0 items-center gap-0.5 overflow-x-auto whitespace-nowrap xl:gap-1"
             :aria-label="props.surface === 'admin' ? 'Navegación administrativa' : 'Navegación principal'"
           >
             <RouterLink
               v-for="item in desktopNavItems"
               :key="item.to"
               :to="item.to"
-              class="inline-flex h-[72px] items-center gap-1.5 border-b-2 px-3 font-body text-xs font-semibold uppercase tracking-[0.1em] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-holo-cyan"
+              class="inline-flex h-[72px] shrink-0 items-center gap-1.5 border-b-2 px-2.5 font-body text-xs font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-holo-cyan xl:px-3 xl:tracking-[0.1em]"
               :class="
                 isActive(item.to)
                   ? 'border-holo-cyan text-holo-cyan'
@@ -149,7 +179,7 @@ async function handleLogout(): Promise<void> {
           </nav>
         </div>
 
-        <div class="flex shrink-0 items-center gap-3">
+        <div class="flex shrink-0 items-center gap-2 xl:gap-3">
           <StatusTag v-if="props.estadoTienda" :variant="statusTagVariant">
             {{ props.estadoTienda }}
           </StatusTag>
@@ -157,7 +187,7 @@ async function handleLogout(): Promise<void> {
           <RouterLink
             v-if="props.surface === 'admin'"
             to="/"
-            class="inline-flex min-h-[36px] items-center gap-1.5 border border-holo-cyan/35 px-3 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-holo-cyan hover:border-holo-cyan focus-visible:outline-2 focus-visible:outline-holo-cyan"
+            class="inline-flex min-h-[36px] items-center gap-1.5 border border-holo-cyan/35 px-3 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-holo-cyan hover:border-holo-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-holo-cyan"
           >
             <ArrowLeft class="h-3.5 w-3.5" :stroke-width="2" aria-hidden="true" />
             <span>Tienda</span>
@@ -166,7 +196,7 @@ async function handleLogout(): Promise<void> {
           <button
             v-if="authStore.estaAutenticado"
             type="button"
-            class="inline-flex min-h-[36px] items-center gap-1.5 border border-mist-dark/35 px-3 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-bone-canvas hover:border-holo-cyan hover:text-holo-cyan focus-visible:outline-2 focus-visible:outline-holo-cyan"
+            class="inline-flex min-h-[36px] items-center gap-1.5 border border-mist-dark/35 px-3 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-bone-canvas hover:border-holo-cyan hover:text-holo-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-holo-cyan"
             @click="handleLogout"
           >
             <LogOut class="h-3.5 w-3.5" :stroke-width="2" aria-hidden="true" />
@@ -175,10 +205,14 @@ async function handleLogout(): Promise<void> {
           <RouterLink
             v-else
             to="/login"
-            class="chamfer-btn inline-flex min-h-[38px] items-center gap-1.5 bg-amber-core px-4 font-body text-xs font-bold uppercase tracking-[0.1em] text-void-console hover:bg-amber-hot focus-visible:outline-2 focus-visible:outline-holo-cyan"
+            class="group relative inline-flex min-h-[38px] items-center gap-1.5 px-4 font-body text-xs font-bold uppercase tracking-[0.1em] text-void-console focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-holo-cyan"
           >
-            <LogIn class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
-            <span>Acceder</span>
+            <span
+              class="chamfer-btn pointer-events-none absolute inset-0 bg-amber-core transition-colors group-hover:bg-amber-hot"
+              aria-hidden="true"
+            />
+            <LogIn class="relative z-10 h-4 w-4" :stroke-width="2" aria-hidden="true" />
+            <span class="relative z-10">Acceder</span>
           </RouterLink>
         </div>
       </div>
@@ -187,10 +221,10 @@ async function handleLogout(): Promise<void> {
 
     <!-- Mobile header (phead) -->
     <header class="sticky top-0 z-30 bg-naval-hull text-bone-canvas lg:hidden">
-      <div class="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-2">
+      <div class="flex min-h-[56px] w-full items-center justify-between gap-2 px-4 py-2">
         <RouterLink
           :to="props.surface === 'admin' ? '/admin/venta-directa' : '/'"
-          class="flex min-w-0 items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-holo-cyan"
+          class="flex min-w-0 items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-holo-cyan"
         >
           <span class="reactor-core inline-block h-6 w-6 shrink-0" aria-hidden="true" />
           <span class="truncate font-display text-xl font-black uppercase tracking-[0.06em]">
@@ -199,8 +233,25 @@ async function handleLogout(): Promise<void> {
         </RouterLink>
         <div class="flex shrink-0 items-center gap-2">
           <StatusTag v-if="props.estadoTienda" :variant="statusTagVariant">
-            {{ props.surface === 'admin' ? 'Admin' : props.estadoTienda === 'Abierta' ? 'Abierta' : 'Consulta' }}
+            {{ mobileStatusLabel }}
           </StatusTag>
+          <RouterLink
+            v-if="props.surface === 'admin'"
+            to="/"
+            class="inline-flex min-h-[36px] items-center gap-1 border border-holo-cyan/40 px-2 font-mono text-[11px] font-bold uppercase text-holo-cyan focus-visible:outline-2 focus-visible:outline-holo-cyan"
+            aria-label="Ir a la tienda"
+          >
+            <Store class="h-3.5 w-3.5" :stroke-width="2" aria-hidden="true" />
+          </RouterLink>
+          <button
+            v-if="authStore.estaAutenticado && props.surface === 'tienda'"
+            type="button"
+            class="inline-flex min-h-[36px] items-center gap-1 border border-mist-dark/40 px-2 font-mono text-[11px] font-bold uppercase text-bone-canvas focus-visible:outline-2 focus-visible:outline-holo-cyan"
+            aria-label="Salir"
+            @click="handleLogout"
+          >
+            <LogOut class="h-3.5 w-3.5" :stroke-width="2" aria-hidden="true" />
+          </button>
           <slot name="header-meta" />
         </div>
       </div>
@@ -215,27 +266,109 @@ async function handleLogout(): Promise<void> {
       <slot />
     </main>
 
-    <!-- Mobile bottom navigation (bnav, 80px, max 5 items) -->
+    <!-- Mobile admin drawer (all 7 routes + Tienda + Salir) -->
+    <div
+      v-if="props.surface === 'admin' && mobileDrawerOpen"
+      id="mobile-admin-drawer"
+      role="dialog"
+      aria-label="Menú administrativo completo"
+      class="fixed inset-x-0 bottom-[80px] z-40 border-t-2 border-holo-cyan bg-void-console px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-bone-canvas lg:hidden"
+    >
+      <div class="mb-3 flex items-center justify-between">
+        <span class="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-holo-cyan">
+          Módulos Admin
+        </span>
+        <button
+          type="button"
+          class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center border border-mist-dark/40 text-bone-canvas focus-visible:outline-2 focus-visible:outline-holo-cyan"
+          aria-label="Cerrar menú"
+          @click="mobileDrawerOpen = false"
+        >
+          <X class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <RouterLink
+          v-for="item in desktopNavItems"
+          :key="item.to"
+          :to="item.to"
+          class="flex min-h-[44px] items-center gap-2 border px-3 font-body text-xs font-semibold uppercase tracking-[0.06em] focus-visible:outline-2 focus-visible:outline-holo-cyan"
+          :class="
+            isActive(item.to)
+              ? 'border-holo-cyan bg-naval-hull text-holo-cyan'
+              : 'border-mist-dark/25 text-bone-canvas hover:border-holo-cyan/60'
+          "
+          @click="mobileDrawerOpen = false"
+        >
+          <component :is="item.icon" class="h-4 w-4 shrink-0" :stroke-width="2" aria-hidden="true" />
+          <span class="truncate">{{ item.label }}</span>
+        </RouterLink>
+      </div>
+
+      <div class="mt-3 flex gap-2 border-t border-mist-dark/20 pt-3">
+        <RouterLink
+          to="/"
+          class="flex min-h-[44px] flex-1 items-center justify-center gap-2 border border-holo-cyan/40 px-3 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-holo-cyan focus-visible:outline-2 focus-visible:outline-holo-cyan"
+          @click="mobileDrawerOpen = false"
+        >
+          <ArrowLeft class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
+          <span>Tienda</span>
+        </RouterLink>
+        <button
+          data-testid="mobile-logout-btn"
+          type="button"
+          class="flex min-h-[44px] flex-1 items-center justify-center gap-2 border border-alert-dark/60 px-3 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-alert-dark focus-visible:outline-2 focus-visible:outline-holo-cyan"
+          @click="handleLogout"
+        >
+          <LogOut class="h-4 w-4" :stroke-width="2" aria-hidden="true" />
+          <span>Salir</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile bottom navigation (bnav, 80px inner height + safe-area) -->
     <nav
-      class="fixed right-0 bottom-0 left-0 z-30 flex h-[80px] items-stretch border-t border-holo-cyan/40 bg-void-console pb-[env(safe-area-inset-bottom)] text-bone-canvas lg:hidden"
+      class="fixed right-0 bottom-0 left-0 z-30 border-t border-holo-cyan/40 bg-void-console pb-[env(safe-area-inset-bottom)] text-bone-canvas lg:hidden"
       :aria-label="props.surface === 'admin' ? 'Navegación móvil administrativa' : 'Navegación móvil'"
     >
-      <RouterLink
-        v-for="item in mobileNavItems"
-        :key="item.to"
-        :to="item.to"
-        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 px-1 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-holo-cyan"
-        :class="
-          isActive(item.to)
-            ? 'border-holo-cyan text-holo-cyan'
-            : 'border-transparent text-mist-dark hover:text-bone-canvas'
-        "
-      >
-        <component :is="item.icon" class="h-[22px] w-[22px] shrink-0" :stroke-width="2" aria-hidden="true" />
-        <span class="truncate font-mono text-[10px] font-bold uppercase tracking-[0.08em]">
-          {{ item.shortLabel }}
-        </span>
-      </RouterLink>
+      <div class="flex h-[80px] items-stretch">
+        <RouterLink
+          v-for="item in mobileNavItems"
+          :key="item.to"
+          :to="item.to"
+          class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 px-1 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-holo-cyan"
+          :class="
+            isActive(item.to)
+              ? 'border-holo-cyan text-holo-cyan'
+              : 'border-transparent text-mist-dark hover:text-bone-canvas'
+          "
+        >
+          <component :is="item.icon" class="h-[22px] w-[22px] shrink-0" :stroke-width="2" aria-hidden="true" />
+          <span class="truncate font-mono text-[11px] font-bold uppercase tracking-[0.06em]">
+            {{ item.shortLabel }}
+          </span>
+        </RouterLink>
+
+        <button
+          v-if="props.surface === 'admin'"
+          type="button"
+          class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 px-1 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-holo-cyan"
+          :class="
+            mobileDrawerOpen
+              ? 'border-holo-cyan text-holo-cyan'
+              : 'border-transparent text-mist-dark hover:text-bone-canvas'
+          "
+          aria-controls="mobile-admin-drawer"
+          :aria-expanded="mobileDrawerOpen ? 'true' : 'false'"
+          @click="mobileDrawerOpen = !mobileDrawerOpen"
+        >
+          <Menu class="h-[22px] w-[22px] shrink-0" :stroke-width="2" aria-hidden="true" />
+          <span class="truncate font-mono text-[11px] font-bold uppercase tracking-[0.06em]">
+            Más
+          </span>
+        </button>
+      </div>
     </nav>
   </div>
 </template>
