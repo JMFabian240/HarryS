@@ -165,7 +165,10 @@ async function handleCambiarPassword(): Promise<void> {
   okPw.value = null
 
   if (pwNueva.value.length < minPasswordLength.value) {
-    errorPw.value = `La nueva contraseña debe tener al menos ${minPasswordLength.value} caracteres.`
+    errorPw.value =
+      rolConocido.value === null
+        ? 'La nueva contraseña debe tener al menos 8 caracteres (16 si tu cuenta es ADMIN).'
+        : `La nueva contraseña debe tener al menos ${minPasswordLength.value} caracteres.`
     return
   }
 
@@ -401,8 +404,11 @@ onMounted(() => {
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <StatusTag :variant="esAdmin ? 'amber' : 'cyan'">
-              {{ perfil?.usuario.rol ?? authStore.usuario?.rol ?? 'CLIENTE' }}
+            <StatusTag v-if="rolConocido" :variant="esAdmin ? 'amber' : 'cyan'">
+              {{ rolConocido }}
+            </StatusTag>
+            <StatusTag v-else-if="authStore.requiereCambioPassword" variant="amber">
+              Cambio obligatorio
             </StatusTag>
             <StatusTag :variant="totpActivo ? 'ok' : 'neutral'">
               {{ totpActivo ? 'TOTP activo' : 'TOTP inactivo' }}
@@ -449,14 +455,20 @@ onMounted(() => {
               <p class="font-mono text-xs tabular-nums text-bone-canvas">
                 Compras: {{ perfil.strikes_compras }}
                 <span v-if="perfil.bloqueo_compras" class="text-alert-dark">(Bloqueado)</span>
-                <span v-if="perfil.progreso_rehab_compras" class="text-mist-dark">
+                <span
+                  v-if="perfil.progreso_rehab_compras !== null && perfil.progreso_rehab_compras !== undefined"
+                  class="text-mist-dark"
+                >
                   · Rehab: {{ perfil.progreso_rehab_compras }}
                 </span>
               </p>
               <p class="font-mono text-xs tabular-nums text-bone-canvas">
                 Apartados/Pedidos: {{ perfil.strikes_apartados_pedidos }}
                 <span v-if="perfil.bloqueo_apartados_pedidos" class="text-alert-dark">(Bloqueado)</span>
-                <span v-if="perfil.progreso_rehab_apartados" class="text-mist-dark">
+                <span
+                  v-if="perfil.progreso_rehab_apartados !== null && perfil.progreso_rehab_apartados !== undefined"
+                  class="text-mist-dark"
+                >
                   · Rehab: {{ perfil.progreso_rehab_apartados }}
                 </span>
               </p>
@@ -515,7 +527,12 @@ onMounted(() => {
             Cambiar contraseña
           </h2>
           <p class="font-body text-xs text-mist-dark">
-            Mínimo {{ minPasswordLength }} caracteres para tu cuenta {{ esAdmin ? 'administrativa' : 'de cliente' }}.
+            <template v-if="rolConocido === null">
+              Mínimo 16 caracteres para cuentas ADMIN y 8 caracteres para cuentas CLIENTE.
+            </template>
+            <template v-else>
+              Mínimo {{ minPasswordLength }} caracteres para tu cuenta {{ esAdmin ? 'administrativa' : 'de cliente' }}.
+            </template>
             Al actualizarla se cerrarán tus dispositivos verificados.
           </p>
 
@@ -563,7 +580,11 @@ onMounted(() => {
                 for="pw-nueva"
                 class="block font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-mist-dark"
               >
-                Nueva contraseña (mín. {{ minPasswordLength }})
+                {{
+                  rolConocido === null
+                    ? 'Nueva contraseña (mín. 8 / 16 ADMIN)'
+                    : `Nueva contraseña (mín. ${minPasswordLength})`
+                }}
               </label>
               <input
                 id="pw-nueva"

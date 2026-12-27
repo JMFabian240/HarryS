@@ -183,6 +183,10 @@ async function cargarDatosBancarios(): Promise<void> {
       return
     }
     if (error instanceof ApiError && error.status === 403) {
+      if (error.code === 'CAMBIO_PASSWORD_REQUERIDO' || error.code === 'TOTP_REQUERIDO') {
+        errorBanco.value = error.message
+        return
+      }
       bancoNoPermitido.value = true
       return
     }
@@ -220,9 +224,12 @@ function reintentarTodo(): void {
   ])
 }
 
+let initialHydrationDone = false
+
 watch(
   () => authStore.estaAutenticado,
   () => {
+    if (!initialHydrationDone) return
     void cargarDatosBancarios()
   },
 )
@@ -234,13 +241,14 @@ onMounted(async () => {
   ]
   if (!authStore.inicializado) {
     tareas.push(
-      authStore.cargarPerfil().catch(() => {
-        // Non-fatal: catalog remains accessible if profile hydration fails.
+      authStore.cargarPerfil().catch((err) => {
+        console.warn('[CatalogoView] No se pudo hidratar el perfil:', err)
         return null
       }),
     )
   }
   await Promise.all(tareas)
+  initialHydrationDone = true
   await cargarDatosBancarios()
 })
 

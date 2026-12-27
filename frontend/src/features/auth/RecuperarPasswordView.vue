@@ -62,6 +62,10 @@ async function handleRestablecer(): Promise<void> {
     errorMensaje.value = 'Ingresa el token de recuperación.'
     return
   }
+  if (tokenTrim.length < 16) {
+    errorMensaje.value = 'El token de recuperación debe tener al menos 16 caracteres.'
+    return
+  }
   if (passwordNueva.value.length < 8) {
     errorMensaje.value = 'La nueva contraseña debe tener al menos 8 caracteres.'
     return

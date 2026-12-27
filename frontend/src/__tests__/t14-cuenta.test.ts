@@ -392,9 +392,12 @@ describe('T14 CuentaView', () => {
 
     // Avoid duplicate cargarPerfil() call when already initialized under PS-14
     expect(fetchMock.mock.calls.filter(([url]) => String(url) === '/api/v1/auth/perfil').length).toBe(0)
-    // Show guidance for both ADMIN (16) and CLIENTE (8) when role is unknown
+    // Show guidance for both ADMIN (16) and CLIENTE (8) when role is unknown, never claiming CLIENTE
     expect(wrapperReload.text()).toContain('16')
     expect(wrapperReload.text()).toContain('ADMIN')
+    expect(wrapperReload.text()).not.toContain('para tu cuenta de cliente')
+    const headerBadges = wrapperReload.find('h2').element.closest('.space-y-5')?.textContent ?? ''
+    expect(headerBadges).not.toContain('CLIENTE')
     // Secondary forms must be disabled while PS-14 is active
     expect((wrapperReload.get('input[name="correo_nuevo"]').element as HTMLInputElement).disabled).toBe(true)
     expect((wrapperReload.get('select[name="arco_tipo"]').element as HTMLSelectElement).disabled).toBe(true)
@@ -433,5 +436,32 @@ describe('T14 CuentaView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('30')
+  })
+
+  it('renders Rehab: 0 when blocked and progreso_rehab values are 0', async () => {
+    const blockedZero: PerfilResponse = {
+      ...clientePerfil,
+      bloqueo_compras: true,
+      bloqueo_apartados_pedidos: true,
+      progreso_rehab_compras: 0,
+      progreso_rehab_apartados: 0,
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/v1/auth/perfil') return jsonResponse(blockedZero)
+      if (url === '/api/v1/auth/dispositivos') return jsonResponse([])
+      if (url === '/api/v1/auth/aviso-privacidad') return jsonResponse(avisoPrivacidadMock)
+      return jsonResponse({}, 404)
+    })
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/cuenta')
+    await router.isReady()
+
+    const wrapper = mount(CuentaView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    const matches = wrapper.text().match(/Rehab:\s*0/g) ?? []
+    expect(matches).toHaveLength(2)
   })
 })

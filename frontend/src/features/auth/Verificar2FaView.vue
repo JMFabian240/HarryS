@@ -154,8 +154,9 @@ async function handleContinuarDespuesDeCodigos(): Promise<void> {
   errorMensaje.value = null
   errorContinuar.value = null
   enviando.value = true
+  let perfilCargado = null
   try {
-    await authStore.cargarPerfil()
+    perfilCargado = await authStore.cargarPerfil()
   } catch (error) {
     errorContinuar.value = formatError(
       error,
@@ -165,6 +166,12 @@ async function handleContinuarDespuesDeCodigos(): Promise<void> {
     return
   } finally {
     enviando.value = false
+  }
+
+  if (!perfilCargado && !authStore.requiereCambioPassword) {
+    errorContinuar.value = 'No se pudo confirmar tu sesión activa. Reintenta o vuelve a iniciar sesión.'
+    errorMensaje.value = errorContinuar.value
+    return
   }
 
   if (authStore.requiereCambioPassword) {
@@ -264,6 +271,7 @@ async function handleContinuarDespuesDeCodigos(): Promise<void> {
               data-testid="btn-confirmar-codigos"
               variant="primary"
               class="w-full"
+              :loading="enviando"
               :disabled="!codigosGuardados"
               @click="handleContinuarDespuesDeCodigos"
             >
