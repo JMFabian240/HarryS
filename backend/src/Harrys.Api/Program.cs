@@ -1,8 +1,13 @@
 using System.Text.Json;
+using Harrys.Api.Cli;
 using Harrys.Api.Common.Configuration;
 using Harrys.Api.Common.Errors;
 using Harrys.Api.Common.Idempotency;
+using Harrys.Api.Common.Security;
 using Harrys.Api.Data;
+using Harrys.Api.Modules.Auditoria.Services;
+using Harrys.Api.Modules.Configuracion.Endpoints;
+using Harrys.Api.Modules.Configuracion.Services;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -21,6 +26,9 @@ builder.Host.UseSerilog((context, configuration) =>
 });
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
+builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
+builder.Services.AddScoped<IConfiguracionService, ConfiguracionService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
@@ -54,10 +62,27 @@ if (builder.Environment.IsDevelopment())
     builder.Services.AddOpenApi();
 }
 
-var app = builder.Build();
+await using var app = builder.Build();
+
+if (CliCommandRunner.IsCliCommand(args))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var runner = new CliCommandRunner(
+        scope.ServiceProvider.GetRequiredService<HarrysDbContext>(),
+        scope.ServiceProvider.GetRequiredService<IPasswordHasher>(),
+        scope.ServiceProvider.GetRequiredService<IAuditoriaService>(),
+        scope.ServiceProvider.GetRequiredService<IConfiguration>(),
+        scope.ServiceProvider.GetRequiredService<TimeProvider>(),
+        app.Environment.EnvironmentName,
+        Console.Out,
+        Console.Error);
+    Environment.ExitCode = await runner.RunAsync(args);
+    return;
+}
 
 app.UseMiddleware<RequestIdMiddleware>();
 app.UseSerilogRequestLogging();
+app.UseMiddleware<AdminNoStoreMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages(async statusCodeContext =>
 {
@@ -131,6 +156,8 @@ app.MapHealthChecks("/api/v1/health", new HealthCheckOptions
         await context.Response.WriteAsJsonAsync(errorPayload, context.RequestAborted);
     },
 });
+
+app.MapConfiguracionEndpoints();
 
 app.Run();
 
