@@ -172,9 +172,8 @@ describe('T14 CuentaView', () => {
     await flushPromises()
 
     const disableBtn = wrapper.find('[data-testid="btn-desactivar-totp"]')
-    if (disableBtn.exists()) {
-      expect(disableBtn.attributes('disabled')).toBeDefined()
-    }
+    expect(disableBtn.exists()).toBe(true)
+    expect(disableBtn.attributes('disabled')).toBeDefined()
     expect(wrapper.text()).toMatch(/obligatorio|no puede desactivarse/i)
   })
 
@@ -282,5 +281,157 @@ describe('T14 CuentaView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('No puedes solicitar baja mientras tengas adeudo fiado pendiente.')
+  })
+
+  it('resets CSRF cache after cambiarPassword succeeds (PR9-M1)', async () => {
+    const authStore = useAuthStore()
+    authStore.establecerUsuario(clientePerfil.usuario)
+
+    let csrfFetches = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/v1/auth/csrf') {
+        csrfFetches += 1
+        return jsonResponse({ token: `csrf-${csrfFetches}` })
+      }
+      if (url === '/api/v1/auth/perfil') return jsonResponse(clientePerfil)
+      if (url === '/api/v1/auth/dispositivos') return jsonResponse([])
+      if (url === '/api/v1/auth/aviso-privacidad') return jsonResponse(avisoPrivacidadMock)
+      if (url === '/api/v1/auth/cambiar-password') return jsonResponse({ message: 'Contraseña actualizada.' })
+      if (url === '/api/v1/auth/cambiar-correo') return jsonResponse({ message: 'OTP enviado.' })
+      return jsonResponse({}, 404)
+    })
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/cuenta')
+    await router.isReady()
+
+    const wrapper = mount(CuentaView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    await wrapper.get('input[name="pw_actual"]').setValue('claveAnterior123')
+    await wrapper.get('input[name="pw_nueva"]').setValue('claveNuevaSegura123')
+    await wrapper.get('[data-testid="form-cambiar-password"]').trigger('submit.prevent')
+    await flushPromises()
+
+    // Subsequent mutating request MUST re-fetch CSRF because password change rotated session
+    await wrapper.get('input[name="correo_password_actual"]').setValue('claveNuevaSegura123')
+    await wrapper.get('input[name="correo_nuevo"]').setValue('maria2@uni.edu.mx')
+    await wrapper.get('[data-testid="form-cambiar-correo"]').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(csrfFetches).toBeGreaterThanOrEqual(2)
+  })
+
+  it('shows progreso_rehab even while blocked (RN-18), guards otpauth:// scheme, and handles PS-14 reload without usuario', async () => {
+    const blockedPerfil: PerfilResponse = {
+      ...clientePerfil,
+      bloqueo_compras: true,
+      bloqueo_apartados_pedidos: true,
+      progreso_rehab_compras: 2,
+      progreso_rehab_apartados: 3,
+      usuario: {
+        ...clientePerfil.usuario,
+        totp_activo: false,
+      },
+    }
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/v1/auth/csrf') return jsonResponse({ token: 'csrf-1' })
+      if (url === '/api/v1/auth/perfil') return jsonResponse(blockedPerfil)
+      if (url === '/api/v1/auth/dispositivos') return jsonResponse([])
+      if (url === '/api/v1/auth/aviso-privacidad') return jsonResponse(avisoPrivacidadMock)
+      if (url === '/api/v1/auth/totp/configurar') {
+        return jsonResponse({
+          secreto_base32: 'JBSWY3DPEHPK3PXP',
+          otpauth_uri: 'javascript:alert(1)',
+        })
+      }
+      return jsonResponse({}, 404)
+    })
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/cuenta')
+    await router.isReady()
+
+    const wrapper = mount(CuentaView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Rehab: 2')
+    expect(wrapper.text()).toContain('Rehab: 3')
+
+    // Invalid otpauth:// URI must not render anchor
+    await wrapper.get('input[name="totp_pw_actual"]').setValue('claveSegura123')
+    await wrapper.get('form[data-testid="form-totp-configurar"]').trigger('submit.prevent')
+    await flushPromises()
+    expect(wrapper.find('a[href^="javascript:"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    // PS-14 reload with usuario === null
+    const authStore = useAuthStore()
+    authStore.limpiarSesion()
+    authStore.requiereCambioPassword = true
+    authStore.inicializado = true
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/v1/auth/perfil') {
+        return jsonResponse(
+          { code: 'CAMBIO_PASSWORD_REQUERIDO', message: 'Debes cambiar tu contraseña.', details: null },
+          403,
+        )
+      }
+      if (url === '/api/v1/auth/aviso-privacidad') return jsonResponse(avisoPrivacidadMock)
+      return jsonResponse({}, 404)
+    })
+    fetchMock.mockClear()
+
+    const wrapperReload = mount(CuentaView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    // Avoid duplicate cargarPerfil() call when already initialized under PS-14
+    expect(fetchMock.mock.calls.filter(([url]) => String(url) === '/api/v1/auth/perfil').length).toBe(0)
+    // Show guidance for both ADMIN (16) and CLIENTE (8) when role is unknown
+    expect(wrapperReload.text()).toContain('16')
+    expect(wrapperReload.text()).toContain('ADMIN')
+    // Secondary forms must be disabled while PS-14 is active
+    expect((wrapperReload.get('input[name="correo_nuevo"]').element as HTMLInputElement).disabled).toBe(true)
+    expect((wrapperReload.get('select[name="arco_tipo"]').element as HTMLSelectElement).disabled).toBe(true)
+    expect(wrapperReload.get('input[name="totp_pw_actual"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('shows Retry-After on 429 in CuentaView password change', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/v1/auth/csrf') return jsonResponse({ token: 'csrf-429' })
+      if (url === '/api/v1/auth/perfil') return jsonResponse(clientePerfil)
+      if (url === '/api/v1/auth/dispositivos') return jsonResponse([])
+      if (url === '/api/v1/auth/aviso-privacidad') return jsonResponse(avisoPrivacidadMock)
+      if (url === '/api/v1/auth/cambiar-password') {
+        return new Response(
+          JSON.stringify({ code: 'LIMITE_EXCEDIDO', message: 'Demasiados intentos.', details: null }),
+          {
+            status: 429,
+            headers: { 'content-type': 'application/json', 'Retry-After': '30' },
+          },
+        )
+      }
+      return jsonResponse({}, 404)
+    })
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/cuenta')
+    await router.isReady()
+
+    const wrapper = mount(CuentaView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    await wrapper.get('input[name="pw_actual"]').setValue('claveAnterior123')
+    await wrapper.get('input[name="pw_nueva"]').setValue('claveNuevaSegura123')
+    await wrapper.get('[data-testid="form-cambiar-password"]').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('30')
   })
 })

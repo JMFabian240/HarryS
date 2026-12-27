@@ -49,6 +49,15 @@ const enviando = ref(false)
 const errorMensaje = ref<string | null>(null)
 const infoMensaje = ref<string | null>(null)
 
+const EMAIL_REGEX = /^\S+@\S+\.\S+$/
+
+function formatError(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.status === 429 && error.retryAfterSeconds !== null) {
+    return `${error.message} Espera ${error.retryAfterSeconds} segundos.`
+  }
+  return error instanceof Error ? error.message : fallback
+}
+
 function iniciarCooldown(segundos = 60): void {
   detenerCooldown()
   cooldownSegundos.value = Math.max(1, Math.ceil(segundos))
@@ -87,30 +96,54 @@ async function handleRegistrar(): Promise<void> {
   errorMensaje.value = null
   infoMensaje.value = null
 
-  if (!aceptaPrivacidad.value) {
+  if (!aviso.value || !aceptaPrivacidad.value) {
     errorMensaje.value = 'Debes leer y aceptar el aviso de privacidad para continuar.'
+    return
+  }
+
+  const userTrim = username.value.trim()
+  const nombreTrim = nombre.value.trim()
+  const emailTrim = email.value.trim()
+  const telTrim = telefono.value.trim()
+  if (userTrim.length < 3) {
+    errorMensaje.value = 'El usuario debe tener al menos 3 caracteres.'
+    return
+  }
+  if (nombreTrim.length < 2) {
+    errorMensaje.value = 'Ingresa tu nombre completo.'
+    return
+  }
+  if (!EMAIL_REGEX.test(emailTrim)) {
+    errorMensaje.value = 'Ingresa un correo electrónico válido.'
+    return
+  }
+  if (!/^\d{10,15}$/.test(telTrim)) {
+    errorMensaje.value = 'Ingresa un teléfono válido de 10 a 15 dígitos.'
+    return
+  }
+  if (password.value.length < 8) {
+    errorMensaje.value = 'La contraseña debe tener al menos 8 caracteres.'
     return
   }
 
   enviando.value = true
   try {
     const res = await registrarCuenta({
-      username: username.value.trim(),
-      nombre: nombre.value.trim(),
-      email: email.value.trim(),
-      telefono: telefono.value.trim(),
+      username: userTrim,
+      nombre: nombreTrim,
+      email: emailTrim,
+      telefono: telTrim,
       password: password.value,
       acepta_privacidad: true,
     })
     password.value = ''
-    corregirUsername.value = username.value.trim()
-    cancelarUsername.value = username.value.trim()
-    cancelarEmail.value = email.value.trim()
+    corregirUsername.value = userTrim
+    cancelarUsername.value = userTrim
+    cancelarEmail.value = emailTrim
     infoMensaje.value = res.message
     paso.value = 'otp'
   } catch (error) {
-    errorMensaje.value =
-      error instanceof Error ? error.message : 'No fue posible procesar el registro.'
+    errorMensaje.value = formatError(error, 'No fue posible procesar el registro.')
   } finally {
     enviando.value = false
   }
@@ -121,22 +154,28 @@ async function handleVerificarOtp(): Promise<void> {
   errorMensaje.value = null
   infoMensaje.value = null
 
+  const emailTrim = email.value.trim()
+  const otpTrim = codigoOtp.value.trim()
+  if (!EMAIL_REGEX.test(emailTrim)) {
+    errorMensaje.value = 'Ingresa un correo electrónico válido.'
+    return
+  }
+  if (!/^\d{6}$/.test(otpTrim)) {
+    errorMensaje.value = 'Ingresa un código OTP válido de 6 dígitos.'
+    return
+  }
+
   enviando.value = true
   try {
     const res = await verificarOtpRegistro({
-      email: email.value.trim(),
-      codigo: codigoOtp.value.trim(),
+      email: emailTrim,
+      codigo: otpTrim,
     })
     infoMensaje.value = res.message
     paso.value = 'verificado'
     detenerCooldown()
   } catch (error) {
-    if (error instanceof ApiError && error.status === 429 && error.retryAfterSeconds !== null) {
-      errorMensaje.value = `${error.message} Espera ${error.retryAfterSeconds} segundos.`
-    } else {
-      errorMensaje.value =
-        error instanceof Error ? error.message : 'No fue posible verificar el código.'
-    }
+    errorMensaje.value = formatError(error, 'No fue posible verificar el código.')
   } finally {
     enviando.value = false
   }
@@ -148,8 +187,8 @@ async function handleReenviarOtp(): Promise<void> {
   infoMensaje.value = null
 
   const emailTrim = email.value.trim()
-  if (!emailTrim) {
-    errorMensaje.value = 'Ingresa el correo electrónico registrado para reenviar el código.'
+  if (!EMAIL_REGEX.test(emailTrim)) {
+    errorMensaje.value = 'Ingresa un correo electrónico válido para reenviar el código.'
     return
   }
 
@@ -163,8 +202,7 @@ async function handleReenviarOtp(): Promise<void> {
       iniciarCooldown(error.retryAfterSeconds)
       errorMensaje.value = `${error.message} Podrás reintentar en ${error.retryAfterSeconds} s.`
     } else {
-      errorMensaje.value =
-        error instanceof Error ? error.message : 'No fue posible reenviar el código.'
+      errorMensaje.value = formatError(error, 'No fue posible reenviar el código.')
     }
   } finally {
     enviando.value = false
@@ -176,10 +214,15 @@ async function handleCorregirCorreo(): Promise<void> {
   errorMensaje.value = null
   infoMensaje.value = null
 
+  const newMail = corregirNuevoEmail.value.trim()
+  if (!EMAIL_REGEX.test(newMail)) {
+    errorMensaje.value = 'Ingresa un nuevo correo electrónico válido.'
+    return
+  }
+
   enviando.value = true
   try {
     const targetUser = (corregirUsername.value || username.value).trim()
-    const newMail = corregirNuevoEmail.value.trim()
     const res = await corregirCorreoPendiente({
       username: targetUser,
       password: corregirPassword.value,
@@ -191,8 +234,7 @@ async function handleCorregirCorreo(): Promise<void> {
     mostrarCorregir.value = false
     infoMensaje.value = res.message
   } catch (error) {
-    errorMensaje.value =
-      error instanceof Error ? error.message : 'No fue posible actualizar el correo.'
+    errorMensaje.value = formatError(error, 'No fue posible actualizar el correo.')
   } finally {
     enviando.value = false
   }
@@ -222,8 +264,7 @@ async function handleCancelarRegistro(): Promise<void> {
     paso.value = 'registro'
     infoMensaje.value = 'Solicitud pendiente cancelada. Tu usuario y teléfono quedaron liberados.'
   } catch (error) {
-    errorMensaje.value =
-      error instanceof Error ? error.message : 'No fue posible cancelar la solicitud pendiente.'
+    errorMensaje.value = formatError(error, 'No fue posible cancelar la solicitud pendiente.')
   } finally {
     enviando.value = false
   }
@@ -426,7 +467,8 @@ onBeforeUnmount(() => {
                 v-model="aceptaPrivacidad"
                 name="acepta_privacidad"
                 type="checkbox"
-                class="h-5 w-5 shrink-0 accent-amber-core"
+                :disabled="!aviso"
+                class="h-5 w-5 shrink-0 accent-amber-core disabled:cursor-not-allowed disabled:opacity-50"
               />
               <span class="font-body text-sm text-bone-canvas">
                 He leído y acepto el aviso de privacidad.

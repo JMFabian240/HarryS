@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Check, Copy, Landmark, MapPin, Clock, AlertTriangle } from 'lucide-vue-next'
 import AppShell from '@/shared/components/AppShell.vue'
 import ArmorPlate from '@/shared/components/ArmorPlate.vue'
 import BaseButton from '@/shared/components/BaseButton.vue'
-import PowerMeter from '@/shared/components/PowerMeter.vue'
 import SearchInput from '@/shared/components/SearchInput.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
 import { ApiError } from '@/shared/api/client'
@@ -37,8 +36,13 @@ const soloRemate = ref(false)
 const datosBancarios = ref<DatosBancariosResponse | null>(null)
 const cargandoBanco = ref(false)
 const bancoRequiereAuth = ref(false)
+const bancoNoPermitido = ref(false)
 const errorBanco = ref<string | null>(null)
+const errorCopiarClabe = ref<string | null>(null)
 const clabeCopiada = ref(false)
+
+let bancoSeq = 0
+let bancoAbortController: AbortController | null = null
 
 function hasActiveRemate(producto: ProductoPublico): boolean {
   return Boolean(producto.remate && producto.remate.stock_remate_libre > 0)
@@ -137,34 +141,66 @@ async function limpiarFiltros(): Promise<void> {
   await cargarCatalogoFiltrado()
 }
 
+function cancelarCargaBanco(): void {
+  if (bancoAbortController) {
+    bancoAbortController.abort()
+    bancoAbortController = null
+  }
+}
+
 async function cargarDatosBancarios(): Promise<void> {
+  bancoSeq += 1
+  const currentSeq = bancoSeq
+  cancelarCargaBanco()
+  errorCopiarClabe.value = null
+
   if (!authStore.estaAutenticado) {
     datosBancarios.value = null
+    cargandoBanco.value = false
     bancoRequiereAuth.value = true
+    bancoNoPermitido.value = false
     errorBanco.value = null
     return
   }
 
+  const controller = new AbortController()
+  bancoAbortController = controller
   cargandoBanco.value = true
   errorBanco.value = null
   bancoRequiereAuth.value = false
+  bancoNoPermitido.value = false
   try {
-    datosBancarios.value = await getDatosBancarios()
+    const res = await getDatosBancarios(controller.signal)
+    if (currentSeq !== bancoSeq) return
+    datosBancarios.value = res
   } catch (error) {
+    if (currentSeq !== bancoSeq) return
+    if (error instanceof DOMException && error.name === 'AbortError') return
     datosBancarios.value = null
-    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+    if (error instanceof ApiError && error.status === 401) {
+      authStore.limpiarSesion()
       bancoRequiereAuth.value = true
+      return
+    }
+    if (error instanceof ApiError && error.status === 403) {
+      bancoNoPermitido.value = true
       return
     }
     errorBanco.value =
       error instanceof Error ? error.message : 'No fue posible consultar los datos bancarios.'
   } finally {
-    cargandoBanco.value = false
+    if (currentSeq === bancoSeq) {
+      cargandoBanco.value = false
+      if (bancoAbortController === controller) {
+        bancoAbortController = null
+      }
+    }
   }
 }
 
 async function copiarClabe(): Promise<void> {
   if (!datosBancarios.value?.clabe_o_cuenta) return
+  errorCopiarClabe.value = null
   try {
     await navigator.clipboard.writeText(datosBancarios.value.clabe_o_cuenta)
     clabeCopiada.value = true
@@ -172,7 +208,7 @@ async function copiarClabe(): Promise<void> {
       clabeCopiada.value = false
     }, 2000)
   } catch {
-    errorBanco.value = 'No se pudo copiar automáticamente. Selecciona la cuenta manualmente.'
+    errorCopiarClabe.value = 'No se pudo copiar automáticamente. Selecciona la cuenta manualmente.'
   }
 }
 
@@ -191,8 +227,25 @@ watch(
   },
 )
 
-onMounted(() => {
-  reintentarTodo()
+onMounted(async () => {
+  const tareas: Promise<unknown>[] = [
+    catalogoStore.cargarEstadoTienda(),
+    cargarCatalogoFiltrado(),
+  ]
+  if (!authStore.inicializado) {
+    tareas.push(
+      authStore.cargarPerfil().catch(() => {
+        // Non-fatal: catalog remains accessible if profile hydration fails.
+        return null
+      }),
+    )
+  }
+  await Promise.all(tareas)
+  await cargarDatosBancarios()
+})
+
+onBeforeUnmount(() => {
+  cancelarCargaBanco()
 })
 </script>
 
@@ -418,11 +471,25 @@ onMounted(() => {
                 Remate {{ formatMxnFromCentavos(producto.remate.precio_remate_centavos) }}
               </span>
             </div>
-            <PowerMeter
-              :value="Math.min(100, getStockTotalLibre(producto) * 10)"
-              label="Disponibilidad"
-              :variant="getStockTotalLibre(producto) <= 2 ? 'alert' : 'amber'"
-            />
+            <p class="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-mist-dark">
+              Disponibilidad:
+              <span
+                class="tabular-nums"
+                :class="
+                  getStockTotalLibre(producto) <= 0
+                    ? 'text-alert-dark'
+                    : getStockTotalLibre(producto) <= 2
+                      ? 'text-amber-core'
+                      : 'text-ok-dark'
+                "
+              >
+                {{
+                  getStockTotalLibre(producto) > 0
+                    ? `${getStockTotalLibre(producto)} ${getStockTotalLibre(producto) === 1 ? 'unidad libre' : 'unidades libres'}`
+                    : 'Sin unidades libres'
+                }}
+              </span>
+            </p>
           </div>
         </ArmorPlate>
       </section>
@@ -529,6 +596,14 @@ onMounted(() => {
               </div>
             </div>
 
+            <p
+              v-if="errorCopiarClabe"
+              role="alert"
+              class="border-l-4 border-alert-dark bg-void-console px-3 py-2 font-body text-xs text-alert-dark"
+            >
+              {{ errorCopiarClabe }}
+            </p>
+
             <p v-if="datosBancarios.referencia_instruccion" class="font-body text-sm text-mist-dark">
               {{ datosBancarios.referencia_instruccion }}
             </p>
@@ -539,6 +614,12 @@ onMounted(() => {
             <BaseButton variant="outline" compact @click="cargarDatosBancarios">
               Reintentar
             </BaseButton>
+          </div>
+
+          <div v-else-if="bancoNoPermitido" class="space-y-2">
+            <p class="font-body text-sm text-mist-dark">
+              Los datos bancarios de transferencia están disponibles únicamente para cuentas de cliente verificadas.
+            </p>
           </div>
 
           <div v-else-if="bancoRequiereAuth" class="space-y-3">

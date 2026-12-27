@@ -5,7 +5,7 @@ import AppShell from '@/shared/components/AppShell.vue'
 import ArmorPlate from '@/shared/components/ArmorPlate.vue'
 import BaseButton from '@/shared/components/BaseButton.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
-import { ApiError } from '@/shared/api/client'
+import { ApiError, resetCsrfCache } from '@/shared/api/client'
 import type { PerfilResponse } from '@/shared/api/types'
 import { useAuthStore } from '@/shared/stores/auth'
 import { formatFechaHoraMx } from '@/shared/utils/datetime'
@@ -77,11 +77,23 @@ const arcoCreada = ref<SolicitudArcoItem | null>(null)
 const enviandoArco = ref(false)
 const errorArco = ref<string | null>(null)
 
-const esAdmin = computed(() => (perfil.value?.usuario.rol ?? authStore.usuario?.rol) === 'ADMIN')
+const rolConocido = computed(() => perfil.value?.usuario.rol ?? authStore.usuario?.rol ?? null)
+const esAdmin = computed(() => rolConocido.value === 'ADMIN')
 const minPasswordLength = computed(() => (esAdmin.value ? 16 : 8))
 const totpActivo = computed(
   () => perfil.value?.usuario.totp_activo ?? authStore.usuario?.totp_activo ?? false,
 )
+const otpauthUriValida = computed(() => {
+  const uri = totpSetup.value?.otpauth_uri
+  return typeof uri === 'string' && uri.startsWith('otpauth://') ? uri : null
+})
+
+function formatError(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.status === 429 && error.retryAfterSeconds !== null) {
+    return `${error.message} Espera ${error.retryAfterSeconds} segundos.`
+  }
+  return error instanceof Error ? error.message : fallback
+}
 
 function formatFechaSegura(iso: string): string {
   try {
@@ -165,11 +177,11 @@ async function handleCambiarPassword(): Promise<void> {
     })
     pwActual.value = ''
     pwNueva.value = ''
+    resetCsrfCache()
     okPw.value = res.message
     await cargarDatosCuenta()
   } catch (error) {
-    errorPw.value =
-      error instanceof Error ? error.message : 'No fue posible cambiar la contraseña.'
+    errorPw.value = formatError(error, 'No fue posible cambiar la contraseña.')
   } finally {
     enviandoPw.value = false
   }
@@ -190,8 +202,7 @@ async function handleSolicitarCambioCorreo(): Promise<void> {
     okCorreo.value = res.message
     pasoConfirmarCorreo.value = true
   } catch (error) {
-    errorCorreo.value =
-      error instanceof Error ? error.message : 'No fue posible solicitar el cambio de correo.'
+    errorCorreo.value = formatError(error, 'No fue posible solicitar el cambio de correo.')
   } finally {
     enviandoCorreo.value = false
   }
@@ -213,8 +224,7 @@ async function handleConfirmarCorreo(): Promise<void> {
     okCorreo.value = res.message
     await cargarDatosCuenta()
   } catch (error) {
-    errorCorreo.value =
-      error instanceof Error ? error.message : 'No fue posible confirmar el nuevo correo.'
+    errorCorreo.value = formatError(error, 'No fue posible confirmar el nuevo correo.')
   } finally {
     enviandoCorreo.value = false
   }
@@ -231,8 +241,7 @@ async function handleConfigurarTotp(): Promise<void> {
       password_actual: totpPwActual.value,
     })
   } catch (error) {
-    errorTotp.value =
-      error instanceof Error ? error.message : 'No fue posible iniciar la configuración TOTP.'
+    errorTotp.value = formatError(error, 'No fue posible iniciar la configuración TOTP.')
   } finally {
     enviandoTotp.value = false
   }
@@ -257,7 +266,7 @@ async function handleActivarTotp(): Promise<void> {
     okTotp.value = 'TOTP activado. Guarda tus 10 códigos de recuperación.'
     await cargarDatosCuenta()
   } catch (error) {
-    errorTotp.value = error instanceof Error ? error.message : 'No fue posible activar TOTP.'
+    errorTotp.value = formatError(error, 'No fue posible activar TOTP.')
   } finally {
     enviandoTotp.value = false
   }
@@ -279,8 +288,7 @@ async function handleDesactivarTotp(): Promise<void> {
     okTotp.value = res.message
     await cargarDatosCuenta()
   } catch (error) {
-    errorTotp.value =
-      error instanceof Error ? error.message : 'No fue posible desactivar TOTP.'
+    errorTotp.value = formatError(error, 'No fue posible desactivar TOTP.')
   } finally {
     enviandoTotp.value = false
   }
@@ -315,14 +323,18 @@ async function handleSolicitarArco(): Promise<void> {
     })
     arcoMotivo.value = ''
   } catch (error) {
-    errorArco.value =
-      error instanceof Error ? error.message : 'No fue posible registrar la solicitud ARCO.'
+    errorArco.value = formatError(error, 'No fue posible registrar la solicitud ARCO.')
   } finally {
     enviandoArco.value = false
   }
 }
 
 onMounted(() => {
+  const omitirCargaPerfil = authStore.inicializado && authStore.requiereCambioPassword
+  if (omitirCargaPerfil) {
+    void cargarAviso()
+    return
+  }
   void Promise.all([cargarDatosCuenta(), cargarAviso()])
 })
 </script>
@@ -355,7 +367,12 @@ onMounted(() => {
             </p>
             <p class="font-body text-sm text-mist-dark">
               Debes cambiar tu contraseña antes de consultar el resto de tu cuenta u operar la plataforma.
-              Mínimo {{ minPasswordLength }} caracteres para tu rol.
+              <template v-if="rolConocido === null">
+                Mínimo 16 caracteres para cuentas ADMIN y 8 caracteres para cuentas CLIENTE.
+              </template>
+              <template v-else>
+                Mínimo {{ minPasswordLength }} caracteres para tu rol.
+              </template>
             </p>
           </div>
         </div>
@@ -432,14 +449,14 @@ onMounted(() => {
               <p class="font-mono text-xs tabular-nums text-bone-canvas">
                 Compras: {{ perfil.strikes_compras }}
                 <span v-if="perfil.bloqueo_compras" class="text-alert-dark">(Bloqueado)</span>
-                <span v-else-if="perfil.progreso_rehab_compras" class="text-mist-dark">
+                <span v-if="perfil.progreso_rehab_compras" class="text-mist-dark">
                   · Rehab: {{ perfil.progreso_rehab_compras }}
                 </span>
               </p>
               <p class="font-mono text-xs tabular-nums text-bone-canvas">
                 Apartados/Pedidos: {{ perfil.strikes_apartados_pedidos }}
                 <span v-if="perfil.bloqueo_apartados_pedidos" class="text-alert-dark">(Bloqueado)</span>
-                <span v-else-if="perfil.progreso_rehab_apartados" class="text-mist-dark">
+                <span v-if="perfil.progreso_rehab_apartados" class="text-mist-dark">
                   · Rehab: {{ perfil.progreso_rehab_apartados }}
                 </span>
               </p>
@@ -595,6 +612,7 @@ onMounted(() => {
             class="space-y-3"
             @submit.prevent="handleSolicitarCambioCorreo"
           >
+            <fieldset :disabled="authStore.requiereCambioPassword" class="space-y-3">
             <div class="space-y-1">
               <label
                 for="correo-pw"
@@ -608,8 +626,9 @@ onMounted(() => {
                 name="correo_password_actual"
                 type="password"
                 autocomplete="current-password"
+                :disabled="authStore.requiereCambioPassword"
                 required
-                class="min-h-[44px] w-full border-b border-holo-cyan/40 bg-void-console/70 px-3 font-body text-sm text-bone-canvas focus:border-holo-cyan focus:outline-none"
+                class="min-h-[44px] w-full border-b border-holo-cyan/40 bg-void-console/70 px-3 font-body text-sm text-bone-canvas focus:border-holo-cyan focus:outline-none disabled:opacity-50"
               />
             </div>
 
@@ -626,15 +645,22 @@ onMounted(() => {
                 name="correo_nuevo"
                 type="email"
                 autocomplete="email"
+                :disabled="authStore.requiereCambioPassword"
                 required
                 maxlength="160"
-                class="min-h-[44px] w-full border-b border-holo-cyan/40 bg-void-console/70 px-3 font-body text-sm text-bone-canvas focus:border-holo-cyan focus:outline-none"
+                class="min-h-[44px] w-full border-b border-holo-cyan/40 bg-void-console/70 px-3 font-body text-sm text-bone-canvas focus:border-holo-cyan focus:outline-none disabled:opacity-50"
               />
             </div>
 
-            <BaseButton type="submit" variant="secondary" :loading="enviandoCorreo">
+            <BaseButton
+              type="submit"
+              variant="secondary"
+              :loading="enviandoCorreo"
+              :disabled="authStore.requiereCambioPassword"
+            >
               Solicitar cambio
             </BaseButton>
+            </fieldset>
           </form>
 
           <form
@@ -780,6 +806,7 @@ onMounted(() => {
           <div v-else class="space-y-3">
             <form
               v-if="!totpSetup"
+              data-testid="form-totp-configurar"
               class="space-y-3"
               @submit.prevent="handleConfigurarTotp"
             >
@@ -792,10 +819,16 @@ onMounted(() => {
                 type="password"
                 placeholder="Contraseña actual"
                 aria-label="Contraseña actual para configurar TOTP"
+                :disabled="authStore.requiereCambioPassword"
                 required
-                class="min-h-[44px] w-full border-b border-holo-cyan/40 bg-void-console/70 px-3 font-body text-sm text-bone-canvas focus:border-holo-cyan focus:outline-none"
+                class="min-h-[44px] w-full border-b border-holo-cyan/40 bg-void-console/70 px-3 font-body text-sm text-bone-canvas focus:border-holo-cyan focus:outline-none disabled:opacity-50"
               />
-              <BaseButton type="submit" variant="secondary" :loading="enviandoTotp">
+              <BaseButton
+                type="submit"
+                variant="secondary"
+                :loading="enviandoTotp"
+                :disabled="authStore.requiereCambioPassword"
+              >
                 Configurar TOTP
               </BaseButton>
             </form>
@@ -817,7 +850,8 @@ onMounted(() => {
                     {{ copiadoTag === 'totp-sec' ? 'Copiada' : 'Copiar clave' }}
                   </BaseButton>
                   <a
-                    :href="totpSetup.otpauth_uri"
+                    v-if="otpauthUriValida"
+                    :href="otpauthUriValida"
                     class="inline-flex min-h-[44px] items-center border border-holo-cyan/40 px-3 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-holo-cyan hover:border-holo-cyan"
                   >
                     Abrir otpauth://
@@ -937,7 +971,8 @@ onMounted(() => {
           </p>
         </div>
 
-        <form data-testid="form-arco" class="grid gap-4 sm:grid-cols-2" @submit.prevent="handleSolicitarArco">
+        <form data-testid="form-arco" class="space-y-4" @submit.prevent="handleSolicitarArco">
+          <fieldset :disabled="authStore.requiereCambioPassword" class="grid gap-4 sm:grid-cols-2">
           <div class="space-y-1">
             <label
               for="arco-tipo"
@@ -949,7 +984,8 @@ onMounted(() => {
               id="arco-tipo"
               v-model="arcoTipo"
               name="arco_tipo"
-              class="min-h-[44px] w-full border-b border-holo-cyan/40 bg-void-console px-3 font-body text-sm text-bone-canvas focus:border-holo-cyan focus:outline-none"
+              :disabled="authStore.requiereCambioPassword"
+              class="min-h-[44px] w-full border-b border-holo-cyan/40 bg-void-console px-3 font-body text-sm text-bone-canvas focus:border-holo-cyan focus:outline-none disabled:opacity-50"
             >
               <option value="ACCESO">Acceso</option>
               <option value="RECTIFICACION">Rectificación</option>
@@ -971,16 +1007,23 @@ onMounted(() => {
               name="arco_motivo"
               rows="3"
               maxlength="500"
+              :disabled="authStore.requiereCambioPassword"
               placeholder="Describe brevemente tu solicitud..."
-              class="w-full border border-holo-cyan/30 bg-void-console p-3 font-body text-sm text-bone-canvas placeholder:text-mist-dark/60 focus:border-holo-cyan focus:outline-none"
+              class="w-full border border-holo-cyan/30 bg-void-console p-3 font-body text-sm text-bone-canvas placeholder:text-mist-dark/60 focus:border-holo-cyan focus:outline-none disabled:opacity-50"
             />
           </div>
 
           <div class="sm:col-span-2">
-            <BaseButton type="submit" variant="secondary" :loading="enviandoArco">
+            <BaseButton
+              type="submit"
+              variant="secondary"
+              :loading="enviandoArco"
+              :disabled="authStore.requiereCambioPassword"
+            >
               Enviar solicitud ARCO
             </BaseButton>
           </div>
+          </fieldset>
         </form>
       </ArmorPlate>
     </div>

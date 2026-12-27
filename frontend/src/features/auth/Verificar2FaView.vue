@@ -7,7 +7,7 @@ import AppShell from '@/shared/components/AppShell.vue'
 import ArmorPlate from '@/shared/components/ArmorPlate.vue'
 import BaseButton from '@/shared/components/BaseButton.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
-import { ApiError } from '@/shared/api/client'
+import { ApiError, resetCsrfCache } from '@/shared/api/client'
 import { useAuthStore } from '@/shared/stores/auth'
 import {
   activarTotp,
@@ -45,6 +45,19 @@ const copiadoTexto = ref<string | null>(null)
 
 const enviando = ref(false)
 const errorMensaje = ref<string | null>(null)
+const errorContinuar = ref<string | null>(null)
+
+const otpauthUriValida = computed(() => {
+  const uri = totpSetup.value?.otpauth_uri
+  return typeof uri === 'string' && uri.startsWith('otpauth://') ? uri : null
+})
+
+function formatError(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.status === 429 && error.retryAfterSeconds !== null) {
+    return `${error.message} Espera ${error.retryAfterSeconds} segundos.`
+  }
+  return error instanceof Error ? error.message : fallback
+}
 
 async function copiarTexto(texto: string, etiqueta: string): Promise<void> {
   try {
@@ -88,12 +101,7 @@ async function handleSegundoFactor(): Promise<void> {
     }
     await router.push(sanitizeRedirectPath(route.query.redirect))
   } catch (error) {
-    if (error instanceof ApiError && error.status === 429 && error.retryAfterSeconds !== null) {
-      errorMensaje.value = `${error.message} Espera ${error.retryAfterSeconds} segundos.`
-    } else {
-      errorMensaje.value =
-        error instanceof Error ? error.message : 'No fue posible validar el segundo factor.'
-    }
+    errorMensaje.value = formatError(error, 'No fue posible validar el segundo factor.')
   } finally {
     enviando.value = false
   }
@@ -109,8 +117,7 @@ async function handleConfigurarTotp(): Promise<void> {
       password_actual: passwordActual.value,
     })
   } catch (error) {
-    errorMensaje.value =
-      error instanceof Error ? error.message : 'No fue posible iniciar la configuración TOTP.'
+    errorMensaje.value = formatError(error, 'No fue posible iniciar la configuración TOTP.')
   } finally {
     enviando.value = false
   }
@@ -120,29 +127,46 @@ async function handleActivarTotp(): Promise<void> {
   if (enviando.value) return
   errorMensaje.value = null
 
+  const codeTrim = codigoTotp.value.trim()
+  if (!/^\d{6}$/.test(codeTrim)) {
+    errorMensaje.value = 'Ingresa un código TOTP válido de 6 dígitos.'
+    return
+  }
+
   enviando.value = true
   try {
     const res = await activarTotp({
       password_actual: passwordActual.value,
-      codigo_totp: codigoTotp.value.trim(),
+      codigo_totp: codeTrim,
     })
+    resetCsrfCache()
     passwordActual.value = ''
     codigosRecuperacion.value = res.codigos_recuperacion
   } catch (error) {
-    errorMensaje.value =
-      error instanceof Error ? error.message : 'No fue posible activar TOTP.'
+    errorMensaje.value = formatError(error, 'No fue posible activar TOTP.')
   } finally {
     enviando.value = false
   }
 }
 
 async function handleContinuarDespuesDeCodigos(): Promise<void> {
-  if (!codigosGuardados.value) return
+  if (!codigosGuardados.value || enviando.value) return
+  errorMensaje.value = null
+  errorContinuar.value = null
+  enviando.value = true
   try {
     await authStore.cargarPerfil()
-  } catch {
-    // Allow navigation fallback below when profile check returns a transient error.
+  } catch (error) {
+    errorContinuar.value = formatError(
+      error,
+      'No fue posible actualizar tu perfil. Reintenta antes de continuar.',
+    )
+    errorMensaje.value = errorContinuar.value
+    return
+  } finally {
+    enviando.value = false
   }
+
   if (authStore.requiereCambioPassword) {
     await router.push('/cuenta')
     return
@@ -182,9 +206,19 @@ async function handleContinuarDespuesDeCodigos(): Promise<void> {
         <div
           v-if="errorMensaje"
           role="alert"
-          class="border-l-4 border-alert-dark bg-void-console px-4 py-3 font-body text-sm font-semibold text-alert-dark"
+          class="space-y-2 border-l-4 border-alert-dark bg-void-console px-4 py-3 font-body text-sm font-semibold text-alert-dark"
         >
-          {{ errorMensaje }}
+          <p>{{ errorMensaje }}</p>
+          <BaseButton
+            v-if="errorContinuar"
+            data-testid="btn-reintentar-perfil"
+            variant="outline"
+            compact
+            :loading="enviando"
+            @click="handleContinuarDespuesDeCodigos"
+          >
+            Reintentar
+          </BaseButton>
         </div>
 
         <!-- Mandatory TOTP Enrollment Flow (PS-39) -->
@@ -291,7 +325,8 @@ async function handleContinuarDespuesDeCodigos(): Promise<void> {
                   <span>{{ copiadoTexto === 'secreto' ? 'Copiada' : 'Copiar clave' }}</span>
                 </BaseButton>
                 <a
-                  :href="totpSetup.otpauth_uri"
+                  v-if="otpauthUriValida"
+                  :href="otpauthUriValida"
                   class="inline-flex min-h-[44px] items-center border border-holo-cyan/40 px-3 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-holo-cyan hover:border-holo-cyan focus-visible:outline-2 focus-visible:outline-holo-cyan"
                 >
                   Abrir enlace otpauth://

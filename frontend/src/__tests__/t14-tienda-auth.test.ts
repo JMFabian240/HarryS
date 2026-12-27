@@ -234,6 +234,110 @@ describe('T14 CatalogoView', () => {
     await flushPromises()
     expect(wrapper401.text()).toContain('Inicia sesión')
     expect(wrapper401.text()).not.toContain('012180001234567890')
+    expect(authStore.estaAutenticado).toBe(false)
+  })
+
+  it('distinguishes 403 on datos-bancarios from 401 and keeps datosBancarios visible when clipboard fails', async () => {
+    const authStore = useAuthStore()
+    authStore.establecerUsuario({
+      id: 1,
+      username: 'admin_h',
+      rol: 'ADMIN',
+      correo_verificado: true,
+      totp_activo: true,
+    })
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.startsWith('/api/v1/catalogo/estado-tienda')) {
+        return jsonResponse(sampleEstado)
+      }
+      if (url.startsWith('/api/v1/catalogo/datos-bancarios')) {
+        return jsonResponse({ code: 'ROL_NO_PERMITIDO', message: 'Solo clientes.', details: null }, 403)
+      }
+      return jsonResponse(sampleCatalogo)
+    })
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/')
+    await router.isReady()
+
+    const wrapper403 = mount(CatalogoView, {
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    expect(wrapper403.text()).not.toContain('Inicia sesión con tu cuenta verificada')
+    expect(wrapper403.text()).toMatch(/no disponible|cliente|permiso/i)
+    expect(authStore.estaAutenticado).toBe(true)
+    wrapper403.unmount()
+
+    // Clipboard failure must not hide datosBancarios
+    authStore.establecerUsuario({
+      id: 4,
+      username: 'ana_u',
+      rol: 'CLIENTE',
+      correo_verificado: true,
+      totp_activo: false,
+    })
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.startsWith('/api/v1/catalogo/estado-tienda')) {
+        return jsonResponse(sampleEstado)
+      }
+      if (url.startsWith('/api/v1/catalogo/datos-bancarios')) {
+        return jsonResponse(sampleDatosBancarios)
+      }
+      return jsonResponse(sampleCatalogo)
+    })
+
+    const originalClipboard = navigator.clipboard
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    })
+
+    try {
+      const wrapperClip = mount(CatalogoView, {
+        global: { plugins: [router] },
+      })
+      await flushPromises()
+
+      expect(wrapperClip.text()).toContain('012180001234567890')
+      const copyBtn = wrapperClip.findAll('button').find((b) => b.text().includes('Copiar'))
+      expect(copyBtn).toBeDefined()
+      await copyBtn!.trigger('click')
+      await flushPromises()
+
+      expect(wrapperClip.text()).toContain('012180001234567890')
+      expect(wrapperClip.text()).toMatch(/no se pudo copiar/i)
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: originalClipboard,
+      })
+    }
+  })
+
+  it('does not display arbitrary percentage availability meter for product stock', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.startsWith('/api/v1/catalogo/estado-tienda')) return jsonResponse(sampleEstado)
+      return jsonResponse(sampleCatalogo)
+    })
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/')
+    await router.isReady()
+
+    const wrapper = mount(CatalogoView, {
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('10 disp.')
   })
 })
 
@@ -395,6 +499,73 @@ describe('T14 LoginView', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('45')
   })
+
+  it('clears prior restricted enrolar_totp state and resets CSRF when login returns requiere_segundo_factor (PR9-C1)', async () => {
+    const authStore = useAuthStore()
+    authStore.establecerUsuario(null, { requiereTotp: true })
+    const clearSpy = vi.spyOn(authStore, 'limpiarSesion')
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/login')
+    await router.isReady()
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/v1/auth/csrf') return jsonResponse({ token: 'csrf-pr9c1' })
+      return jsonResponse({
+        requiere_segundo_factor: true,
+        metodo: 'TOTP',
+        requiere_cambio_password: false,
+      })
+    })
+
+    const wrapper = mount(LoginView, { global: { plugins: [router] } })
+    await wrapper.get('input[name="identificador"]').setValue('carlos_m')
+    await wrapper.get('input[name="password"]').setValue('claveSegura123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(clearSpy).toHaveBeenCalledTimes(1)
+    expect(authStore.requiereTotp).toBe(false)
+    expect(authStore.requiereCambioPassword).toBe(false)
+    expect(authStore.usuario).toBeNull()
+    expect(router.currentRoute.value.path).toBe('/verificar-2fa')
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === '/api/v1/auth/login')).toBe(true)
+  })
+
+  it('uppercases codigo_arranque on submit and clears it when collapsed', async () => {
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/login')
+    await router.isReady()
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/v1/auth/csrf') return jsonResponse({ token: 'csrf-boot' })
+      return jsonResponse({
+        requiere_segundo_factor: false,
+        requiere_cambio_password: false,
+        enrolar_totp: true,
+      })
+    })
+
+    const wrapper = mount(LoginView, { global: { plugins: [router] } })
+    const toggleBtn = wrapper.findAll('button').find((b) => b.text().includes('arranque'))
+    await toggleBtn!.trigger('click')
+    await wrapper.get('input[name="codigo_arranque"]').setValue('boot12345678')
+
+    // Collapse clears input
+    await toggleBtn!.trigger('click')
+    expect((wrapper.get('input[name="codigo_arranque"]').element as HTMLInputElement).value).toBe('')
+
+    // Expand again and submit lowercase -> sent uppercased
+    await toggleBtn!.trigger('click')
+    await wrapper.get('input[name="identificador"]').setValue('admin')
+    await wrapper.get('input[name="password"]').setValue('AdminClaveLarga1234')
+    await wrapper.get('input[name="codigo_arranque"]').setValue('boot12345678')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+
+    const loginCall = fetchMock.mock.calls.find(([url]) => String(url) === '/api/v1/auth/login')
+    expect(JSON.parse(String((loginCall![1] as RequestInit).body)).codigo_arranque).toBe('BOOT12345678')
+  })
 })
 
 describe('T14 RegistroView', () => {
@@ -520,6 +691,36 @@ describe('T14 RegistroView', () => {
       password: 'claveSegura123',
     })
   })
+
+  it('disables acepta_privacidad until aviso is loaded and validates OTP format before sending', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/v1/auth/aviso-privacidad') {
+        return jsonResponse({ code: 'ERROR', message: 'No disponible', details: null }, 503)
+      }
+      return jsonResponse({}, 404)
+    })
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/registro')
+    await router.isReady()
+
+    const wrapper = mount(RegistroView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    const checkbox = wrapper.get('input[name="acepta_privacidad"]')
+    expect(checkbox.attributes('disabled')).toBeDefined()
+
+    // OTP validation prevents hitting rate-limited endpoint with invalid code
+    await wrapper.get('[data-testid="btn-ir-otp"]').trigger('click')
+    await wrapper.get('input[name="otp_email"]').setValue('luis@uni.edu.mx')
+    await wrapper.get('input[name="codigo"]').setValue('12AB')
+    await wrapper.get('[data-testid="form-verificar-otp"]').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === '/api/v1/auth/verificar-otp')).toBe(false)
+    expect(wrapper.text()).toMatch(/6 d[ií]gitos/i)
+  })
 })
 
 describe('T14 Verificar2FaView', () => {
@@ -617,6 +818,61 @@ describe('T14 Verificar2FaView', () => {
     }
     expect(wrapper.find('[data-testid="btn-confirmar-codigos"]').exists()).toBe(true)
   })
+
+  it('resets CSRF after activarTotp and surfaces profile error on continue without swallowing (PR9-M2)', async () => {
+    const authStore = useAuthStore()
+    authStore.establecerUsuario(null, { requiereTotp: true })
+
+    let csrfFetches = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/v1/auth/csrf') {
+        csrfFetches += 1
+        return jsonResponse({ token: `csrf-${csrfFetches}` })
+      }
+      if (url === '/api/v1/auth/totp/configurar') {
+        return jsonResponse({
+          secreto_base32: 'JBSWY3DPEHPK3PXP',
+          otpauth_uri: 'javascript:alert(1)',
+        })
+      }
+      if (url === '/api/v1/auth/totp/activar') {
+        return jsonResponse({
+          totp_activo: true,
+          codigos_recuperacion: recoveryCodes,
+        })
+      }
+      if (url === '/api/v1/auth/perfil') {
+        return jsonResponse({ code: 'SERVIDOR', message: 'Fallo al consultar perfil.', details: null }, 500)
+      }
+      return jsonResponse({}, 404)
+    })
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/verificar-2fa?modo=enrolar')
+    await router.isReady()
+
+    const wrapper = mount(Verificar2FaView, { global: { plugins: [router] } })
+    await wrapper.get('input[name="password_actual"]').setValue('AdminClaveLarga1234')
+    await wrapper.get('[data-testid="form-totp-configurar"]').trigger('submit.prevent')
+    await flushPromises()
+
+    // Invalid otpauth:// scheme must NOT be rendered as an anchor href
+    expect(wrapper.find('a[href^="javascript:"]').exists()).toBe(false)
+
+    await wrapper.get('input[name="codigo_totp"]').setValue('112233')
+    await wrapper.get('[data-testid="form-totp-activar"]').trigger('submit.prevent')
+    await flushPromises()
+
+    // Confirm codes saved and attempt continue -> error surfaced and user stays on /verificar-2fa
+    await wrapper.get('input[type="checkbox"]').setValue(true)
+    await wrapper.get('[data-testid="btn-confirmar-codigos"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/verificar-2fa')
+    expect(wrapper.text()).toContain('Fallo al consultar perfil.')
+    expect(wrapper.find('[data-testid="btn-reintentar-perfil"]').exists()).toBe(true)
+  })
 })
 
 describe('T14 RecuperarPasswordView', () => {
@@ -664,5 +920,52 @@ describe('T14 RecuperarPasswordView', () => {
       password_nueva: 'NuevaClaveSegura123',
     })
     expect(wrapper.text()).toContain('Contraseña actualizada correctamente.')
+  })
+
+  it('clears active session after restablecerPassword succeeds and validates email before sending', async () => {
+    const authStore = useAuthStore()
+    authStore.establecerUsuario({
+      id: 2,
+      username: 'carlos_m',
+      rol: 'CLIENTE',
+      correo_verificado: true,
+      totp_activo: false,
+    })
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/v1/auth/csrf') return jsonResponse({ token: 'csrf-rec2' })
+      if (url === '/api/v1/auth/recuperar-password') {
+        return jsonResponse({ message: 'Si la cuenta existe, enviamos instrucciones.' })
+      }
+      if (url === '/api/v1/auth/restablecer-password') {
+        return jsonResponse({ message: 'Contraseña actualizada.' })
+      }
+      return jsonResponse({}, 404)
+    })
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/recuperar-password')
+    await router.isReady()
+
+    const wrapper = mount(RecuperarPasswordView, { global: { plugins: [router] } })
+
+    // Invalid email must not hit endpoint
+    await wrapper.get('input[name="email"]').setValue('no-es-correo')
+    await wrapper.get('[data-testid="form-recuperar"]').trigger('submit.prevent')
+    await flushPromises()
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === '/api/v1/auth/recuperar-password')).toBe(false)
+
+    // Valid email -> reset -> clears authStore
+    await wrapper.get('input[name="email"]').setValue('carlos@uni.edu.mx')
+    await wrapper.get('[data-testid="form-recuperar"]').trigger('submit.prevent')
+    await flushPromises()
+    await wrapper.get('input[name="token"]').setValue('TOKEN-DE-RECUPERACION-256BITS')
+    await wrapper.get('input[name="password_nueva"]').setValue('NuevaClaveSegura123')
+    await wrapper.get('[data-testid="form-restablecer"]').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(authStore.estaAutenticado).toBe(false)
+    expect(authStore.usuario).toBeNull()
   })
 })

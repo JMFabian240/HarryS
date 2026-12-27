@@ -39,7 +39,7 @@ async function handleSubmit(): Promise<void> {
     return
   }
 
-  const arranqueTrim = codigoArranque.value.trim()
+  const arranqueTrim = codigoArranque.value.trim().toUpperCase()
   if (arranqueTrim.length > 0 && arranqueTrim.length !== 12) {
     errorMensaje.value = 'El código de arranque administrativo debe tener exactamente 12 caracteres.'
     return
@@ -63,6 +63,7 @@ async function handleSubmit(): Promise<void> {
     }
 
     if (res.requiere_segundo_factor) {
+      authStore.limpiarSesion()
       const redirect = sanitizeRedirectPath(route.query.redirect)
       await router.push({
         path: '/verificar-2fa',
@@ -99,6 +100,12 @@ async function handleSubmit(): Promise<void> {
     }
   } finally {
     enviando.value = false
+  }
+}
+function toggleArranque(): void {
+  mostrarArranque.value = !mostrarArranque.value
+  if (!mostrarArranque.value) {
+    codigoArranque.value = ''
   }
 }
 </script>
@@ -184,7 +191,7 @@ async function handleSubmit(): Promise<void> {
               type="button"
               class="inline-flex min-h-[44px] items-center font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-cyan-signal hover:text-holo-cyan focus-visible:outline-2 focus-visible:outline-holo-cyan"
               :aria-expanded="mostrarArranque ? 'true' : 'false'"
-              @click="mostrarArranque = !mostrarArranque"
+              @click="toggleArranque"
             >
               {{ mostrarArranque ? 'Ocultar código de arranque' : '¿Tienes código de arranque admin?' }}
             </button>

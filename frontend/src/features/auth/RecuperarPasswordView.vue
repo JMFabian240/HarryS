@@ -5,7 +5,12 @@ import ArmorPlate from '@/shared/components/ArmorPlate.vue'
 import BaseButton from '@/shared/components/BaseButton.vue'
 import StatusTag from '@/shared/components/StatusTag.vue'
 import { ApiError } from '@/shared/api/client'
+import { useAuthStore } from '@/shared/stores/auth'
 import { restablecerPassword, solicitarRecuperacionPassword } from './api'
+
+const authStore = useAuthStore()
+
+const EMAIL_REGEX = /^\S+@\S+\.\S+$/
 
 const email = ref('')
 const token = ref('')
@@ -22,10 +27,16 @@ async function handleSolicitar(): Promise<void> {
   errorMensaje.value = null
   infoMensaje.value = null
 
+  const emailTrim = email.value.trim()
+  if (!EMAIL_REGEX.test(emailTrim)) {
+    errorMensaje.value = 'Ingresa un correo electrónico válido.'
+    return
+  }
+
   enviando.value = true
   try {
     const res = await solicitarRecuperacionPassword({
-      email: email.value.trim(),
+      email: emailTrim,
     })
     infoMensaje.value = res.message
     pasoRestablecer.value = true
@@ -46,12 +57,23 @@ async function handleRestablecer(): Promise<void> {
   errorMensaje.value = null
   infoMensaje.value = null
 
+  const tokenTrim = token.value.trim()
+  if (!tokenTrim) {
+    errorMensaje.value = 'Ingresa el token de recuperación.'
+    return
+  }
+  if (passwordNueva.value.length < 8) {
+    errorMensaje.value = 'La nueva contraseña debe tener al menos 8 caracteres.'
+    return
+  }
+
   enviando.value = true
   try {
     const res = await restablecerPassword({
-      token: token.value.trim(),
+      token: tokenTrim,
       password_nueva: passwordNueva.value,
     })
+    authStore.limpiarSesion()
     token.value = ''
     passwordNueva.value = ''
     infoMensaje.value = res.message
