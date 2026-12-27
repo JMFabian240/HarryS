@@ -9,6 +9,7 @@ using Xunit;
 
 namespace Harrys.Tests.Integration;
 
+[Collection(PostgresIntegrationGroup.Name)]
 public sealed class InitialMigrationAndData02Tests
 {
     private static readonly string[] ExpectedTables =

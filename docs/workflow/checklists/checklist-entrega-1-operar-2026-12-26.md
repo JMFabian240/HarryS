@@ -15,9 +15,9 @@ Lista de verificación ejecutable por fases para la **Entrega 1: Operar** de **H
 - [x] `T1` — Implementar `IdempotencyMiddleware` respaldado en `clave_idempotencia` (`Idempotency-Key`).
 - [x] `T1` — Configurar `HarrysDbContext` (EF Core 10 + Npgsql) y configuraciones Fluent API de las 28 tablas de E1 (constraints `ux_usuario_admin_unico`, `ck_config_singleton`, `ck_producto_stock`, `ck_codigo_verif_*`, XOR en `producto_insumo` y `movimiento_inventario`, columnas `stock_remate*` en `0`).
 - [x] `T1` — Generar migración inicial EF Core incluyendo `REVOKE UPDATE, DELETE` a `harrys_app` sobre `registro_auditoria` y `movimiento_inventario` (`DATA-02`).
-- [ ] `T2` — Implementar `IAuditoriaService` (escritura inmutable) y módulo `Configuracion` (`GET/PATCH /admin/configuracion`, `POST /admin/configuracion/restablecer`, `RF-30`–`RF-33`, `RF-39`, `RF-122`).
-- [ ] `T2` — Implementar comandos CLI en `Program.cs`: `seed-base`, `seed-demo`, `admin-bootstrap`, `admin-reset-totp`.
-- [ ] `T2` — Añadir pruebas `NetArchTest` validando ADP (`Base` sin dependencias a `Dominio`, `Reports -> Orders -> Dominio -> Base`) y prueba `DATA-02` contra PostgreSQL 18.
+- [x] `T2` — Implementar `IAuditoriaService` (escritura inmutable) y módulo `Configuracion` (`GET/PATCH /admin/configuracion`, `POST /admin/configuracion/restablecer`, `RF-30`–`RF-33`, `RF-39`, `RF-122`).
+- [x] `T2` — Implementar comandos CLI en `Program.cs`: `seed-base`, `seed-demo`, `admin-bootstrap`, `admin-reset-totp`.
+- [x] `T2` — Añadir pruebas `NetArchTest` validando ADP (`Base` sin dependencias a `Dominio`, `Reports -> Orders -> Dominio -> Base`) y prueba `DATA-02` contra PostgreSQL 18.
 
 ## Fase 1 — Notificaciones Base y `OutboxWorker` (`T3` · Secuencial)
 
@@ -67,15 +67,15 @@ Lista de verificación ejecutable por fases para la **Entrega 1: Operar** de **H
 
 ## Fase 7 — Frontend Base, Sistema de Diseño Gipsy Claro y Vistas Tienda (`T13`–`T14` · Worktree)
 
-- [ ] `T13` — Configurar tokens `@theme` en `frontend/src/app/style.css` según [`DESIGN.md`](../../../DESIGN.md) y `.impeccable/design.json` (Modo claro Gipsy Danger, doble tinta AA sobre hueso `#f4f0e5`, fuentes oficiales).
-- [ ] `T13` — Implementar primitivas compartidas (`BaseButton`, `ArmorPlate`, `StatusTag`, `SearchInput`, `PowerMeter`, `AppShell`), `shared/api/client.ts` (`fetch` + `X-CSRF-TOKEN` + `ProblemDetails`), utilidades `MXN`, stores Pinia y router con *lazy-loading* de `/admin/*`.
-- [ ] `T14` — Implementar vistas públicas y de cuenta E1: `/` (catálogo lectura, filtros, búsqueda, estado tienda, punto fijo, datos bancarios), `/login`, `/registro` (OTP completo: reenvío, corregir correo, cancelar), `/verificar-2fa`, recuperación de contraseña y `/cuenta` (perfil, TOTP, dispositivos, cambio clave/correo, aviso privacidad y ARCO).
-- [ ] `T14` — Verificar `Vitest` (`FE-02`, `FE-04`), cero `v-html` (`PS-22`), contraste WCAG AA y cero desbordamiento horizontal a `360px`.
+- [x] `T13` — Configurar tokens `@theme` en `frontend/src/app/style.css` según [`DESIGN.md`](../../../DESIGN.md) y `.impeccable/design.json` (Modo claro Gipsy Danger, doble tinta AA sobre hueso `#f4f0e5`, fuentes oficiales).
+- [x] `T13` — Implementar primitivas compartidas (`BaseButton`, `ArmorPlate`, `StatusTag`, `SearchInput`, `PowerMeter`, `AppShell`), `shared/api/client.ts` (`fetch` + `X-CSRF-TOKEN` + `ProblemDetails`), utilidades `MXN`, stores Pinia y router con *lazy-loading* de `/admin/*`.
+- [x] `T14` — Implementar vistas públicas y de cuenta E1: `/` (catálogo lectura, filtros, búsqueda, estado tienda, punto fijo, datos bancarios), `/login`, `/registro` (OTP completo: reenvío, corregir correo, cancelar), `/verificar-2fa`, recuperación de contraseña y `/cuenta` (perfil, TOTP, dispositivos, cambio clave/correo, aviso privacidad y ARCO).
+- [x] `T14` — Verificar `Vitest` (`FE-02`, `FE-04`), cero `v-html` (`PS-22`), contraste WCAG AA y cero desbordamiento horizontal a `360px`.
 
 ## Fase 8 — Panel Administrativo Frontend E1 (`T15` · Worktree)
 
-- [ ] `T15` — Implementar vistas administrativas en *chunk* diferido: `/admin/venta-directa` (con descarte local `RF-69` y anulación mismo día), `/admin/inventario` (sin remate), `/admin/horarios` (L–V base), `/admin/configuracion` (incl. restablecer fábrica), `/admin/cuentas` (pendientes, reset clave/TOTP con TOTP admin, ARCO), `/admin/finanzas` y monitor `email_outbox`.
-- [ ] `T15` — Verificar pruebas `Vitest` del panel administrativo y comprobación de separación de *bundle* (`/admin/*` diferido).
+- [x] `T15` — Implementar vistas administrativas en *chunk* diferido: `/admin/venta-directa` (con descarte local `RF-69` y anulación mismo día), `/admin/inventario` (sin remate), `/admin/horarios` (L–V base), `/admin/configuracion` (incl. restablecer fábrica), `/admin/cuentas` (pendientes, reset clave/TOTP con TOTP admin, ARCO), `/admin/finanzas` y monitor `email_outbox`.
+- [x] `T15` — Verificar pruebas `Vitest` del panel administrativo y comprobación de separación de *bundle* (`/admin/*` diferido).
 
 ## Fase 9 — Endurecimiento Operativo, CI/CD y Cierre (`T16` · Secuencial de convergencia)
 
