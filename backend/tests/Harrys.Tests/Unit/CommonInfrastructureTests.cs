@@ -137,13 +137,14 @@ public sealed class CommonInfrastructureTests
             Assert.False(string.IsNullOrWhiteSpace(details.GetProperty("timestamp").GetString()));
         }
 
+        // Fail-closed FallbackPolicy (S-26): unauthenticated requests to unknown routes return 401 envelope.
         using var notFoundResponse = await client.GetAsync("/api/v1/ruta-inexistente", ct);
-        Assert.Equal(HttpStatusCode.NotFound, notFoundResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, notFoundResponse.StatusCode);
 
         var notFoundJson = await notFoundResponse.Content.ReadAsStringAsync(ct);
         using (var doc = JsonDocument.Parse(notFoundJson))
         {
-            Assert.Equal(ErrorCodes.RecursoNoEncontrado, doc.RootElement.GetProperty("code").GetString());
+            Assert.Equal(ErrorCodes.SesionRequerida, doc.RootElement.GetProperty("code").GetString());
         }
     }
 }

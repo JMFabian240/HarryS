@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Net.Mime;
-using System.Security.Claims;
 using System.Text.Json;
 using Harrys.Api.Common.Errors;
+using Harrys.Api.Common.Security;
 using Harrys.Api.Modules.Notifications.Models;
 using Harrys.Api.Modules.Notifications.Services;
 
@@ -19,14 +19,17 @@ public static class AdminAvisosEndpoints
 
     public static IEndpointRouteBuilder MapAdminAvisosEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/admin/avisos");
+        var group = app.MapGroup("/api/v1/admin/avisos")
+            .RequireAuthorization(AuthPolicyNames.AdminOnly)
+            .RequireRateLimiting(RateLimitPolicyNames.Admin);
 
         group.MapPost("/", async (HttpContext ctx, IAvisosService service, CancellationToken ct) =>
         {
-            var auth = RequireAdmin(ctx);
-            if (auth.Error is not null)
+            if (!ctx.User.TryGetUsuarioId(out var usuarioId))
             {
-                return auth.Error;
+                return Results.Json(
+                    ApiErrorEnvelope.Create(ErrorCodes.SesionRequerida, "Sesión inválida."),
+                    statusCode: StatusCodes.Status401Unauthorized);
             }
 
             if (!IsSupportedJsonContentType(ctx.Request.ContentType))
@@ -80,18 +83,12 @@ public static class AdminAvisosEndpoints
                     statusCode: StatusCodes.Status400BadRequest);
             }
 
-            var created = await service.CrearAvisoManualAsync(request, auth.UsuarioId, ct);
+            var created = await service.CrearAvisoManualAsync(request, usuarioId, ct);
             return Results.Json(created, statusCode: StatusCodes.Status201Created);
         });
 
         group.MapGet("/outbox", async (HttpContext ctx, IAvisosService service, CancellationToken ct) =>
         {
-            var auth = RequireAdmin(ctx);
-            if (auth.Error is not null)
-            {
-                return auth.Error;
-            }
-
             if (!TryParsePositiveInt(ctx.Request.Query["page"].FirstOrDefault(), defaultValue: 1, out var page))
             {
                 return Results.Json(
@@ -149,35 +146,5 @@ public static class AdminAvisosEndpoints
         {
             return false;
         }
-    }
-
-    // TODO: [2026-12-27] Auth/CSRF/RateLimiter pendientes de T4 - reemplazar verificacion manual por policies y CSRF middleware
-    private static (long UsuarioId, IResult? Error) RequireAdmin(HttpContext ctx)
-    {
-        if (ctx.User.Identity?.IsAuthenticated != true)
-        {
-            return (0, Results.Json(
-                ApiErrorEnvelope.Create(ErrorCodes.SesionRequerida, "Debes iniciar sesión para continuar."),
-                statusCode: StatusCodes.Status401Unauthorized));
-        }
-
-        if (!ctx.User.IsInRole("ADMIN"))
-        {
-            return (0, Results.Json(
-                ApiErrorEnvelope.Create(ErrorCodes.AccesoDenegado, "No tienes permisos para ejecutar esta operación."),
-                statusCode: StatusCodes.Status403Forbidden));
-        }
-
-        var rawId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ctx.User.FindFirstValue("sub");
-        if (string.IsNullOrEmpty(rawId) ||
-            !long.TryParse(rawId, NumberStyles.None, CultureInfo.InvariantCulture, out var usuarioId) ||
-            usuarioId <= 0)
-        {
-            return (0, Results.Json(
-                ApiErrorEnvelope.Create(ErrorCodes.SesionRequerida, "Sesión inválida."),
-                statusCode: StatusCodes.Status401Unauthorized));
-        }
-
-        return (usuarioId, null);
     }
 }

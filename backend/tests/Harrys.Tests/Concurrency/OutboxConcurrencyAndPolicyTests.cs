@@ -17,6 +17,7 @@ using Harrys.Tests.Integration;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -54,15 +55,6 @@ public sealed class OutboxConcurrencyAndPolicyTests
         }
     }
 
-    private sealed class TestAuthStartupFilter : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.UseAuthentication();
-            next(app);
-        };
-    }
-
     private sealed class TestAuthHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
@@ -90,6 +82,18 @@ public sealed class OutboxConcurrencyAndPolicyTests
             };
             var identity = new ClaimsIdentity(claims, SchemeName);
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
+        }
+
+        protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+        {
+            Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        }
+
+        protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
+        {
+            Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
         }
     }
 
@@ -648,11 +652,16 @@ public sealed class OutboxConcurrencyAndPolicyTests
                     builder.UseSetting("SMTP:PROVIDERS:0:DAILY_LIMIT", "300");
                     builder.UseSetting("SMTP:PROVIDERS:0:MONTHLY_LIMIT", "");
                     builder.UseSetting("SMTP:PROVIDERS:0:QUOTA_RESET", "00:00 America/Mexico_City");
+                    builder.UseSetting("AUTH:COOKIE_SECURE", "false");
                     builder.ConfigureTestServices(services =>
                     {
-                        services.AddAuthentication(TestAuthHandler.SchemeName)
+                        services.AddAuthentication(options =>
+                            {
+                                options.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;
+                                options.DefaultChallengeScheme = TestAuthHandler.SchemeName;
+                                options.DefaultForbidScheme = TestAuthHandler.SchemeName;
+                            })
                             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
-                        services.AddTransient<IStartupFilter, TestAuthStartupFilter>();
                     });
                 });
 
@@ -668,7 +677,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
             };
             createGlobalReq.Headers.Add("X-Test-Role", "ADMIN");
             createGlobalReq.Headers.Add("X-Test-UserId", adminId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            using var createGlobalRes = await client.SendAsync(createGlobalReq, ct);
+            using var createGlobalRes = await TestCsrfClientHelper.SendWithCsrfAsync(client, createGlobalReq, ct);
             Assert.Equal(HttpStatusCode.Created, createGlobalRes.StatusCode);
             AssertPrivateNoStore(createGlobalRes);
             long globalAvisoId;
@@ -686,7 +695,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
             };
             createPersonalReq.Headers.Add("X-Test-Role", "ADMIN");
             createPersonalReq.Headers.Add("X-Test-UserId", adminId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            using var createPersonalRes = await client.SendAsync(createPersonalReq, ct);
+            using var createPersonalRes = await TestCsrfClientHelper.SendWithCsrfAsync(client, createPersonalReq, ct);
             Assert.Equal(HttpStatusCode.Created, createPersonalRes.StatusCode);
             long personalAvisoId;
             using (var createPersonalDoc = JsonDocument.Parse(await createPersonalRes.Content.ReadAsStringAsync(ct)))
@@ -704,7 +713,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
             };
             dupKeyReq.Headers.Add("X-Test-Role", "ADMIN");
             dupKeyReq.Headers.Add("X-Test-UserId", adminId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            using var dupKeyRes = await client.SendAsync(dupKeyReq, ct);
+            using var dupKeyRes = await TestCsrfClientHelper.SendWithCsrfAsync(client, dupKeyReq, ct);
             Assert.Equal(HttpStatusCode.BadRequest, dupKeyRes.StatusCode);
 
             // Reject extra properties (additionalProperties: false) & nonexistent user & client role.
@@ -717,7 +726,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
             };
             extraPropReq.Headers.Add("X-Test-Role", "ADMIN");
             extraPropReq.Headers.Add("X-Test-UserId", adminId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            using var extraPropRes = await client.SendAsync(extraPropReq, ct);
+            using var extraPropRes = await TestCsrfClientHelper.SendWithCsrfAsync(client, extraPropReq, ct);
             Assert.Equal(HttpStatusCode.BadRequest, extraPropRes.StatusCode);
 
             using var missingUserReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/avisos")
@@ -729,7 +738,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
             };
             missingUserReq.Headers.Add("X-Test-Role", "ADMIN");
             missingUserReq.Headers.Add("X-Test-UserId", adminId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            using var missingUserRes = await client.SendAsync(missingUserReq, ct);
+            using var missingUserRes = await TestCsrfClientHelper.SendWithCsrfAsync(client, missingUserReq, ct);
             Assert.Equal(HttpStatusCode.BadRequest, missingUserRes.StatusCode);
 
             using var clientCreateReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/avisos")
@@ -741,7 +750,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
             };
             clientCreateReq.Headers.Add("X-Test-Role", "CLIENTE");
             clientCreateReq.Headers.Add("X-Test-UserId", cliente1Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            using var clientCreateRes = await client.SendAsync(clientCreateReq, ct);
+            using var clientCreateRes = await TestCsrfClientHelper.SendWithCsrfAsync(client, clientCreateReq, ct);
             Assert.Equal(HttpStatusCode.Forbidden, clientCreateRes.StatusCode);
 
             // Verify immutable audit entries exist.
@@ -784,31 +793,32 @@ public sealed class OutboxConcurrencyAndPolicyTests
             }
 
             // 3. PATCH /api/v1/avisos/{id}/leer: anti-IDOR 404, role checks, and success.
-            using var anonPatchRes = await client.PatchAsync($"/api/v1/avisos/{personalAvisoId}/leer", null, ct);
+            using var anonPatchReq = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/avisos/{personalAvisoId}/leer");
+            using var anonPatchRes = await TestCsrfClientHelper.SendWithCsrfAsync(client, anonPatchReq, ct);
             Assert.Equal(HttpStatusCode.Unauthorized, anonPatchRes.StatusCode);
 
             using var adminPatchReq = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/avisos/{personalAvisoId}/leer");
             adminPatchReq.Headers.Add("X-Test-Role", "ADMIN");
             adminPatchReq.Headers.Add("X-Test-UserId", adminId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            using var adminPatchRes = await client.SendAsync(adminPatchReq, ct);
+            using var adminPatchRes = await TestCsrfClientHelper.SendWithCsrfAsync(client, adminPatchReq, ct);
             Assert.Equal(HttpStatusCode.Forbidden, adminPatchRes.StatusCode);
 
             using var c2IdorReq = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/avisos/{personalAvisoId}/leer");
             c2IdorReq.Headers.Add("X-Test-Role", "CLIENTE");
             c2IdorReq.Headers.Add("X-Test-UserId", cliente2Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            using var c2IdorRes = await client.SendAsync(c2IdorReq, ct);
+            using var c2IdorRes = await TestCsrfClientHelper.SendWithCsrfAsync(client, c2IdorReq, ct);
             Assert.Equal(HttpStatusCode.NotFound, c2IdorRes.StatusCode);
 
             using var c1GlobalReq = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/avisos/{globalAvisoId}/leer");
             c1GlobalReq.Headers.Add("X-Test-Role", "CLIENTE");
             c1GlobalReq.Headers.Add("X-Test-UserId", cliente1Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            using var c1GlobalRes = await client.SendAsync(c1GlobalReq, ct);
+            using var c1GlobalRes = await TestCsrfClientHelper.SendWithCsrfAsync(client, c1GlobalReq, ct);
             Assert.Equal(HttpStatusCode.NotFound, c1GlobalRes.StatusCode);
 
             using var c1ReadReq = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/avisos/{personalAvisoId}/leer");
             c1ReadReq.Headers.Add("X-Test-Role", "CLIENTE");
             c1ReadReq.Headers.Add("X-Test-UserId", cliente1Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            using var c1ReadRes = await client.SendAsync(c1ReadReq, ct);
+            using var c1ReadRes = await TestCsrfClientHelper.SendWithCsrfAsync(client, c1ReadReq, ct);
             Assert.Equal(HttpStatusCode.OK, c1ReadRes.StatusCode);
             AssertPrivateNoStore(c1ReadRes);
             using (var doc = JsonDocument.Parse(await c1ReadRes.Content.ReadAsStringAsync(ct)))
