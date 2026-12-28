@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { defineAsyncComponent, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { sanitizeRedirectPath } from '@/app/router'
 import AppShell from '@/shared/components/AppShell.vue'
@@ -22,6 +22,11 @@ const enviando = ref(false)
 const errorMensaje = ref<string | null>(null)
 const retryAfterSeconds = ref<number | null>(null)
 const cuentaNoVerificada = ref(false)
+
+const MockQuickLogin =
+  import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true'
+    ? defineAsyncComponent(() => import('@/mocks/MockQuickLogin.vue'))
+    : null
 
 async function handleSubmit(): Promise<void> {
   if (enviando.value) return
@@ -220,6 +225,8 @@ function toggleArranque(): void {
             Entrar
           </BaseButton>
         </form>
+
+        <component :is="MockQuickLogin" v-if="MockQuickLogin" :disabled="enviando" />
 
         <div class="flex flex-wrap gap-3 border-t border-cyan-signal/15 pt-4">
           <BaseButton to="/registro" variant="outline" compact class="min-h-[44px]">
