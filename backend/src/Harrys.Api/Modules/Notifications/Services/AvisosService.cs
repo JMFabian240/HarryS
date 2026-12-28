@@ -21,6 +21,7 @@ public sealed class AvisosService(
     {
         var nowUtc = timeProvider.GetUtcNow();
 
+        var readCutoffUtc = nowUtc.AddDays(-30);
         var query = db.AvisosInApp
             .AsNoTracking()
             .Where(a => a.IniciaEn <= nowUtc && (a.ExpiraEn == null || a.ExpiraEn > nowUtc));
@@ -32,12 +33,15 @@ public sealed class AvisosService(
         else
         {
             var userId = currentUserId.Value;
-            query = query.Where(a => (a.EsGlobal && a.Activo) || (!a.EsGlobal && a.UsuarioId == userId));
+            query = query.Where(a =>
+                (a.EsGlobal && a.Activo) ||
+                (!a.EsGlobal && a.UsuarioId == userId && (a.Activo || a.CreadoEn >= readCutoffUtc)));
         }
 
         return await query
             .OrderByDescending(a => a.CreadoEn)
             .ThenByDescending(a => a.Id)
+            .Take(100)
             .Select(a => new AvisoItemDto(
                 a.Id,
                 a.Titulo,
@@ -50,8 +54,15 @@ public sealed class AvisosService(
 
     public async Task<AvisoItemDto?> MarcarAvisoLeidoAsync(long avisoId, long currentUserId, CancellationToken ct = default)
     {
+        var nowUtc = timeProvider.GetUtcNow();
         var aviso = await db.AvisosInApp
-            .FirstOrDefaultAsync(a => a.Id == avisoId && !a.EsGlobal && a.UsuarioId == currentUserId, ct);
+            .FirstOrDefaultAsync(
+                a => a.Id == avisoId &&
+                     !a.EsGlobal &&
+                     a.UsuarioId == currentUserId &&
+                     a.IniciaEn <= nowUtc &&
+                     (a.ExpiraEn == null || a.ExpiraEn > nowUtc),
+                ct);
 
         if (aviso is null)
         {
@@ -251,11 +262,19 @@ public sealed class AvisosService(
         }
 
         var total = await query.LongCountAsync(ct);
+        var skip = (long)(page - 1) * pageSize;
+        if (skip > int.MaxValue)
+        {
+            throw new ApiDomainException(
+                StatusCodes.Status400BadRequest,
+                ErrorCodes.ValidacionInvalida,
+                "El parámetro page excede el rango permitido.");
+        }
 
         var rawItems = await query
             .OrderByDescending(e => e.CreadoEn)
             .ThenByDescending(e => e.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)skip)
             .Take(pageSize)
             .Select(e => new
             {
@@ -302,7 +321,8 @@ public sealed class AvisosService(
                 var enviadosMes = row is not null && string.Equals(row.MesAnio, window.MesAnio, StringComparison.Ordinal)
                     ? row.EnviadosMes
                     : 0;
-                var limiteMensual = p.MonthlyLimit ?? (p.DailyLimit * 30);
+                var daysInMonth = DateTime.DaysInMonth(window.FechaDia.Year, window.FechaDia.Month);
+                var limiteMensual = p.MonthlyLimit ?? (p.DailyLimit * daysInMonth);
                 var agotadaHasta = row?.CuotaAgotadaHasta is { } until && until > nowUtc ? until : (DateTimeOffset?)null;
 
                 return new EmailProveedorUsoResumenDto(

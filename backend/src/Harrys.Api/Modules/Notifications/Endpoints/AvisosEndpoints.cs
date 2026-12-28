@@ -18,8 +18,20 @@ public static class AvisosEndpoints
             long? currentUserId = null;
             if (ctx.User.Identity?.IsAuthenticated == true)
             {
-                ctx.Response.Headers.CacheControl = "private, no-store";
+                ctx.Response.OnStarting(static state =>
+                {
+                    var response = (HttpResponse)state;
+                    response.Headers.CacheControl = "private, no-store";
+                    return Task.CompletedTask;
+                }, ctx.Response);
+
                 currentUserId = TryGetUserId(ctx);
+                if (currentUserId is null)
+                {
+                    return Results.Json(
+                        ApiErrorEnvelope.Create(ErrorCodes.SesionRequerida, "Sesión inválida."),
+                        statusCode: StatusCodes.Status401Unauthorized);
+                }
             }
 
             var items = await service.ListarAvisosAsync(currentUserId, ct);
@@ -28,7 +40,12 @@ public static class AvisosEndpoints
 
         group.MapPatch("/{avisoId:long}/leer", async (long avisoId, HttpContext ctx, IAvisosService service, CancellationToken ct) =>
         {
-            ctx.Response.Headers.CacheControl = "private, no-store";
+            ctx.Response.OnStarting(static state =>
+            {
+                var response = (HttpResponse)state;
+                response.Headers.CacheControl = "private, no-store";
+                return Task.CompletedTask;
+            }, ctx.Response);
 
             var auth = RequireCliente(ctx);
             if (auth.Error is not null)

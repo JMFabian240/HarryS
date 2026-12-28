@@ -46,6 +46,5 @@ public static class EmailTemplateSubjects
         asunto.Contains("baja ARCO", StringComparison.OrdinalIgnoreCase);
 
     public static bool IsAnonymousFlowSubject(string asunto) =>
-        asunto.StartsWith(RegistroOtpPrefix, StringComparison.OrdinalIgnoreCase) ||
-        asunto.Contains("OTP", StringComparison.OrdinalIgnoreCase);
+        asunto.StartsWith(RegistroOtpPrefix, StringComparison.OrdinalIgnoreCase);
 }

@@ -30,8 +30,14 @@ builder.Host.UseSerilog((context, configuration) =>
         .WriteTo.Console(new JsonFormatter());
 });
 
+var isCliCommand = CliCommandRunner.IsCliCommand(args);
 var smtpOptions = SmtpOptionsBinder.Bind(builder.Configuration);
-SmtpOptionsValidator.ValidateForEnvironment(smtpOptions, builder.Environment.IsDevelopment());
+if (!isCliCommand)
+{
+    var allowInsecureLocalSmtp = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
+    SmtpOptionsValidator.ValidateForEnvironment(smtpOptions, allowInsecureLocalSmtp);
+}
+
 builder.Services.Configure<SmtpOptions>(opts => SmtpOptionsBinder.Apply(builder.Configuration, opts));
 
 builder.Services.AddSingleton(TimeProvider.System);
@@ -55,7 +61,7 @@ if (!string.IsNullOrWhiteSpace(defaultConnection))
         options.UseNpgsql(pooledConnection));
     healthChecks.AddNpgSql(pooledConnection, name: "postgresql");
 
-    if (smtpOptions.EnableOutboxWorker)
+    if (!isCliCommand && smtpOptions.EnableOutboxWorker)
     {
         builder.Services.AddHostedService<OutboxWorker>();
     }
@@ -82,7 +88,7 @@ if (builder.Environment.IsDevelopment())
 
 await using var app = builder.Build();
 
-if (CliCommandRunner.IsCliCommand(args))
+if (isCliCommand)
 {
     await using var scope = app.Services.CreateAsyncScope();
     var runner = new CliCommandRunner(

@@ -41,10 +41,28 @@ public static class AdminAvisosEndpoints
             CrearAvisoManualRequest? request;
             try
             {
-                request = await JsonSerializer.DeserializeAsync<CrearAvisoManualRequest>(
-                    ctx.Request.Body,
-                    StrictJsonOptions,
-                    ct);
+                using var doc = await JsonDocument.ParseAsync(ctx.Request.Body, cancellationToken: ct);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return Results.Json(
+                        ApiErrorEnvelope.Create(ErrorCodes.ValidacionInvalida, "El cuerpo JSON debe ser un objeto."),
+                        statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                var seenKeys = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                {
+                    if (!seenKeys.Add(prop.Name))
+                    {
+                        return Results.Json(
+                            ApiErrorEnvelope.Create(
+                                ErrorCodes.ValidacionInvalida,
+                                $"La propiedad JSON '{prop.Name}' está duplicada."),
+                            statusCode: StatusCodes.Status400BadRequest);
+                    }
+                }
+
+                request = doc.RootElement.Deserialize<CrearAvisoManualRequest>(StrictJsonOptions);
             }
             catch (JsonException)
             {

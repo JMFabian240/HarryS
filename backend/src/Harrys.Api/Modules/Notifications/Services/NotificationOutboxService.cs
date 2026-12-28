@@ -92,18 +92,42 @@ public sealed class NotificationOutboxService(
     public async Task<bool> VerificarCapacidadAnonimaAsync(CancellationToken ct = default)
     {
         var options = smtpOptions.Value;
-        var totalDailyLimit = options.Providers.Sum(p => p.DailyLimit);
-        if (totalDailyLimit <= 0)
+        if (options.Providers.Count == 0)
         {
             return false;
         }
 
-        var maxAnon = (totalDailyLimit * options.AnonymousDailyCapPercent) / 100;
         var nowUtc = timeProvider.GetUtcNow();
         var (startWindowUtc, endWindowUtc) = GetPrimaryQuotaDayRangeUtc(options.Providers, nowUtc);
 
-        // PS-34: 40% anonymous cap covers ONLY registration OTP, resends, and corrections
-        // (reserving the remaining 60% for device 2FA codes, password recovery, alerts, and P2).
+        var ownsTx = db.Database.CurrentTransaction is null;
+        await using var tx = ownsTx
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct)
+            : null;
+
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", ct);
+
+        // PR11-W3: Serialize anonymous capacity checks within the quota window to prevent TOCTOU races.
+        var lockKey = $"anon_cap:{startWindowUtc.UtcDateTime:yyyy-MM-ddTHH:mm}";
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))",
+            ct);
+
+        var usableDailyLimit = await ComputeUsableDailyLimitAsync(options.Providers, nowUtc, ct);
+        if (usableDailyLimit <= 0)
+        {
+            if (tx is not null)
+            {
+                await tx.CommitAsync(ct);
+            }
+
+            return false;
+        }
+
+        var maxAnon = (usableDailyLimit * options.AnonymousDailyCapPercent) / 100;
+
+        // PS-34: 40% anonymous cap covers ONLY registration OTP, resends, and corrections.
+        // Never use ILIKE '%OTP%' because it falsely matches authenticated TOTP reset/2FA alerts.
         var otpPattern = $"{EmailTemplateSubjects.RegistroOtpPrefix}%";
 
         var usedAnonToday = await db.EmailOutbox
@@ -112,12 +136,16 @@ public sealed class NotificationOutboxService(
                 e.CreadoEn >= startWindowUtc &&
                 e.CreadoEn < endWindowUtc &&
                 e.Estado != EmailOutboxStates.Expirado &&
-                (EF.Functions.ILike(e.Asunto, otpPattern) ||
-                 EF.Functions.ILike(e.Asunto, "%OTP%")))
+                EF.Functions.ILike(e.Asunto, otpPattern))
             .CountAsync(ct);
 
         if (usedAnonToday < maxAnon)
         {
+            if (tx is not null)
+            {
+                await tx.CommitAsync(ct);
+            }
+
             return true;
         }
 
@@ -128,10 +156,48 @@ public sealed class NotificationOutboxService(
             endWindowUtc,
             AvisoTipos.AlertaCuotaAnon40,
             "Límite diario de correos anónimos alcanzado",
-            $"Los flujos anónimos alcanzaron el {options.AnonymousDailyCapPercent}% ({usedAnonToday}/{maxAnon} de {totalDailyLimit} diarios). Se pausan temporalmente nuevos envíos anónimos para proteger la cuota transaccional.",
+            $"Los flujos anónimos alcanzaron el {options.AnonymousDailyCapPercent}% ({usedAnonToday}/{maxAnon} de {usableDailyLimit} diarios utilizables). Se pausan temporalmente nuevos envíos anónimos para proteger la cuota transaccional.",
             ct);
 
+        if (tx is not null)
+        {
+            await tx.CommitAsync(ct);
+        }
+
         return false;
+    }
+
+    private async Task<int> ComputeUsableDailyLimitAsync(
+        IReadOnlyList<SmtpProviderOptions> providers,
+        DateTimeOffset nowUtc,
+        CancellationToken ct)
+    {
+        var names = providers.Select(p => p.Name).ToList();
+        var usageByName = await db.EmailProveedoresUso
+            .AsNoTracking()
+            .Where(p => names.Contains(p.Proveedor))
+            .ToDictionaryAsync(p => p.Proveedor, StringComparer.Ordinal, ct);
+
+        var usable = 0;
+        foreach (var provider in providers)
+        {
+            var window = QuotaScheduleHelper.ResolveWindow(nowUtc, provider.QuotaReset);
+            usageByName.TryGetValue(provider.Name, out var row);
+
+            var enviadosMes = row is not null && string.Equals(row.MesAnio, window.MesAnio, StringComparison.Ordinal)
+                ? row.EnviadosMes
+                : 0;
+            var monthlyExhausted = (provider.MonthlyLimit.HasValue && enviadosMes >= provider.MonthlyLimit.Value) ||
+                                   (row?.CuotaAgotadaHasta is { } until && until > window.NextDailyResetUtc);
+            var inCooldown = row?.CuotaAgotadaHasta is { } cooldown && cooldown > nowUtc;
+
+            if (!monthlyExhausted && !inCooldown)
+            {
+                usable += provider.DailyLimit;
+            }
+        }
+
+        return usable;
     }
 
     internal static (DateTimeOffset StartUtc, DateTimeOffset EndUtc) GetPrimaryQuotaDayRangeUtc(
@@ -154,7 +220,11 @@ public sealed class NotificationOutboxService(
         string mensaje,
         CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        var ownsTx = db.Database.CurrentTransaction is null;
+        await using var tx = ownsTx
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct)
+            : null;
+
         await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", ct);
 
         // Atomic deduplication per (tipo, windowStart) across concurrent workers without requiring a schema change.
@@ -171,7 +241,11 @@ public sealed class NotificationOutboxService(
 
         if (alreadyExists)
         {
-            await tx.CommitAsync(ct);
+            if (tx is not null)
+            {
+                await tx.CommitAsync(ct);
+            }
+
             return;
         }
 
@@ -181,7 +255,11 @@ public sealed class NotificationOutboxService(
 
         if (adminId <= 0)
         {
-            await tx.CommitAsync(ct);
+            if (tx is not null)
+            {
+                await tx.CommitAsync(ct);
+            }
+
             return;
         }
 
@@ -198,6 +276,9 @@ public sealed class NotificationOutboxService(
         });
 
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        if (tx is not null)
+        {
+            await tx.CommitAsync(ct);
+        }
     }
 }

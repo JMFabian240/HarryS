@@ -15,14 +15,40 @@ public sealed partial class MailKitEmailSender(
 {
     private const int SmtpTimeoutMs = 15_000;
 
-    private static readonly string[] QuotaKeywords =
+    private static readonly string[] RecipientOrMessageErrorIndicators =
     [
-        "limit",
-        "quota",
-        "exceeded",
-        "daily",
-        "monthly",
-        "too many",
+        "4.2.2",
+        "5.2.2",
+        "5.2.3",
+        "5.3.4",
+        "4.5.3",
+        "5.5.3",
+        "mailbox",
+        "recipient",
+        "message size",
+        "size limit",
+        "user unknown",
+        "no such user",
+        "does not exist",
+        "invalid address",
+    ];
+
+    private static readonly string[] AccountQuotaPhrases =
+    [
+        "daily limit",
+        "daily quota",
+        "daily sending",
+        "monthly limit",
+        "monthly quota",
+        "monthly sending",
+        "sending limit",
+        "sending quota",
+        "account quota",
+        "plan limit",
+        "credit",
+        "rate limit exceeded",
+        "too many messages",
+        "quota exceeded",
     ];
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "SMTP quota exhausted for provider {Provider}: {Error}")]
@@ -30,6 +56,12 @@ public sealed partial class MailKitEmailSender(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "SMTP transient failure for provider {Provider}: {Error}")]
     private partial void LogTransientFailure(string provider, string error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "SMTP permanent failure for provider {Provider}: {Error}")]
+    private partial void LogPermanentFailure(string provider, string error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "SMTP disconnect failed after accepted send for provider {Provider}: {Error}")]
+    private partial void LogDisconnectAfterSendFailed(string provider, string error);
 
     public async Task<EmailSendResult> SendAsync(
         SmtpProviderOptions provider,
@@ -45,10 +77,11 @@ public sealed partial class MailKitEmailSender(
         EmailHeaderValidator.EnsureNoCrLf(message.ToEmail, "ToEmail");
         EmailHeaderValidator.EnsureNoCrLf(message.Subject, "Subject");
 
-        if (!environment.IsDevelopment() && !provider.UseStartTls)
+        var allowInsecureLocal = environment.IsDevelopment() || environment.IsEnvironment("Testing");
+        if (!allowInsecureLocal && !provider.UseStartTls)
         {
             throw new InvalidOperationException(
-                $"PS-31: El proveedor SMTP '{provider.Name}' requiere USE_STARTTLS=true fuera de Development.");
+                $"PS-31: El proveedor SMTP '{provider.Name}' requiere USE_STARTTLS=true fuera de Development/Testing.");
         }
 
         using var mimeMessage = new MimeMessage();
@@ -60,7 +93,7 @@ public sealed partial class MailKitEmailSender(
         catch (ParseException ex)
         {
             var sanitized = EmailHeaderValidator.SanitizeErrorWithoutPii(ex.Message, message.ToEmail);
-            LogTransientFailure(provider.Name, sanitized);
+            LogPermanentFailure(provider.Name, sanitized);
             return new EmailSendResult(EmailSendOutcome.PermanentFailure, sanitized);
         }
 
@@ -80,6 +113,7 @@ public sealed partial class MailKitEmailSender(
             ? SecureSocketOptions.StartTls
             : SecureSocketOptions.None;
 
+        var sendAccepted = false;
         try
         {
             await client.ConnectAsync(provider.Host, provider.Port, socketOptions, ct);
@@ -90,21 +124,26 @@ public sealed partial class MailKitEmailSender(
             }
 
             await client.SendAsync(new SendRequest(mimeMessage), ct);
-            await client.DisconnectAsync(quit: true, ct);
-            return new EmailSendResult(EmailSendOutcome.Sent);
+            sendAccepted = true;
         }
         catch (SmtpCommandException ex)
         {
             var sanitized = EmailHeaderValidator.SanitizeErrorWithoutPii(ex.Message, message.ToEmail);
-            var quotaOutcome = ClassifyQuotaOutcome(ex);
-            if (quotaOutcome is not null)
+            var outcome = ClassifySmtpCommandOutcome(ex.StatusCode, ex.Message);
+            if (outcome is EmailSendOutcome.DailyQuotaExhausted or EmailSendOutcome.MonthlyQuotaExhausted)
             {
                 LogQuotaExhausted(provider.Name, sanitized);
-                return new EmailSendResult(quotaOutcome.Value, sanitized);
+            }
+            else if (outcome == EmailSendOutcome.PermanentFailure)
+            {
+                LogPermanentFailure(provider.Name, sanitized);
+            }
+            else
+            {
+                LogTransientFailure(provider.Name, sanitized);
             }
 
-            LogTransientFailure(provider.Name, sanitized);
-            return new EmailSendResult(EmailSendOutcome.TransientFailure, sanitized);
+            return new EmailSendResult(outcome, sanitized);
         }
         catch (Exception ex) when (ex is
             SmtpProtocolException or
@@ -120,29 +159,62 @@ public sealed partial class MailKitEmailSender(
             LogTransientFailure(provider.Name, sanitized);
             return new EmailSendResult(EmailSendOutcome.TransientFailure, sanitized);
         }
-    }
 
-    private static EmailSendOutcome? ClassifyQuotaOutcome(SmtpCommandException ex)
-    {
-        var isMonthly = ex.Message.Contains("monthly", StringComparison.OrdinalIgnoreCase);
-
-        if (ex.StatusCode is SmtpStatusCode.InsufficientStorage || (int)ex.StatusCode == 452)
+        if (sendAccepted)
         {
-            return isMonthly ? EmailSendOutcome.MonthlyQuotaExhausted : EmailSendOutcome.DailyQuotaExhausted;
+            // PR11-W1: Disconnect errors after 250 OK must NOT trigger retries/double-sends.
+            try
+            {
+                await client.DisconnectAsync(quit: true, CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is
+                SmtpCommandException or
+                SmtpProtocolException or
+                ServiceNotConnectedException or
+                IOException or
+                SocketException or
+                TimeoutException)
+            {
+                var sanitized = EmailHeaderValidator.SanitizeErrorWithoutPii(ex.Message, message.ToEmail);
+                LogDisconnectAfterSendFailed(provider.Name, sanitized);
+            }
         }
 
-        var code = (int)ex.StatusCode;
-        if (code is 421 or 535 or 550 or 552 or 554)
+        return new EmailSendResult(EmailSendOutcome.Sent);
+    }
+
+    public static EmailSendOutcome ClassifySmtpCommandOutcome(SmtpStatusCode statusCode, string? message)
+    {
+        var code = (int)statusCode;
+        var text = message ?? string.Empty;
+
+        // PR11-C3: Never disable a shared SMTP relay for per-recipient/per-message errors (mailbox full, size limit, unknown user).
+        foreach (var indicator in RecipientOrMessageErrorIndicators)
         {
-            foreach (var keyword in QuotaKeywords)
+            if (text.Contains(indicator, StringComparison.OrdinalIgnoreCase))
             {
-                if (ex.Message.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                return code is >= 500 and < 600
+                    ? EmailSendOutcome.PermanentFailure
+                    : EmailSendOutcome.TransientFailure;
+            }
+        }
+
+        if (code is 421 or 450 or 451 or 452 or 535 or 550 or 552 or 554)
+        {
+            foreach (var phrase in AccountQuotaPhrases)
+            {
+                if (text.Contains(phrase, StringComparison.OrdinalIgnoreCase))
                 {
-                    return isMonthly ? EmailSendOutcome.MonthlyQuotaExhausted : EmailSendOutcome.DailyQuotaExhausted;
+                    return text.Contains("monthly", StringComparison.OrdinalIgnoreCase)
+                        ? EmailSendOutcome.MonthlyQuotaExhausted
+                        : EmailSendOutcome.DailyQuotaExhausted;
                 }
             }
         }
 
-        return null;
+        // PR11-W5: Non-quota 5xx errors are permanent failures; fail fast so P1/ARCO payloads purge promptly.
+        return code is >= 500 and < 600
+            ? EmailSendOutcome.PermanentFailure
+            : EmailSendOutcome.TransientFailure;
     }
 }

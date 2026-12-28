@@ -51,16 +51,19 @@ public sealed class SmtpProviderOptions
 
 public static class SmtpOptionsValidator
 {
-    public static void ValidateForEnvironment(SmtpOptions options, bool isDevelopment)
+    public static void ValidateForEnvironment(SmtpOptions options, bool allowInsecureLocalSmtp)
     {
         ArgumentNullException.ThrowIfNull(options);
 
         EmailHeaderValidator.EnsureNoCrLf(options.From, "SMTP:From");
         EmailHeaderValidator.EnsureNoCrLf(options.FromName, "SMTP:FromName");
 
-        if (string.IsNullOrWhiteSpace(options.From) || !MailAddress.TryCreate(options.From.Trim(), out _))
+        var trimmedFrom = options.From?.Trim() ?? string.Empty;
+        if (trimmedFrom.Length == 0 ||
+            !MailAddress.TryCreate(trimmedFrom, out var parsedFrom) ||
+            !string.Equals(parsedFrom.Address, trimmedFrom, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("SMTP:From es obligatorio y debe ser un correo válido.");
+            throw new InvalidOperationException("SMTP:From es obligatorio y debe ser una dirección de correo pura válida.");
         }
 
         if (options.P1Reserve < 0)
@@ -135,10 +138,10 @@ public static class SmtpOptionsValidator
                     $"{prefix}:QuotaReset tiene formato inválido ('{provider.QuotaReset}'). Use 'HH:mm UTC' o 'HH:mm America/Mexico_City'.");
             }
 
-            if (!isDevelopment && !provider.UseStartTls)
+            if (!allowInsecureLocalSmtp && !provider.UseStartTls)
             {
                 throw new InvalidOperationException(
-                    $"PS-31: El proveedor SMTP '{provider.Name}' requiere USE_STARTTLS=true fuera de Development.");
+                    $"PS-31: El proveedor SMTP '{provider.Name}' requiere USE_STARTTLS=true fuera de Development/Testing.");
             }
         }
     }

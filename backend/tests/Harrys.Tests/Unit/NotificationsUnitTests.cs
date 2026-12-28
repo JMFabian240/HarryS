@@ -70,10 +70,10 @@ public sealed class NotificationsUnitTests
             ],
         };
 
-        SmtpOptionsValidator.ValidateForEnvironment(options, isDevelopment: true);
+        SmtpOptionsValidator.ValidateForEnvironment(options, allowInsecureLocalSmtp: true);
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            SmtpOptionsValidator.ValidateForEnvironment(options, isDevelopment: false));
+            SmtpOptionsValidator.ValidateForEnvironment(options, allowInsecureLocalSmtp: false));
         Assert.Contains("PS-31", ex.Message, StringComparison.Ordinal);
     }
 
@@ -90,7 +90,7 @@ public sealed class NotificationsUnitTests
         };
 
         Assert.Throws<InvalidOperationException>(() =>
-            SmtpOptionsValidator.ValidateForEnvironment(duplicate, isDevelopment: false));
+            SmtpOptionsValidator.ValidateForEnvironment(duplicate, allowInsecureLocalSmtp: false));
 
         var badMonthly = new SmtpOptions
         {
@@ -101,11 +101,15 @@ public sealed class NotificationsUnitTests
         };
 
         Assert.Throws<InvalidOperationException>(() =>
-            SmtpOptionsValidator.ValidateForEnvironment(badMonthly, isDevelopment: false));
+            SmtpOptionsValidator.ValidateForEnvironment(badMonthly, allowInsecureLocalSmtp: false));
 
         var badFrom = new SmtpOptions { From = "not-an-email" };
         Assert.Throws<InvalidOperationException>(() =>
-            SmtpOptionsValidator.ValidateForEnvironment(badFrom, isDevelopment: true));
+            SmtpOptionsValidator.ValidateForEnvironment(badFrom, allowInsecureLocalSmtp: true));
+
+        var displayFrom = new SmtpOptions { From = "Harry'S <ops@harrys.local>" };
+        Assert.Throws<InvalidOperationException>(() =>
+            SmtpOptionsValidator.ValidateForEnvironment(displayFrom, allowInsecureLocalSmtp: true));
 
         var badQuotaReset = new SmtpOptions
         {
@@ -115,7 +119,7 @@ public sealed class NotificationsUnitTests
             ],
         };
         Assert.Throws<InvalidOperationException>(() =>
-            SmtpOptionsValidator.ValidateForEnvironment(badQuotaReset, isDevelopment: true));
+            SmtpOptionsValidator.ValidateForEnvironment(badQuotaReset, allowInsecureLocalSmtp: true));
     }
 
     [Fact]
@@ -196,7 +200,30 @@ public sealed class NotificationsUnitTests
 
         Assert.True(EmailTemplateSubjects.IsAnonymousFlowSubject("Código de verificación — Harry'S"));
         Assert.False(EmailTemplateSubjects.IsAnonymousFlowSubject("Recuperación de contraseña — Harry'S"));
-        Assert.True(EmailTemplateSubjects.IsAnonymousFlowSubject("Tu OTP temporal"));
+        Assert.False(EmailTemplateSubjects.IsAnonymousFlowSubject("Alerta de seguridad: TOTP reiniciado por CLI"));
+        Assert.False(EmailTemplateSubjects.IsAnonymousFlowSubject("Tu código 2FA OTP"));
         Assert.False(EmailTemplateSubjects.IsAnonymousFlowSubject("Pedido entregado"));
+    }
+
+    [Theory]
+    [InlineData(452, "4.2.2 Mailbox full", EmailSendOutcome.TransientFailure)]
+    [InlineData(452, "4.5.3 Too many recipients", EmailSendOutcome.TransientFailure)]
+    [InlineData(552, "5.2.2 Mailbox quota exceeded", EmailSendOutcome.PermanentFailure)]
+    [InlineData(552, "5.3.4 Message size limit exceeded", EmailSendOutcome.PermanentFailure)]
+    [InlineData(550, "5.1.1 User unknown", EmailSendOutcome.PermanentFailure)]
+    [InlineData(554, "5.7.1 Message rejected by policy", EmailSendOutcome.PermanentFailure)]
+    [InlineData(452, "Daily sending limit exceeded", EmailSendOutcome.DailyQuotaExhausted)]
+    [InlineData(535, "Monthly quota exceeded", EmailSendOutcome.MonthlyQuotaExhausted)]
+    [InlineData(421, "Service temporarily unavailable", EmailSendOutcome.TransientFailure)]
+    public void ClassifySmtpCommandOutcomeDistinguishesQuotaFromPerRecipientErrors(
+        int statusCode,
+        string message,
+        EmailSendOutcome expected)
+    {
+        var actual = Harrys.Api.Infrastructure.Email.MailKitEmailSender.ClassifySmtpCommandOutcome(
+            (MailKit.Net.Smtp.SmtpStatusCode)statusCode,
+            message);
+
+        Assert.Equal(expected, actual);
     }
 }

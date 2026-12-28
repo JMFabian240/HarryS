@@ -404,16 +404,21 @@ public sealed class OutboxConcurrencyAndPolicyTests
             }
 
             // 5. PS-34: Anonymous 40% daily cap (DailyLimit=5 -> maxAnon=2).
-            // Password recovery and non-OTP UsuarioId==null rows MUST NOT consume the 40% anonymous cap.
+            // Password recovery, TOTP alerts, and non-OTP UsuarioId==null rows MUST NOT consume the 40% anonymous cap.
             await using (var db = CreateContext(appCs))
             {
                 var notifier = new NotificationOutboxService(db, failOptions, clock);
                 notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "recover@uaq.mx", "Recuperación de contraseña — Harry'S", "Reset", EmailPriorities.P1));
+                notifier.EncolarCorreo(new EncolarCorreoEntrada(adminId, "admin@harrys.local", "Alerta de seguridad: TOTP reiniciado por CLI", "TOTP reset", EmailPriorities.P1));
                 notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "info@uaq.mx", "Confirmación de venta", "Recibo", EmailPriorities.P2));
                 await db.SaveChangesAsync(ct);
 
-                // Still only 1 OTP row exists today (from flaky test above).
-                Assert.True(await notifier.VerificarCapacidadAnonimaAsync(ct));
+                // Still only 1 registration OTP row exists today (from flaky test above).
+                await using (var outerTx = await db.Database.BeginTransactionAsync(ct))
+                {
+                    Assert.True(await notifier.VerificarCapacidadAnonimaAsync(ct));
+                    await outerTx.CommitAsync(ct);
+                }
 
                 notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "anon2@uaq.mx", "Código de verificación 2", "Body", EmailPriorities.P1));
                 await db.SaveChangesAsync(ct);
@@ -573,21 +578,15 @@ public sealed class OutboxConcurrencyAndPolicyTests
                 .WithWebHostBuilder(builder =>
                 {
                     builder.UseEnvironment("Development");
-                    builder.ConfigureAppConfiguration((_, cfg) =>
-                    {
-                        cfg.AddInMemoryCollection(new Dictionary<string, string?>
-                        {
-                            ["CONNECTION_STRINGS:DEFAULT"] = appCs,
-                            ["SMTP:ENABLE_OUTBOX_WORKER"] = "false",
-                            ["SMTP:PROVIDERS:0:NAME"] = "Mailpit",
-                            ["SMTP:PROVIDERS:0:HOST"] = "localhost",
-                            ["SMTP:PROVIDERS:0:PORT"] = "1025",
-                            ["SMTP:PROVIDERS:0:USE_STARTTLS"] = "false",
-                            ["SMTP:PROVIDERS:0:DAILY_LIMIT"] = "300",
-                            ["SMTP:PROVIDERS:0:MONTHLY_LIMIT"] = "",
-                            ["SMTP:PROVIDERS:0:QUOTA_RESET"] = "00:00 America/Mexico_City",
-                        });
-                    });
+                    builder.UseSetting("CONNECTION_STRINGS:DEFAULT", appCs);
+                    builder.UseSetting("SMTP:ENABLE_OUTBOX_WORKER", "false");
+                    builder.UseSetting("SMTP:PROVIDERS:0:NAME", "Mailpit");
+                    builder.UseSetting("SMTP:PROVIDERS:0:HOST", "localhost");
+                    builder.UseSetting("SMTP:PROVIDERS:0:PORT", "1025");
+                    builder.UseSetting("SMTP:PROVIDERS:0:USE_STARTTLS", "false");
+                    builder.UseSetting("SMTP:PROVIDERS:0:DAILY_LIMIT", "300");
+                    builder.UseSetting("SMTP:PROVIDERS:0:MONTHLY_LIMIT", "");
+                    builder.UseSetting("SMTP:PROVIDERS:0:QUOTA_RESET", "00:00 America/Mexico_City");
                     builder.ConfigureTestServices(services =>
                     {
                         services.AddAuthentication(TestAuthHandler.SchemeName)
@@ -611,7 +610,11 @@ public sealed class OutboxConcurrencyAndPolicyTests
             using var createGlobalRes = await client.SendAsync(createGlobalReq, ct);
             Assert.Equal(HttpStatusCode.Created, createGlobalRes.StatusCode);
             AssertPrivateNoStore(createGlobalRes);
-            var globalAvisoId = JsonDocument.Parse(await createGlobalRes.Content.ReadAsStringAsync(ct)).RootElement.GetProperty("id").GetInt64();
+            long globalAvisoId;
+            using (var createGlobalDoc = JsonDocument.Parse(await createGlobalRes.Content.ReadAsStringAsync(ct)))
+            {
+                globalAvisoId = createGlobalDoc.RootElement.GetProperty("id").GetInt64();
+            }
 
             using var createPersonalReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/avisos")
             {
@@ -624,7 +627,24 @@ public sealed class OutboxConcurrencyAndPolicyTests
             createPersonalReq.Headers.Add("X-Test-UserId", adminId.ToString(System.Globalization.CultureInfo.InvariantCulture));
             using var createPersonalRes = await client.SendAsync(createPersonalReq, ct);
             Assert.Equal(HttpStatusCode.Created, createPersonalRes.StatusCode);
-            var personalAvisoId = JsonDocument.Parse(await createPersonalRes.Content.ReadAsStringAsync(ct)).RootElement.GetProperty("id").GetInt64();
+            long personalAvisoId;
+            using (var createPersonalDoc = JsonDocument.Parse(await createPersonalRes.Content.ReadAsStringAsync(ct)))
+            {
+                personalAvisoId = createPersonalDoc.RootElement.GetProperty("id").GetInt64();
+            }
+
+            // Reject duplicate JSON keys (400).
+            using var dupKeyReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/avisos")
+            {
+                Content = new StringContent(
+                    """{"titulo":"Uno","titulo":"Dos","mensaje":"Texto","es_global":true}""",
+                    Encoding.UTF8,
+                    "application/json"),
+            };
+            dupKeyReq.Headers.Add("X-Test-Role", "ADMIN");
+            dupKeyReq.Headers.Add("X-Test-UserId", adminId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            using var dupKeyRes = await client.SendAsync(dupKeyReq, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, dupKeyRes.StatusCode);
 
             // Reject extra properties (additionalProperties: false) & nonexistent user & client role.
             using var extraPropReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/avisos")
@@ -756,7 +776,17 @@ public sealed class OutboxConcurrencyAndPolicyTests
             Assert.Contains("[email-redactado]", item.GetProperty("ultimo_error").GetString(), StringComparison.Ordinal);
             var prov = outboxDoc.RootElement.GetProperty("proveedores")[0];
             Assert.Equal("Mailpit", prov.GetProperty("proveedor").GetString());
-            Assert.Equal(9000, prov.GetProperty("limite_mensual").GetInt32());
+            var expectedMonthLimit = 300 * DateTime.DaysInMonth(
+                Harrys.Api.Common.Time.ZonaHorariaMx.HoyMx(TimeProvider.System).Year,
+                Harrys.Api.Common.Time.ZonaHorariaMx.HoyMx(TimeProvider.System).Month);
+            Assert.Equal(expectedMonthLimit, prov.GetProperty("limite_mensual").GetInt32());
+
+            // PR11-W4: Huge page must return 400 (no int overflow -> 500).
+            using var overflowReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/avisos/outbox?page=21474838&page_size=100");
+            overflowReq.Headers.Add("X-Test-Role", "ADMIN");
+            overflowReq.Headers.Add("X-Test-UserId", adminId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            using var overflowRes = await client.SendAsync(overflowReq, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, overflowRes.StatusCode);
 
             // Bad query param returns 400.
             using var badQueryReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/avisos/outbox?estado=NO_EXISTE");
@@ -866,14 +896,44 @@ public sealed class OutboxConcurrencyAndPolicyTests
 
     private static (string OwnerCs, string AppCs) LoadConnectionStrings()
     {
-        var ownerCs = Environment.GetEnvironmentVariable("CONNECTION_STRINGS__MIGRATIONS");
-        var appCs = Environment.GetEnvironmentVariable("CONNECTION_STRINGS__DEFAULT");
-        if (string.IsNullOrWhiteSpace(ownerCs) || string.IsNullOrWhiteSpace(appCs))
+        var env = new Dictionary<string, string>(StringComparer.Ordinal);
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
         {
-            throw new InvalidOperationException(
-                "Both CONNECTION_STRINGS__MIGRATIONS and CONNECTION_STRINGS__DEFAULT must be configured for OutboxConcurrencyAndPolicyTests.");
+            var candidate = Path.Combine(dir.FullName, ".env");
+            if (File.Exists(candidate))
+            {
+                foreach (var line in File.ReadAllLines(candidate))
+                {
+                    var trimmed = line.Trim();
+                    if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith('#'))
+                    {
+                        continue;
+                    }
+
+                    var eq = trimmed.IndexOf('=', StringComparison.Ordinal);
+                    if (eq > 0)
+                    {
+                        env[trimmed[..eq].Trim()] = trimmed[(eq + 1)..].Trim().Trim('"');
+                    }
+                }
+
+                break;
+            }
+
+            dir = dir.Parent;
         }
 
-        return (ownerCs, appCs);
+        var host = Environment.GetEnvironmentVariable("TEST_PG_HOST") ?? "127.0.0.1";
+        var port = Environment.GetEnvironmentVariable("TEST_PG_PORT") ?? "5433";
+        var db = Environment.GetEnvironmentVariable("POSTGRES_DB") ?? env["POSTGRES_DB"];
+        var ownerPass = Environment.GetEnvironmentVariable("HARRYS_OWNER_PASSWORD") ?? env["HARRYS_OWNER_PASSWORD"];
+        var appPass = Environment.GetEnvironmentVariable("HARRYS_APP_PASSWORD") ?? env["HARRYS_APP_PASSWORD"];
+
+        return (
+            Environment.GetEnvironmentVariable("CONNECTION_STRINGS__MIGRATIONS")
+                ?? $"Host={host};Port={port};Database={db};Username=harrys_owner;Password={ownerPass}",
+            Environment.GetEnvironmentVariable("CONNECTION_STRINGS__DEFAULT")
+                ?? $"Host={host};Port={port};Database={db};Username=harrys_app;Password={appPass}");
     }
 }
