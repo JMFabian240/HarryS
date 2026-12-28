@@ -17,10 +17,20 @@ public sealed class SessionAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    ISesionService sesionService)
+    ISesionService sesionService,
+    IOptions<AuthOptions> authOptions)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "HarrysSession";
+    internal const string PendingSlideSessionItemKey = "Harrys.Auth.PendingSlideSession";
+
+    private static readonly HashSet<string> MutatingMethods = new(StringComparer.OrdinalIgnoreCase)
+    {
+        HttpMethods.Post,
+        HttpMethods.Put,
+        HttpMethods.Patch,
+        HttpMethods.Delete,
+    };
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -30,16 +40,33 @@ public sealed class SessionAuthenticationHandler(
             return AuthenticateResult.NoResult();
         }
 
-        if (!Request.Cookies.TryGetValue(AuthCookieNames.Session, out var rawToken) ||
+        var cookieName = AuthCookieNames.ResolveSession(authOptions.Value.CookieSecure);
+        if (!Request.Cookies.TryGetValue(cookieName, out var rawToken) ||
             string.IsNullOrWhiteSpace(rawToken))
         {
             return AuthenticateResult.NoResult();
         }
 
-        var validated = await sesionService.ValidateAndSlideSessionAsync(rawToken, Context.RequestAborted);
+        if (rawToken.Length is < 16 or > 256)
+        {
+            return AuthenticateResult.Fail("Sesión inválida o expirada.");
+        }
+
+        var deferSlideForCsrf = MutatingMethods.Contains(Request.Method) &&
+            Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase);
+
+        var validated = await sesionService.ValidateSessionAsync(
+            rawToken,
+            allowSlide: !deferSlideForCsrf,
+            Context.RequestAborted);
         if (validated is null)
         {
             return AuthenticateResult.Fail("Sesión inválida o expirada.");
+        }
+
+        if (deferSlideForCsrf)
+        {
+            Context.Items[PendingSlideSessionItemKey] = validated;
         }
 
         var claims = new[]

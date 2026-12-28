@@ -19,7 +19,7 @@ public sealed class AuthCookieService(IOptions<AuthOptions> options) : IAuthCook
         ArgumentException.ThrowIfNullOrEmpty(rawToken);
 
         response.Cookies.Append(
-            AuthCookieNames.Session,
+            AuthCookieNames.ResolveSession(options.Value.CookieSecure),
             rawToken,
             BuildOptions(SameSiteMode.Lax, expiresAt));
     }
@@ -27,7 +27,7 @@ public sealed class AuthCookieService(IOptions<AuthOptions> options) : IAuthCook
     public void DeleteSessionCookie(HttpResponse response)
     {
         ArgumentNullException.ThrowIfNull(response);
-        response.Cookies.Delete(AuthCookieNames.Session, BuildOptions(SameSiteMode.Lax, expiresAt: null));
+        response.Cookies.Delete(AuthCookieNames.ResolveSession(options.Value.CookieSecure), BuildOptions(SameSiteMode.Lax, expiresAt: null));
     }
 
     public void AppendTwoFactorCookie(HttpResponse response, string rawToken, DateTimeOffset expiresAt)
@@ -36,7 +36,7 @@ public sealed class AuthCookieService(IOptions<AuthOptions> options) : IAuthCook
         ArgumentException.ThrowIfNullOrEmpty(rawToken);
 
         response.Cookies.Append(
-            AuthCookieNames.SecondFactor,
+            AuthCookieNames.ResolveSecondFactor(options.Value.CookieSecure),
             rawToken,
             BuildOptions(SameSiteMode.Strict, expiresAt));
     }
@@ -44,7 +44,7 @@ public sealed class AuthCookieService(IOptions<AuthOptions> options) : IAuthCook
     public void DeleteTwoFactorCookie(HttpResponse response)
     {
         ArgumentNullException.ThrowIfNull(response);
-        response.Cookies.Delete(AuthCookieNames.SecondFactor, BuildOptions(SameSiteMode.Strict, expiresAt: null));
+        response.Cookies.Delete(AuthCookieNames.ResolveSecondFactor(options.Value.CookieSecure), BuildOptions(SameSiteMode.Strict, expiresAt: null));
     }
 
     public void AppendDeviceCookie(HttpResponse response, string rawToken, DateTimeOffset expiresAt)
@@ -53,7 +53,7 @@ public sealed class AuthCookieService(IOptions<AuthOptions> options) : IAuthCook
         ArgumentException.ThrowIfNullOrEmpty(rawToken);
 
         response.Cookies.Append(
-            AuthCookieNames.Device,
+            AuthCookieNames.ResolveDevice(options.Value.CookieSecure),
             rawToken,
             BuildOptions(SameSiteMode.Lax, expiresAt));
     }
@@ -61,7 +61,7 @@ public sealed class AuthCookieService(IOptions<AuthOptions> options) : IAuthCook
     public void DeleteDeviceCookie(HttpResponse response)
     {
         ArgumentNullException.ThrowIfNull(response);
-        response.Cookies.Delete(AuthCookieNames.Device, BuildOptions(SameSiteMode.Lax, expiresAt: null));
+        response.Cookies.Delete(AuthCookieNames.ResolveDevice(options.Value.CookieSecure), BuildOptions(SameSiteMode.Lax, expiresAt: null));
     }
 
     private CookieOptions BuildOptions(SameSiteMode sameSite, DateTimeOffset? expiresAt) => new()

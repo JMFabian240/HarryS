@@ -28,6 +28,6 @@ USER app
 
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD wget -qO- http://127.0.0.1:8080/api/v1/health || exit 1
+    CMD h=$(printf '%s' "${AllowedHosts:-127.0.0.1}" | tr ';' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' | head -n 1); case "$h" in ''|'*') h='127.0.0.1';; '*.'*) h="health.${h#*.}";; esac; wget -qO- --header="Host: $h" http://127.0.0.1:8080/api/v1/health >/dev/null || exit 1
 
 ENTRYPOINT ["dotnet", "Harrys.Api.dll"]

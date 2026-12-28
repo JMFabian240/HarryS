@@ -13,14 +13,14 @@ public static class AuthServiceCollectionExtensions
         this IServiceCollection services,
         IConfiguration configuration,
         AuthOptions authOptions,
-        bool isProduction)
+        bool requireStrictEnvironment)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(authOptions);
 
         services.Configure<AuthOptions>(opts => AuthOptionsBinder.Apply(configuration, opts));
-        services.AddHarrysDataProtection(authOptions, isProduction);
+        services.AddHarrysDataProtection(authOptions, requireStrictEnvironment);
 
         services.AddSingleton<ILookupClient>(_ => new LookupClient(new LookupClientOptions
         {
@@ -64,11 +64,11 @@ public static class AuthServiceCollectionExtensions
         services.AddAntiforgery(options =>
         {
             options.HeaderName = "X-CSRF-TOKEN";
-            options.Cookie.Name = AuthCookieNames.Antiforgery;
+            options.Cookie.Name = AuthCookieNames.ResolveAntiforgery(authOptions.CookieSecure);
             options.Cookie.HttpOnly = true;
             options.Cookie.SecurePolicy = authOptions.CookieSecure
                 ? CookieSecurePolicy.Always
-                : CookieSecurePolicy.SameAsRequest;
+                : CookieSecurePolicy.None;
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.Cookie.Path = "/";
             options.Cookie.Domain = null;

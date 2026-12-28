@@ -12,13 +12,30 @@ public static class DataProtectionExtensions
     public static IDataProtectionBuilder AddHarrysDataProtection(
         this IServiceCollection services,
         AuthOptions authOptions,
-        bool isProduction)
+        bool requireStrictEnvironment)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(authOptions);
 
-        var keysPath = ResolveKeysDirectory(authOptions.KeysRoot, isProduction);
+        var keysPath = ResolveKeysDirectory(authOptions.KeysRoot, requireStrictEnvironment);
         Directory.CreateDirectory(keysPath);
+        if (!OperatingSystem.IsWindows())
+        {
+            const UnixFileMode ownerOnly =
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            try
+            {
+                File.SetUnixFileMode(keysPath, ownerOnly);
+            }
+            catch (UnauthorizedAccessException) when (!requireStrictEnvironment)
+            {
+                keysPath = Path.Combine(
+                    Path.GetTempPath(),
+                    $"harrys-dp-keys-{GetSanitizedTempSuffix()}-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(keysPath);
+                File.SetUnixFileMode(keysPath, ownerOnly);
+            }
+        }
 
         var dpBuilder = services
             .AddDataProtection()
@@ -32,6 +49,13 @@ public static class DataProtectionExtensions
             var certificate = X509CertificateLoader.LoadPkcs12FromFile(
                 authOptions.DataProtectionCertPath,
                 certPassword);
+            if (!certificate.HasPrivateKey)
+            {
+                certificate.Dispose();
+                throw new InvalidOperationException(
+                    "PS-45 violation: Data Protection certificate must include a private key.");
+            }
+
             try
             {
                 dpBuilder.ProtectKeysWithCertificate(certificate);
@@ -46,11 +70,11 @@ public static class DataProtectionExtensions
         return dpBuilder;
     }
 
-    private static string ResolveKeysDirectory(string? configuredKeysRoot, bool isProduction)
+    private static string ResolveKeysDirectory(string? configuredKeysRoot, bool requireStrictEnvironment)
     {
         if (!string.IsNullOrWhiteSpace(configuredKeysRoot))
         {
-            if (isProduction)
+            if (requireStrictEnvironment)
             {
                 return configuredKeysRoot;
             }
@@ -70,6 +94,21 @@ public static class DataProtectionExtensions
             }
         }
 
-        return Path.Combine(Path.GetTempPath(), "harrys-dp-keys");
+        return Path.Combine(Path.GetTempPath(), $"harrys-dp-keys-{GetSanitizedTempSuffix()}");
+    }
+
+    private static string GetSanitizedTempSuffix()
+    {
+        var raw = Environment.UserName;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return "default";
+        }
+
+        var chars = raw
+            .Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
+            .Take(32)
+            .ToArray();
+        return chars.Length > 0 ? new string(chars) : "default";
     }
 }

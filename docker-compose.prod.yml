@@ -1,10 +1,17 @@
 # Harry'S - production topology (3 hardened containers: nginx, api, postgres).
 name: harrys-prod
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
@@ -27,6 +34,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *default-logging
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -41,6 +49,29 @@ services:
       APP__MEDIA_ROOT: /app/media
       APP__KEYS_ROOT: /app/keys
       AUTH__COOKIE_SECURE: "true"
+      AllowedHosts: ${AllowedHosts:?set AllowedHosts}
+      NETWORK__TRUSTED_PROXIES: ${NETWORK__TRUSTED_PROXIES:-172.28.0.10}
+      CONNECTION_STRINGS__DEFAULT_FILE: /run/secrets/connection_string_default
+      SMTP__FROM: ${SMTP__FROM:?set SMTP__FROM}
+      SMTP__FROM_NAME: ${SMTP__FROM_NAME:-Harry'S}
+      SMTP__P1_RESERVE: ${SMTP__P1_RESERVE:-40}
+      SMTP__PROVIDERS__0__NAME: ${SMTP__PROVIDERS__0__NAME:?set SMTP__PROVIDERS__0__NAME}
+      SMTP__PROVIDERS__0__HOST: ${SMTP__PROVIDERS__0__HOST:?set SMTP__PROVIDERS__0__HOST}
+      SMTP__PROVIDERS__0__PORT: ${SMTP__PROVIDERS__0__PORT:-587}
+      SMTP__PROVIDERS__0__USE_STARTTLS: "true"
+      SMTP__PROVIDERS__0__USER: ${SMTP__PROVIDERS__0__USER:?set SMTP__PROVIDERS__0__USER}
+      SMTP__PROVIDERS__0__PASS_FILE: /run/secrets/smtp_provider_0_pass
+      SMTP__PROVIDERS__0__DAILY_LIMIT: ${SMTP__PROVIDERS__0__DAILY_LIMIT:-300}
+      SMTP__PROVIDERS__0__QUOTA_RESET: ${SMTP__PROVIDERS__0__QUOTA_RESET:-00:00 UTC}
+      DATA_PROTECTION__CERT_PATH: /run/secrets/data_protection_cert
+      DATA_PROTECTION__CERT_PASSWORD_FILE: /run/secrets/data_protection_cert_password
+      SECURITY__EVENT_HMAC_KEY_FILE: /run/secrets/security_event_hmac_key
+    secrets:
+      - connection_string_default
+      - smtp_provider_0_pass
+      - data_protection_cert
+      - data_protection_cert_password
+      - security_event_hmac_key
     volumes:
       - media_prod:/app/media
       - keys_prod:/app/keys
@@ -55,6 +86,7 @@ services:
       context: .
       dockerfile: nginx/Dockerfile
     restart: unless-stopped
+    logging: *default-logging
     security_opt:
       - no-new-privileges:true
     ports:
@@ -65,11 +97,15 @@ services:
     depends_on:
       - api
     networks:
-      - harrys_net
+      harrys_net:
+        ipv4_address: ${NGINX_PROXY_IP:-172.28.0.10}
 
 networks:
   harrys_net:
     driver: bridge
+    ipam:
+      config:
+        - subnet: ${HARRYS_NET_SUBNET:-172.28.0.0/24}
 
 volumes:
   pgdata_prod:
@@ -79,3 +115,13 @@ volumes:
 secrets:
   postgres_password:
     file: ./secrets/postgres_password.txt
+  connection_string_default:
+    file: ./secrets/connection_string_default.txt
+  smtp_provider_0_pass:
+    file: ./secrets/smtp_provider_0_pass.txt
+  data_protection_cert:
+    file: ./secrets/data_protection.pfx
+  data_protection_cert_password:
+    file: ./secrets/data_protection_cert_password.txt
+  security_event_hmac_key:
+    file: ./secrets/security_event_hmac_key.txt

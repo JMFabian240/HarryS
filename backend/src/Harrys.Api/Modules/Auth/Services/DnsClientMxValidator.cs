@@ -12,11 +12,11 @@ public sealed partial class DnsClientMxValidator(
     ILookupClient lookupClient,
     ILogger<DnsClientMxValidator> logger) : IDnsMxValidator
 {
-    private static readonly IdnMapping Idn = new();
+    private static readonly IdnMapping Idn = new() { UseStd3AsciiRules = true };
     private static readonly TimeSpan TotalLookupBudget = TimeSpan.FromSeconds(4);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "DNS lookup failed for email domain validation")]
-    private static partial void LogDnsFailure(ILogger logger, Exception exception);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "DNS lookup failed for email domain validation ({ErrorType})")]
+    private static partial void LogDnsFailure(ILogger logger, string errorType);
 
     public async Task<bool> HasValidMailDomainAsync(string? email, CancellationToken ct = default)
     {
@@ -69,14 +69,19 @@ public sealed partial class DnsClientMxValidator(
         {
             throw;
         }
+        catch (ArgumentException ex)
+        {
+            LogDnsFailure(logger, ex.GetType().Name);
+            return false;
+        }
         catch (DnsResponseException ex)
         {
-            LogDnsFailure(logger, ex);
+            LogDnsFailure(logger, ex.GetType().Name);
             return false;
         }
         catch (OperationCanceledException ex)
         {
-            LogDnsFailure(logger, ex);
+            LogDnsFailure(logger, ex.GetType().Name);
             return false;
         }
     }
@@ -100,14 +105,28 @@ public sealed partial class DnsClientMxValidator(
             return null;
         }
 
-        var atIndex = trimmed.LastIndexOf('@');
-        if (atIndex <= 0 || atIndex == trimmed.Length - 1)
+        var atIndex = trimmed.IndexOf('@');
+        if (atIndex <= 0 || atIndex == trimmed.Length - 1 || trimmed.LastIndexOf('@') != atIndex)
         {
             return null;
         }
 
-        var rawDomain = trimmed[(atIndex + 1)..].Trim().TrimEnd('.');
+        var rawDomain = trimmed[(atIndex + 1)..].Trim();
+        if (rawDomain.Contains("..", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        if (rawDomain.EndsWith('.'))
+        {
+            rawDomain = rawDomain[..^1];
+        }
+
         if (rawDomain.Length is 0 or > 253 ||
+            rawDomain.Any(char.IsWhiteSpace) ||
+            rawDomain.StartsWith('.') ||
+            rawDomain.StartsWith('[') ||
+            rawDomain.EndsWith(']') ||
             !rawDomain.Contains('.', StringComparison.Ordinal) ||
             string.Equals(rawDomain, "localhost", StringComparison.OrdinalIgnoreCase) ||
             rawDomain.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase) ||
@@ -118,7 +137,37 @@ public sealed partial class DnsClientMxValidator(
 
         try
         {
-            return Idn.GetAscii(rawDomain).ToLowerInvariant();
+            var ascii = Idn.GetAscii(rawDomain).ToLowerInvariant();
+            if (ascii.Length is 0 or > 253 || IPAddress.TryParse(ascii, out _))
+            {
+                return null;
+            }
+
+            var labels = ascii.Split('.');
+            if (labels.Length < 2)
+            {
+                return null;
+            }
+
+            foreach (var label in labels)
+            {
+                if (label.Length is 0 or > 63 ||
+                    label.StartsWith('-') ||
+                    label.EndsWith('-'))
+                {
+                    return null;
+                }
+
+                foreach (var ch in label)
+                {
+                    if (!char.IsAsciiLetterLower(ch) && !char.IsAsciiDigit(ch) && ch != '-')
+                    {
+                        return null;
+                    }
+                }
+            }
+
+            return ascii;
         }
         catch (ArgumentException)
         {

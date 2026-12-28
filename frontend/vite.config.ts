@@ -17,11 +17,11 @@ export default defineConfig({
     proxy: {
       '/api/v1': {
         target: apiProxyTarget,
-        changeOrigin: true,
+        changeOrigin: false,
       },
       '/media': {
         target: apiProxyTarget,
-        changeOrigin: true,
+        changeOrigin: false,
       },
     },
   },

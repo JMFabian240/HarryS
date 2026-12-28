@@ -18,26 +18,11 @@ public sealed class UnrestrictedSessionAuthorizationHandler : AuthorizationHandl
             return Task.CompletedTask;
         }
 
-        // Test headers or legacy principals without the claim default to unrestricted unless explicitly restricted.
-        var mustChangePassword = string.Equals(
-            context.User.FindFirst(HarrysClaimTypes.DebeCambiarPassword)?.Value,
-            "true",
-            StringComparison.OrdinalIgnoreCase);
-
-        if (context.User.IsInRole("ADMIN"))
+        // Fail-closed per S-26, PS-39, and PS-14: missing or unexpected claim values deny access.
+        var restrictionCode = context.User.GetSessionRestrictionErrorCode();
+        if (restrictionCode is not null)
         {
-            var totpClaim = context.User.FindFirst(HarrysClaimTypes.TotpActivo)?.Value;
-            var missingTotp = string.Equals(totpClaim, "false", StringComparison.OrdinalIgnoreCase);
-            if (missingTotp)
-            {
-                context.Fail(new AuthorizationFailureReason(this, ErrorCodes.TotpRequerido));
-                return Task.CompletedTask;
-            }
-        }
-
-        if (mustChangePassword)
-        {
-            context.Fail(new AuthorizationFailureReason(this, ErrorCodes.CambioPasswordRequerido));
+            context.Fail(new AuthorizationFailureReason(this, restrictionCode));
             return Task.CompletedTask;
         }
 

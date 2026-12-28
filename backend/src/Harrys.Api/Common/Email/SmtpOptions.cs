@@ -234,6 +234,22 @@ public static class SmtpOptionsBinder
         var providers = new List<SmtpProviderOptions>(ordered.Count);
         foreach (var child in ordered)
         {
+            var rawPass = NormalizeOptionalString(GetString(child, "PASS", "Pass"));
+            if (rawPass is null)
+            {
+                var passFile = NormalizeOptionalString(GetString(child, "PASS_FILE", "PassFile"));
+                if (passFile is not null)
+                {
+                    if (!File.Exists(passFile))
+                    {
+                        throw new InvalidOperationException(
+                            $"PS-30 violation: SMTP provider '{(GetString(child, "NAME", "Name") ?? child.Key).Trim()}' PASS_FILE '{passFile}' does not exist.");
+                    }
+
+                    rawPass = NormalizeOptionalString(File.ReadAllText(passFile).TrimEnd('\r', '\n'));
+                }
+            }
+
             var provider = new SmtpProviderOptions
             {
                 Name = (GetString(child, "NAME", "Name") ?? string.Empty).Trim(),
@@ -241,7 +257,7 @@ public static class SmtpOptionsBinder
                 Port = GetInt(child, "PORT", "Port") ?? 587,
                 UseStartTls = GetBool(child, "USE_STARTTLS", "UseStartTls") ?? true,
                 User = NormalizeOptionalString(GetString(child, "USER", "User")),
-                Pass = NormalizeOptionalString(GetString(child, "PASS", "Pass")),
+                Pass = rawPass,
                 DailyLimit = GetInt(child, "DAILY_LIMIT", "DailyLimit") ?? 300,
                 MonthlyLimit = GetNullableInt(child, "MONTHLY_LIMIT", "MonthlyLimit"),
                 QuotaReset = NormalizeOptionalString(GetString(child, "QUOTA_RESET", "QuotaReset")) ?? "00:00 UTC",

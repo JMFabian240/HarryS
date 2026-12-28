@@ -31,9 +31,10 @@ public static class PasswordPolicyValidator
                 $"La contraseña debe tener entre {minLength} y {MaxLength} caracteres.");
         }
 
+        var trimmedPassword = password.Trim();
         var trimmedUsername = username?.Trim();
         if (!string.IsNullOrEmpty(trimmedUsername) &&
-            string.Equals(password, trimmedUsername, StringComparison.OrdinalIgnoreCase))
+            string.Equals(trimmedPassword, trimmedUsername, StringComparison.OrdinalIgnoreCase))
         {
             return PasswordValidationResult.Fail(
                 "La contraseña no puede ser igual al nombre de usuario.");
@@ -41,7 +42,7 @@ public static class PasswordPolicyValidator
 
         var trimmedEmail = email?.Trim();
         if (!string.IsNullOrEmpty(trimmedEmail) &&
-            string.Equals(password, trimmedEmail, StringComparison.OrdinalIgnoreCase))
+            string.Equals(trimmedPassword, trimmedEmail, StringComparison.OrdinalIgnoreCase))
         {
             return PasswordValidationResult.Fail(
                 "La contraseña no puede ser igual al correo electrónico.");
