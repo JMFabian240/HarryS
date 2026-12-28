@@ -275,6 +275,12 @@ public static class AuthOptionsValidator
                 "PS-01 violation: AUTH__COOKIE_SECURE must be true in non-Development/Testing environments.");
         }
 
+        if (options.AllowedOrigins.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "PS-15 violation: AUTH__ALLOWED_ORIGINS must be empty in non-Development/Testing environments (same-origin behind Nginx).");
+        }
+
         if (proxyIps.Count == 0 && proxyNetworks.Count == 0)
         {
             throw new InvalidOperationException(

@@ -26,6 +26,28 @@ public static class ConnectionStringHelper
             }
         }
 
+        var fileCandidates = new[]
+        {
+            configuration["CONNECTION_STRINGS:DEFAULT_FILE"],
+            configuration["CONNECTION_STRINGS__DEFAULT_FILE"],
+        };
+
+        foreach (var filePath in fileCandidates)
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+            {
+                continue;
+            }
+
+            if (!File.Exists(filePath))
+            {
+                throw new InvalidOperationException(
+                    $"PS-30 violation: CONNECTION_STRINGS__DEFAULT_FILE '{filePath}' does not exist.");
+            }
+
+            return File.ReadAllText(filePath).TrimEnd('\r', '\n');
+        }
+
         return string.Empty;
     }
 

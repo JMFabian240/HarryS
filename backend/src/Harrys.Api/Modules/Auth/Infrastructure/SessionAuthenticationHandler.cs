@@ -22,6 +22,15 @@ public sealed class SessionAuthenticationHandler(
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "HarrysSession";
+    internal const string PendingSlideSessionItemKey = "Harrys.Auth.PendingSlideSession";
+
+    private static readonly HashSet<string> MutatingMethods = new(StringComparer.OrdinalIgnoreCase)
+    {
+        HttpMethods.Post,
+        HttpMethods.Put,
+        HttpMethods.Patch,
+        HttpMethods.Delete,
+    };
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -43,10 +52,21 @@ public sealed class SessionAuthenticationHandler(
             return AuthenticateResult.Fail("Sesión inválida o expirada.");
         }
 
-        var validated = await sesionService.ValidateAndSlideSessionAsync(rawToken, Context.RequestAborted);
+        var deferSlideForCsrf = MutatingMethods.Contains(Request.Method) &&
+            Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase);
+
+        var validated = await sesionService.ValidateSessionAsync(
+            rawToken,
+            allowSlide: !deferSlideForCsrf,
+            Context.RequestAborted);
         if (validated is null)
         {
             return AuthenticateResult.Fail("Sesión inválida o expirada.");
+        }
+
+        if (deferSlideForCsrf)
+        {
+            Context.Items[PendingSlideSessionItemKey] = validated;
         }
 
         var claims = new[]

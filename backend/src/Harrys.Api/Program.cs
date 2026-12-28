@@ -52,6 +52,12 @@ if (!isCliCommand)
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
         options.ForwardLimit = 1;
         var (proxyAddresses, proxyNetworks) = AuthOptionsBinder.ParseTrustedProxies(authOptions.TrustedProxies);
+        if (requireStrictEnvironment || proxyAddresses.Count > 0 || proxyNetworks.Count > 0)
+        {
+            options.KnownProxies.Clear();
+            options.KnownIPNetworks.Clear();
+        }
+
         foreach (var proxyIp in proxyAddresses)
         {
             options.KnownProxies.Add(proxyIp);

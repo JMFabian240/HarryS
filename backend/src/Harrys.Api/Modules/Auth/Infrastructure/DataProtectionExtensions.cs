@@ -21,9 +21,20 @@ public static class DataProtectionExtensions
         Directory.CreateDirectory(keysPath);
         if (!OperatingSystem.IsWindows())
         {
-            File.SetUnixFileMode(
-                keysPath,
-                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            const UnixFileMode ownerOnly =
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            try
+            {
+                File.SetUnixFileMode(keysPath, ownerOnly);
+            }
+            catch (UnauthorizedAccessException) when (!requireStrictEnvironment)
+            {
+                keysPath = Path.Combine(
+                    Path.GetTempPath(),
+                    $"harrys-dp-keys-{GetSanitizedTempSuffix()}-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(keysPath);
+                File.SetUnixFileMode(keysPath, ownerOnly);
+            }
         }
 
         var dpBuilder = services
@@ -83,6 +94,21 @@ public static class DataProtectionExtensions
             }
         }
 
-        return Path.Combine(Path.GetTempPath(), "harrys-dp-keys");
+        return Path.Combine(Path.GetTempPath(), $"harrys-dp-keys-{GetSanitizedTempSuffix()}");
+    }
+
+    private static string GetSanitizedTempSuffix()
+    {
+        var raw = Environment.UserName;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return "default";
+        }
+
+        var chars = raw
+            .Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
+            .Take(32)
+            .ToArray();
+        return chars.Length > 0 ? new string(chars) : "default";
     }
 }

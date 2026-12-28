@@ -1,6 +1,10 @@
+using System.Security.Cryptography;
 using Harrys.Api.Common.Errors;
 using Harrys.Api.Modules.Auth.Models;
+using Harrys.Api.Modules.Auth.Services;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 
 namespace Harrys.Api.Modules.Auth.Infrastructure;
@@ -9,8 +13,12 @@ namespace Harrys.Api.Modules.Auth.Infrastructure;
 /// Enforces strict <c>Origin</c> / <c>Sec-Fetch-Site</c> checks on all mutating <c>/api/*</c> requests
 /// BEFORE authentication and rate limiting (PS-15).
 /// </summary>
-public sealed class OriginCheckMiddleware(RequestDelegate next)
+public sealed class OriginCheckMiddleware(
+    RequestDelegate next,
+    IDataProtectionProvider dataProtectionProvider)
 {
+    private const string AntiforgeryPurpose = "Microsoft.AspNetCore.Antiforgery.AntiforgeryToken.v1";
+
     private static readonly HashSet<string> MutatingMethods = new(StringComparer.OrdinalIgnoreCase)
     {
         HttpMethods.Post,
@@ -18,6 +26,9 @@ public sealed class OriginCheckMiddleware(RequestDelegate next)
         HttpMethods.Patch,
         HttpMethods.Delete,
     };
+
+    private readonly IDataProtector _antiforgeryProtector =
+        dataProtectionProvider.CreateProtector(AntiforgeryPurpose);
 
     public async Task InvokeAsync(HttpContext context, IOptions<AuthOptions> authOptions)
     {
@@ -40,19 +51,19 @@ public sealed class OriginCheckMiddleware(RequestDelegate next)
             return;
         }
 
-        // Fast-reject mutating route requests missing CSRF header or cookie BEFORE authentication
-        // so forged requests cannot trigger PostgreSQL session lookups or slide expira_en (PS-15).
-        // Full cryptographic antiforgery validation remains in CsrfAndOriginMiddleware after UseAuthentication().
+        // Fast-reject mutating route requests with missing, duplicated, or non-authentic CSRF header/cookie
+        // BEFORE authentication so forged requests cannot trigger PostgreSQL session lookups (PS-15).
+        // Full token-pair & user-binding validation remains in CsrfAndOriginMiddleware after UseAuthentication().
         if (context.GetEndpoint() is RouteEndpoint)
         {
-            var hasHeader = context.Request.Headers.TryGetValue("X-CSRF-TOKEN", out var csrfHeader) &&
-                csrfHeader.Count > 0 &&
-                !string.IsNullOrWhiteSpace(csrfHeader[0]);
+            var hasValidHeader = context.Request.Headers.TryGetValue("X-CSRF-TOKEN", out var csrfHeader) &&
+                csrfHeader.Count == 1 &&
+                IsProtectedAntiforgeryPayload(csrfHeader[0]);
             var csrfCookieName = AuthCookieNames.ResolveAntiforgery(authOptions.Value.CookieSecure);
-            var hasCookie = context.Request.Cookies.TryGetValue(csrfCookieName, out var csrfCookie) &&
-                !string.IsNullOrWhiteSpace(csrfCookie);
+            var hasValidCookie = context.Request.Cookies.TryGetValue(csrfCookieName, out var csrfCookie) &&
+                IsProtectedAntiforgeryPayload(csrfCookie);
 
-            if (!hasHeader || !hasCookie)
+            if (!hasValidHeader || !hasValidCookie)
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 await context.Response.WriteAsJsonAsync(
@@ -63,6 +74,25 @@ public sealed class OriginCheckMiddleware(RequestDelegate next)
         }
 
         await next(context);
+    }
+
+    private bool IsProtectedAntiforgeryPayload(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        try
+        {
+            var protectedBytes = WebEncoders.Base64UrlDecode(token);
+            _ = _antiforgeryProtector.Unprotect(protectedBytes);
+            return true;
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or CryptographicException)
+        {
+            return false;
+        }
     }
 
     private static bool IsAllowedOrigin(HttpRequest request, AuthOptions options)
@@ -132,10 +162,14 @@ public sealed class CsrfAndOriginMiddleware(RequestDelegate next)
         HttpMethods.Delete,
     };
 
-    public async Task InvokeAsync(HttpContext context, IAntiforgery antiforgery)
+    public async Task InvokeAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        ISesionService sesionService)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(antiforgery);
+        ArgumentNullException.ThrowIfNull(sesionService);
 
         if (!MutatingMethods.Contains(context.Request.Method) ||
             !context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
@@ -162,6 +196,22 @@ public sealed class CsrfAndOriginMiddleware(RequestDelegate next)
                 ApiErrorEnvelope.Create(ErrorCodes.AccesoDenegado, "Token CSRF inválido o ausente."),
                 context.RequestAborted);
             return;
+        }
+
+        // Slide expira_en only after full CSRF validation succeeds so replayed/forged pairs never extend sessions.
+        if (context.Items.TryGetValue(SessionAuthenticationHandler.PendingSlideSessionItemKey, out var item) &&
+            item is ValidatedSessionResult pendingSession)
+        {
+            context.Items.Remove(SessionAuthenticationHandler.PendingSlideSessionItemKey);
+            var slid = await sesionService.TrySlideSessionAsync(pendingSession, context.RequestAborted);
+            if (!slid)
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await context.Response.WriteAsJsonAsync(
+                    ApiErrorEnvelope.Create(ErrorCodes.SesionRequerida, "Sesión inválida o expirada."),
+                    context.RequestAborted);
+                return;
+            }
         }
 
         await next(context);

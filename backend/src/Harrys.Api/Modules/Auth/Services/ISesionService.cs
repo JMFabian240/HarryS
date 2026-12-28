@@ -11,13 +11,18 @@ public sealed record ValidatedSessionResult(
     string Rol,
     bool DebeCambiarPassword,
     bool TotpActivo,
-    DateTimeOffset ExpiraEn);
+    DateTimeOffset ExpiraEn,
+    DateTimeOffset CreadoEn);
 
 public interface ISesionService
 {
     Task<CreatedSessionResult> CreateSessionAsync(long cuentaAccesoId, string rol, CancellationToken ct = default);
 
     Task<ValidatedSessionResult?> ValidateAndSlideSessionAsync(string rawToken, CancellationToken ct = default);
+
+    Task<ValidatedSessionResult?> ValidateSessionAsync(string rawToken, bool allowSlide, CancellationToken ct = default);
+
+    Task<bool> TrySlideSessionAsync(ValidatedSessionResult session, CancellationToken ct = default);
 
     Task<bool> RevokeSessionByTokenAsync(string rawToken, CancellationToken ct = default);
 

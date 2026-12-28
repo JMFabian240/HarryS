@@ -99,8 +99,14 @@ public sealed class SesionService(HarrysDbContext db, TimeProvider timeProvider)
         }
     }
 
-    public async Task<ValidatedSessionResult?> ValidateAndSlideSessionAsync(
+    public Task<ValidatedSessionResult?> ValidateAndSlideSessionAsync(
         string rawToken,
+        CancellationToken ct = default) =>
+        ValidateSessionAsync(rawToken, allowSlide: true, ct);
+
+    public async Task<ValidatedSessionResult?> ValidateSessionAsync(
+        string rawToken,
+        bool allowSlide,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(rawToken))
@@ -132,9 +138,7 @@ public sealed class SesionService(HarrysDbContext db, TimeProvider timeProvider)
         }
 
         var isAdmin = string.Equals(usuario.Rol, "ADMIN", StringComparison.OrdinalIgnoreCase);
-        var slidingTimeout = isAdmin ? AdminSlidingTimeout : ClienteSlidingTimeout;
         var absoluteTimeout = isAdmin ? AdminAbsoluteTimeout : ClienteAbsoluteTimeout;
-        var slideThreshold = isAdmin ? AdminSlideThreshold : ClienteSlideThreshold;
 
         var absoluteLimit = session.CreadoEn.Add(absoluteTimeout);
         if (absoluteLimit <= now)
@@ -145,7 +149,23 @@ public sealed class SesionService(HarrysDbContext db, TimeProvider timeProvider)
             return null;
         }
 
-        var effectiveExpiry = session.ExpiraEn;
+        var validated = new ValidatedSessionResult(
+            session.Id,
+            usuario.Id,
+            cuenta.Id,
+            usuario.Rol,
+            cuenta.DebeCambiarPassword,
+            cuenta.CredencialTotp?.TotpActivo ?? false,
+            session.ExpiraEn,
+            session.CreadoEn);
+
+        if (!allowSlide)
+        {
+            return validated;
+        }
+
+        var slidingTimeout = isAdmin ? AdminSlidingTimeout : ClienteSlidingTimeout;
+        var slideThreshold = isAdmin ? AdminSlideThreshold : ClienteSlideThreshold;
         var desiredExpiry = now.Add(slidingTimeout);
         if (desiredExpiry > absoluteLimit)
         {
@@ -163,17 +183,49 @@ public sealed class SesionService(HarrysDbContext db, TimeProvider timeProvider)
                 return null;
             }
 
-            effectiveExpiry = desiredExpiry;
+            return validated with { ExpiraEn = desiredExpiry };
         }
 
-        return new ValidatedSessionResult(
-            session.Id,
-            usuario.Id,
-            cuenta.Id,
-            usuario.Rol,
-            cuenta.DebeCambiarPassword,
-            cuenta.CredencialTotp?.TotpActivo ?? false,
-            effectiveExpiry);
+        return validated;
+    }
+
+    public async Task<bool> TrySlideSessionAsync(
+        ValidatedSessionResult session,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        var now = timeProvider.GetUtcNow();
+        var isAdmin = string.Equals(session.Rol, "ADMIN", StringComparison.OrdinalIgnoreCase);
+        var slidingTimeout = isAdmin ? AdminSlidingTimeout : ClienteSlidingTimeout;
+        var absoluteTimeout = isAdmin ? AdminAbsoluteTimeout : ClienteAbsoluteTimeout;
+        var slideThreshold = isAdmin ? AdminSlideThreshold : ClienteSlideThreshold;
+
+        var absoluteLimit = session.CreadoEn.Add(absoluteTimeout);
+        if (absoluteLimit <= now)
+        {
+            await db.SesionesUsuario
+                .Where(s => s.Id == session.SesionId && s.RevocadoEn == null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.RevocadoEn, now), ct);
+            return false;
+        }
+
+        var desiredExpiry = now.Add(slidingTimeout);
+        if (desiredExpiry > absoluteLimit)
+        {
+            desiredExpiry = absoluteLimit;
+        }
+
+        if (desiredExpiry - session.ExpiraEn < slideThreshold)
+        {
+            return true;
+        }
+
+        var updated = await db.SesionesUsuario
+            .Where(s => s.Id == session.SesionId && s.RevocadoEn == null && s.ExpiraEn > now)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.ExpiraEn, desiredExpiry), ct);
+
+        return updated > 0;
     }
 
     public async Task<bool> RevokeSessionByTokenAsync(string rawToken, CancellationToken ct = default)
