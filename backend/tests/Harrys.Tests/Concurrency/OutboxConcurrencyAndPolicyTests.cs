@@ -6,6 +6,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using Harrys.Api.Common.Email;
 using Harrys.Api.Common.Errors;
+using Harrys.Api.Common.Security;
 using Harrys.Api.Data;
 using Harrys.Api.Modules.Auditoria.Services;
 using Harrys.Api.Modules.Auth.Entities;
@@ -79,6 +80,8 @@ public sealed class OutboxConcurrencyAndPolicyTests
             {
                 new Claim(ClaimTypes.NameIdentifier, userId),
                 new Claim(ClaimTypes.Role, role),
+                new Claim(HarrysClaimTypes.DebeCambiarPassword, "false"),
+                new Claim(HarrysClaimTypes.TotpActivo, string.Equals(role, "ADMIN", StringComparison.OrdinalIgnoreCase) ? "true" : "false"),
             };
             var identity = new ClaimsIdentity(claims, SchemeName);
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));

@@ -34,14 +34,36 @@ internal static class TestCsrfClientHelper
 
             if (csrfRes.Headers.TryGetValues("Set-Cookie", out var setCookies))
             {
-                var cookiePairs = setCookies
-                    .Select(c => c.Split(';', 2)[0].Trim())
-                    .Where(c => c.Length > 0)
-                    .ToList();
-                if (cookiePairs.Count > 0)
+                var merged = new Dictionary<string, string>(StringComparer.Ordinal);
+                if (request.Headers.TryGetValues("Cookie", out var existingHeaders))
+                {
+                    foreach (var header in existingHeaders)
+                    {
+                        foreach (var part in header.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                        {
+                            var eq = part.IndexOf('=', StringComparison.Ordinal);
+                            if (eq > 0)
+                            {
+                                merged[part[..eq].Trim()] = part[(eq + 1)..].Trim();
+                            }
+                        }
+                    }
+                }
+
+                foreach (var setCookie in setCookies)
+                {
+                    var pair = setCookie.Split(';', 2)[0].Trim();
+                    var eq = pair.IndexOf('=', StringComparison.Ordinal);
+                    if (eq > 0)
+                    {
+                        merged[pair[..eq].Trim()] = pair[(eq + 1)..].Trim();
+                    }
+                }
+
+                if (merged.Count > 0)
                 {
                     request.Headers.Remove("Cookie");
-                    request.Headers.Add("Cookie", string.Join("; ", cookiePairs));
+                    request.Headers.Add("Cookie", string.Join("; ", merged.Select(kv => $"{kv.Key}={kv.Value}")));
                 }
             }
         }

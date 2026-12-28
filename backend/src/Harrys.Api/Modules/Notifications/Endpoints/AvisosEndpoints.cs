@@ -32,7 +32,7 @@ public static class AvisosEndpoints
             return Results.Ok(items);
         })
         .AllowAnonymous()
-        .RequireRateLimiting(RateLimitPolicyNames.PublicoLectura);
+        .RequireRateLimiting(RateLimitPolicyNames.AvisosLectura);
 
         group.MapPatch("/{avisoId:long}/leer", async (long avisoId, HttpContext ctx, IAvisosService service, CancellationToken ct) =>
         {

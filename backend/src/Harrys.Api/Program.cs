@@ -35,18 +35,18 @@ builder.Host.UseSerilog((context, configuration) =>
 });
 
 var isCliCommand = CliCommandRunner.IsCliCommand(args);
+var requireStrictEnvironment = !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing");
 var smtpOptions = new SmtpOptions();
 var authOptions = new AuthOptions();
 if (!isCliCommand)
 {
     smtpOptions = SmtpOptionsBinder.Bind(builder.Configuration);
-    var allowInsecureLocalSmtp = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
-    SmtpOptionsValidator.ValidateForEnvironment(smtpOptions, allowInsecureLocalSmtp);
+    SmtpOptionsValidator.ValidateForEnvironment(smtpOptions, allowInsecureLocalSmtp: !requireStrictEnvironment);
     builder.Services.Configure<SmtpOptions>(opts => SmtpOptionsBinder.Apply(builder.Configuration, opts));
 
     authOptions = AuthOptionsBinder.Bind(builder.Configuration);
-    AuthOptionsValidator.ValidateForEnvironment(authOptions, builder.Environment.IsProduction());
-    builder.Services.AddHarrysAuthInfrastructure(builder.Configuration, authOptions, builder.Environment.IsProduction());
+    AuthOptionsValidator.ValidateForEnvironment(authOptions, requireStrictEnvironment);
+    builder.Services.AddHarrysAuthInfrastructure(builder.Configuration, authOptions, requireStrictEnvironment);
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -97,10 +97,10 @@ if (!string.IsNullOrWhiteSpace(defaultConnection))
 }
 else
 {
-    if (builder.Environment.IsProduction())
+    if (requireStrictEnvironment)
     {
         throw new InvalidOperationException(
-            "CONNECTION_STRINGS__DEFAULT is required in Production environment.");
+            "CONNECTION_STRINGS__DEFAULT is required in non-Development/Testing environments.");
     }
 
     builder.Services.AddDbContext<HarrysDbContext>(options =>

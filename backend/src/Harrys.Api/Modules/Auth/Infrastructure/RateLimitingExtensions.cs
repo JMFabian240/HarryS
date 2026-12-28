@@ -28,7 +28,7 @@ public static class RateLimitingExtensions
             limiterOptions.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             limiterOptions.OnRejected = async (context, cancellationToken) =>
             {
-                var retryAfterSeconds = 60;
+                var retryAfterSeconds = 1;
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
                 {
                     retryAfterSeconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
@@ -64,6 +64,11 @@ public static class RateLimitingExtensions
 
             limiterOptions.AddPolicy(RateLimitPolicyNames.PublicoLectura, ctx =>
                 FixedWindow(GetIpKey(ctx), options.PublicoLecturaIpPerMinute, TimeSpan.FromMinutes(1)));
+
+            limiterOptions.AddPolicy(RateLimitPolicyNames.AvisosLectura, ctx =>
+                ctx.User.TryGetUsuarioId(out var usuarioId)
+                    ? FixedWindow($"user:{usuarioId.ToString(CultureInfo.InvariantCulture)}", options.ClienteLecturaPerMinute, TimeSpan.FromMinutes(1))
+                    : FixedWindow(GetIpKey(ctx), options.PublicoLecturaIpPerMinute, TimeSpan.FromMinutes(1)));
 
             limiterOptions.AddPolicy(RateLimitPolicyNames.ClienteLectura, ctx =>
                 FixedWindow(GetAccountOrIpKey(ctx), options.ClienteLecturaPerMinute, TimeSpan.FromMinutes(1)));

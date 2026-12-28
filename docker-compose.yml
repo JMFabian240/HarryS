@@ -53,7 +53,8 @@ services:
       APP__MEDIA_ROOT: /app/media
       APP__KEYS_ROOT: /app/keys
       SixLaborsLicenseFile: /run/secrets/sixlabors.lic
-      AUTH__COOKIE_SECURE: ${AUTH__COOKIE_SECURE:-true}
+      AUTH__COOKIE_SECURE: ${AUTH__COOKIE_SECURE:-false}
+      AUTH__ALLOWED_ORIGINS: ${AUTH__ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       CONNECTION_STRINGS__DEFAULT: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=harrys_app;Password=${HARRYS_APP_PASSWORD}"
       CONNECTION_STRINGS__MIGRATIONS: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=harrys_owner;Password=${HARRYS_OWNER_PASSWORD}"
       SMTP__PROVIDERS__0__NAME: mailpit

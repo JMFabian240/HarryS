@@ -9,6 +9,7 @@ public static class RateLimitPolicyNames
     public const string AuthReenvioOtp = "AuthReenvioOtp";
     public const string AuthRecuperar = "AuthRecuperar";
     public const string PublicoLectura = "PublicoLectura";
+    public const string AvisosLectura = "AvisosLectura";
     public const string ClienteLectura = "ClienteLectura";
     public const string ClienteOperaciones = "ClienteOperaciones";
     public const string CambiosCuenta = "CambiosCuenta";

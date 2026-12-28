@@ -41,6 +41,15 @@ services:
       APP__MEDIA_ROOT: /app/media
       APP__KEYS_ROOT: /app/keys
       AUTH__COOKIE_SECURE: "true"
+      AllowedHosts: ${ALLOWED_HOSTS:?set ALLOWED_HOSTS}
+      NETWORK__TRUSTED_PROXIES: ${NETWORK__TRUSTED_PROXIES:?set NETWORK__TRUSTED_PROXIES}
+      DATA_PROTECTION__CERT_PATH: /run/secrets/data_protection_cert
+      DATA_PROTECTION__CERT_PASSWORD_FILE: /run/secrets/data_protection_cert_password
+      SECURITY__EVENT_HMAC_KEY_FILE: /run/secrets/security_event_hmac_key
+    secrets:
+      - data_protection_cert
+      - data_protection_cert_password
+      - security_event_hmac_key
     volumes:
       - media_prod:/app/media
       - keys_prod:/app/keys
@@ -79,3 +88,9 @@ volumes:
 secrets:
   postgres_password:
     file: ./secrets/postgres_password.txt
+  data_protection_cert:
+    file: ./secrets/data_protection.pfx
+  data_protection_cert_password:
+    file: ./secrets/data_protection_cert_password.txt
+  security_event_hmac_key:
+    file: ./secrets/security_event_hmac_key.txt

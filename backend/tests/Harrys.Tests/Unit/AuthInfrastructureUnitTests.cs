@@ -1,15 +1,21 @@
 using System.Net;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using DnsClient;
 using DnsClient.Protocol;
+using Harrys.Api.Common.Errors;
 using Harrys.Api.Common.Security;
 using Harrys.Api.Modules.Auth.Infrastructure;
 using Harrys.Api.Modules.Auth.Models;
 using Harrys.Api.Modules.Auth.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Harrys.Tests.Unit;
@@ -104,13 +110,21 @@ public sealed class AuthInfrastructureUnitTests
         Assert.True(CommonPasswordsCatalog.Count >= 10_000, $"Expected >=10000 passwords, got {CommonPasswordsCatalog.Count}");
         Assert.True(CommonPasswordsCatalog.Contains("password12345678"));
         Assert.True(CommonPasswordsCatalog.Contains("administrador123"));
+        Assert.True(CommonPasswordsCatalog.Contains("qwertyuiop"));
+        Assert.True(CommonPasswordsCatalog.Contains("trustno1"));
+        Assert.True(CommonPasswordsCatalog.Contains("sunshine1"));
+        Assert.True(CommonPasswordsCatalog.Contains("iloveyou1"));
+        Assert.True(CommonPasswordsCatalog.Contains("football1"));
+        Assert.True(CommonPasswordsCatalog.Contains("letmein123"));
 
         // CLIENTE: 8..128 without composition rules.
         Assert.True(PasswordPolicyValidator.Validate("sololuna", "CLIENTE", "ana", "ana@uaq.mx").IsValid);
         Assert.False(PasswordPolicyValidator.Validate("corta7!", "CLIENTE", "ana", "ana@uaq.mx").IsValid);
         Assert.False(PasswordPolicyValidator.Validate(new string('x', 129), "CLIENTE", "ana", "ana@uaq.mx").IsValid);
         Assert.False(PasswordPolicyValidator.Validate("ana_user1", "CLIENTE", "ana_user1", "ana@uaq.mx").IsValid);
+        Assert.False(PasswordPolicyValidator.Validate(" ana_user1 ", "CLIENTE", "ana_user1", "ana@uaq.mx").IsValid);
         Assert.False(PasswordPolicyValidator.Validate("ANA@UAQ.MX", "CLIENTE", "ana", "ana@uaq.mx").IsValid);
+        Assert.False(PasswordPolicyValidator.Validate(" ana@uaq.mx ", "CLIENTE", "ana", "ana@uaq.mx").IsValid);
         Assert.False(PasswordPolicyValidator.Validate("password123", "CLIENTE", "ana", "ana@uaq.mx").IsValid);
         Assert.False(PasswordPolicyValidator.Validate("        ", "CLIENTE", "ana", "ana@uaq.mx").IsValid);
         Assert.True(PasswordPolicyValidator.Validate("mi frase segura", "CLIENTE", "ana", "ana@uaq.mx").IsValid);
@@ -124,20 +138,37 @@ public sealed class AuthInfrastructureUnitTests
     [Fact]
     public void AuthOptionsValidatorFailsClosedInProductionPerPs01AndPs45()
     {
-        var insecure = new AuthOptions { CookieSecure = false, KeysRoot = "/app/keys", DataProtectionCertPath = "/missing.pfx" };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(insecure, isProduction: true));
+        const string validHmac = "test-hmac-key-minimum-32-bytes-long!!";
 
-        var noKeys = new AuthOptions { CookieSecure = true, KeysRoot = "", DataProtectionCertPath = "/missing.pfx" };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noKeys, isProduction: true));
+        var insecure = new AuthOptions { CookieSecure = false, AllowedHosts = "harrys.example", SecurityEventHmacKey = validHmac, KeysRoot = "/app/keys", DataProtectionCertPath = "/missing.pfx" };
+        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(insecure, requireStrictEnvironment: true));
 
-        var noCert = new AuthOptions { CookieSecure = true, TrustedProxies = ["172.18.0.0/16"], KeysRoot = "/app/keys", DataProtectionCertPath = "/nonexistent-cert.pfx" };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noCert, isProduction: true));
+        var noHmac = new AuthOptions { CookieSecure = true, TrustedProxies = ["172.18.0.0/16"], AllowedHosts = "harrys.example", KeysRoot = "/app/keys", DataProtectionCertPath = "/nonexistent-cert.pfx" };
+        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noHmac, requireStrictEnvironment: true));
 
-        var noProxies = new AuthOptions { CookieSecure = true, TrustedProxies = [], KeysRoot = "/app/keys", DataProtectionCertPath = "/nonexistent-cert.pfx" };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noProxies, isProduction: true));
+        var shortHmac = new AuthOptions { CookieSecure = false, SecurityEventHmacKey = "short-key" };
+        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(shortHmac, requireStrictEnvironment: false));
+
+        var wildcardHosts = new AuthOptions { CookieSecure = true, TrustedProxies = ["172.18.0.0/16"], AllowedHosts = "*", SecurityEventHmacKey = validHmac, KeysRoot = "/app/keys", DataProtectionCertPath = "/nonexistent-cert.pfx" };
+        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(wildcardHosts, requireStrictEnvironment: true));
+
+        var noKeys = new AuthOptions { CookieSecure = true, TrustedProxies = ["172.18.0.0/16"], AllowedHosts = "harrys.example", SecurityEventHmacKey = validHmac, KeysRoot = "", DataProtectionCertPath = "/missing.pfx" };
+        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noKeys, requireStrictEnvironment: true));
+
+        var noCert = new AuthOptions { CookieSecure = true, TrustedProxies = ["172.18.0.0/16"], AllowedHosts = "harrys.example", SecurityEventHmacKey = validHmac, KeysRoot = "/app/keys", DataProtectionCertPath = "/nonexistent-cert.pfx" };
+        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noCert, requireStrictEnvironment: true));
+
+        var noProxies = new AuthOptions { CookieSecure = true, TrustedProxies = [], AllowedHosts = "harrys.example", SecurityEventHmacKey = validHmac, KeysRoot = "/app/keys", DataProtectionCertPath = "/nonexistent-cert.pfx" };
+        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noProxies, requireStrictEnvironment: true));
 
         var badProxy = new AuthOptions { CookieSecure = false, TrustedProxies = ["not-a-cidr"] };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(badProxy, isProduction: false));
+        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(badProxy, requireStrictEnvironment: false));
+
+        var wildcardV4 = new AuthOptions { CookieSecure = false, TrustedProxies = ["0.0.0.0/0"] };
+        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(wildcardV4, requireStrictEnvironment: false));
+
+        var wildcardV6 = new AuthOptions { CookieSecure = false, TrustedProxies = ["::/0"] };
+        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(wildcardV6, requireStrictEnvironment: false));
 
         var missingPwdFile = new AuthOptions { DataProtectionCertPasswordFile = "/nonexistent-secret-file" };
         Assert.Throws<InvalidOperationException>(missingPwdFile.ResolveDataProtectionCertPassword);
@@ -149,7 +180,7 @@ public sealed class AuthInfrastructureUnitTests
         Assert.Equal("https://harrys.example", AuthOptionsBinder.NormalizeOrigin("HTTPS://HARRYS.EXAMPLE:443/"));
 
         // Non-production allows insecure HTTP cookies for local dev/testing.
-        AuthOptionsValidator.ValidateForEnvironment(insecure, isProduction: false);
+        AuthOptionsValidator.ValidateForEnvironment(insecure, requireStrictEnvironment: false);
     }
 
     [Fact]
@@ -176,7 +207,7 @@ public sealed class AuthInfrastructureUnitTests
                 KeysRoot = keysDir,
                 DataProtectionCertPath = certPath,
                 DataProtectionCertPassword = certPassword,
-            }, isProduction: true);
+            }, requireStrictEnvironment: true);
 
             using var provider = services.BuildServiceProvider();
             var protector = provider.GetRequiredService<IDataProtectionProvider>().CreateProtector("Harrys.Totp");
@@ -264,14 +295,79 @@ public sealed class AuthInfrastructureUnitTests
         Assert.False(await servFail.HasValidMailDomainAsync("user@flaky.example", ct));
         Assert.False(servFailFallbackCalled);
 
-        // Malformed / localhost / IP literal -> false without DNS call.
+        // Malformed / localhost / IP literal / STD3 violations -> false without DNS call.
         Assert.False(await validMx.HasValidMailDomainAsync("user@localhost", ct));
         Assert.False(await validMx.HasValidMailDomainAsync("user@127.0.0.1", ct));
         Assert.False(await validMx.HasValidMailDomainAsync("not-an-email", ct));
+        Assert.False(await validMx.HasValidMailDomainAsync("user@.example.com", ct));
+        Assert.False(await validMx.HasValidMailDomainAsync("user@a..b.com", ct));
+        Assert.False(await validMx.HasValidMailDomainAsync("user@exa mple.com", ct));
+        Assert.False(await validMx.HasValidMailDomainAsync("user@[127.0.0.1]", ct));
+        Assert.False(await validMx.HasValidMailDomainAsync($"user@{new string('a', 64)}.com", ct));
+
+        // ArgumentException thrown by DNS client must fail closed as false (not HTTP 500).
+        var throwingDns = new DnsClientMxValidator(
+            new FakeLookupClient((_, _) => throw new ArgumentException("invalid label")),
+            NullLogger<DnsClientMxValidator>.Instance);
+        Assert.False(await throwingDns.HasValidMailDomainAsync("user@example.com", ct));
     }
 
     [Fact]
-    public void TokenCryptoHelperUsesBase64UrlAndFixedTimeHexCompare()
+    public async Task UnrestrictedSessionHandlerFailsClosedWhenClaimsAreMissing()
+    {
+        var handler = new UnrestrictedSessionAuthorizationHandler();
+        var requirement = new UnrestrictedSessionRequirement();
+
+        var adminMissingTotp = new ClaimsPrincipal(new ClaimsIdentity(
+        [
+            new Claim(ClaimTypes.NameIdentifier, "1"),
+            new Claim(ClaimTypes.Role, "ADMIN"),
+            new Claim(HarrysClaimTypes.DebeCambiarPassword, "false"),
+        ], "Test"));
+        var adminCtx = new AuthorizationHandlerContext([requirement], adminMissingTotp, null);
+        await handler.HandleAsync(adminCtx);
+        Assert.True(adminCtx.HasFailed);
+        Assert.Contains(adminCtx.FailureReasons, r => r.Message == ErrorCodes.TotpRequerido);
+
+        var clienteMissingPwdFlag = new ClaimsPrincipal(new ClaimsIdentity(
+        [
+            new Claim(ClaimTypes.NameIdentifier, "2"),
+            new Claim(ClaimTypes.Role, "CLIENTE"),
+        ], "Test"));
+        var clienteCtx = new AuthorizationHandlerContext([requirement], clienteMissingPwdFlag, null);
+        await handler.HandleAsync(clienteCtx);
+        Assert.True(clienteCtx.HasFailed);
+        Assert.Contains(clienteCtx.FailureReasons, r => r.Message == ErrorCodes.CambioPasswordRequerido);
+    }
+
+    [Fact]
+    public void AuthCookieServiceUsesHostPrefixOnlyWhenSecureIsTrue()
+    {
+        var exp = DateTimeOffset.UtcNow.AddMinutes(10);
+
+        var secureSvc = new AuthCookieService(Options.Create(new AuthOptions { CookieSecure = true }));
+        var secureCtx = new DefaultHttpContext();
+        secureSvc.AppendSessionCookie(secureCtx.Response, "tok_s", exp);
+        secureSvc.AppendTwoFactorCookie(secureCtx.Response, "tok_2fa", exp);
+        secureSvc.AppendDeviceCookie(secureCtx.Response, "tok_dev", exp);
+        var secureHeaders = secureCtx.Response.Headers.SetCookie.ToArray();
+        Assert.Contains(secureHeaders, c => c!.StartsWith("__Host-harrys_session=", StringComparison.Ordinal) && c.Contains("secure", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(secureHeaders, c => c!.StartsWith("__Host-harrys_2fa=", StringComparison.Ordinal) && c.Contains("secure", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(secureHeaders, c => c!.StartsWith("__Host-harrys_device=", StringComparison.Ordinal) && c.Contains("secure", StringComparison.OrdinalIgnoreCase));
+
+        var devSvc = new AuthCookieService(Options.Create(new AuthOptions { CookieSecure = false }));
+        var devCtx = new DefaultHttpContext();
+        devSvc.AppendSessionCookie(devCtx.Response, "tok_s", exp);
+        devSvc.AppendTwoFactorCookie(devCtx.Response, "tok_2fa", exp);
+        devSvc.AppendDeviceCookie(devCtx.Response, "tok_dev", exp);
+        var devHeaders = devCtx.Response.Headers.SetCookie.ToArray();
+        Assert.Contains(devHeaders, c => c!.StartsWith("harrys_session=", StringComparison.Ordinal) && !c.Contains("secure", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(devHeaders, c => c!.StartsWith("harrys_2fa=", StringComparison.Ordinal) && !c.Contains("secure", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(devHeaders, c => c!.StartsWith("harrys_device=", StringComparison.Ordinal) && !c.Contains("secure", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void TokenCryptoHelperUsesBase64UrlHmacAndStrictHexCompare()
     {
         var token = TokenCryptoHelper.GenerateUrlSafeToken(32);
         Assert.Equal(43, token.Length);
@@ -284,5 +380,12 @@ public sealed class AuthInfrastructureUnitTests
         Assert.Equal(64, hashA.Length);
         Assert.True(TokenCryptoHelper.FixedTimeEqualsHex(hashA, hashB));
         Assert.False(TokenCryptoHelper.FixedTimeEqualsHex(hashA, TokenCryptoHelper.ComputeSha256Hex("other")));
+        Assert.False(TokenCryptoHelper.FixedTimeEqualsHex("ññ", "éé"));
+        Assert.False(TokenCryptoHelper.FixedTimeEqualsHex("zz", "zz"));
+
+        var key = Encoding.UTF8.GetBytes("test-hmac-key-minimum-32-bytes-long!!");
+        var hmac = TokenCryptoHelper.ComputeHmacSha256Hex("admin_t2", key);
+        Assert.Equal(64, hmac.Length);
+        Assert.NotEqual(TokenCryptoHelper.ComputeSha256Hex("admin_t2"), hmac);
     }
 }

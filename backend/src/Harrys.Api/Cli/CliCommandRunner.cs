@@ -4,6 +4,7 @@ using Harrys.Api.Common.Security;
 using Harrys.Api.Data;
 using Harrys.Api.Modules.Auditoria.Services;
 using Harrys.Api.Modules.Auth.Entities;
+using Harrys.Api.Modules.Auth.Models;
 using Harrys.Api.Modules.Configuracion.Models;
 using Harrys.Api.Modules.Inventory.Entities;
 using Harrys.Api.Modules.Notifications.Entities;
@@ -419,6 +420,19 @@ public sealed class CliCommandRunner(
 
     private async Task<int> AdminResetTotpAsync(CancellationToken ct)
     {
+        var requireStrict = !string.Equals(environmentName, "Development", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(environmentName, "Testing", StringComparison.OrdinalIgnoreCase);
+        byte[] hmacKey;
+        try
+        {
+            hmacKey = AuthOptionsBinder.Bind(configuration).ResolveSecurityEventHmacKey(requireStrict);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await stderr.WriteLineAsync($"ERROR: {ex.Message}");
+            return 1;
+        }
+
         var now = timeProvider.GetUtcNow();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", ct);
@@ -489,14 +503,13 @@ public sealed class CliCommandRunner(
             EntidadId: adminCuenta.Id,
             Motivo: "Reinicio de TOTP del administrador por CLI del servidor (PS-46)."));
 
-        // Non-PII security event per PS-47 / RF-117.
-        // TODO: [2026-12-26] Migrar a HMAC-SHA256 con clave de servidor cuando T4 incorpore Data Protection.
+        // Non-PII security event per PS-47 / RF-117 using HMAC-SHA256 with server key.
         db.EventosSeguridad.Add(new EventoSeguridad
         {
             CuentaAccesoId = adminCuenta.Id,
-            IdentificadorHash = Sha256Hex(adminCuenta.Username),
+            IdentificadorHash = TokenCryptoHelper.ComputeHmacSha256Hex(adminCuenta.Username, hmacKey),
             Tipo = "TOTP_RESET",
-            IpHash = Sha256Hex(actor),
+            IpHash = TokenCryptoHelper.ComputeHmacSha256Hex(actor, hmacKey),
             CreadoEn = now,
         });
 
@@ -520,9 +533,6 @@ public sealed class CliCommandRunner(
         await stdout.WriteLineAsync("admin-reset-totp completado. Ejecute admin-bootstrap para emitir un nuevo código de arranque.");
         return 0;
     }
-
-    private static string Sha256Hex(string value) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
     private string? ResolveSetting(params string[] keys)
     {

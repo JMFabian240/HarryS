@@ -40,6 +40,28 @@ public sealed class OriginCheckMiddleware(RequestDelegate next)
             return;
         }
 
+        // Fast-reject mutating route requests missing CSRF header or cookie BEFORE authentication
+        // so forged requests cannot trigger PostgreSQL session lookups or slide expira_en (PS-15).
+        // Full cryptographic antiforgery validation remains in CsrfAndOriginMiddleware after UseAuthentication().
+        if (context.GetEndpoint() is RouteEndpoint)
+        {
+            var hasHeader = context.Request.Headers.TryGetValue("X-CSRF-TOKEN", out var csrfHeader) &&
+                csrfHeader.Count > 0 &&
+                !string.IsNullOrWhiteSpace(csrfHeader[0]);
+            var csrfCookieName = AuthCookieNames.ResolveAntiforgery(authOptions.Value.CookieSecure);
+            var hasCookie = context.Request.Cookies.TryGetValue(csrfCookieName, out var csrfCookie) &&
+                !string.IsNullOrWhiteSpace(csrfCookie);
+
+            if (!hasHeader || !hasCookie)
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsJsonAsync(
+                    ApiErrorEnvelope.Create(ErrorCodes.AccesoDenegado, "Token CSRF inválido o ausente."),
+                    context.RequestAborted);
+                return;
+            }
+        }
+
         await next(context);
     }
 

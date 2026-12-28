@@ -12,7 +12,7 @@ public sealed partial class DnsClientMxValidator(
     ILookupClient lookupClient,
     ILogger<DnsClientMxValidator> logger) : IDnsMxValidator
 {
-    private static readonly IdnMapping Idn = new();
+    private static readonly IdnMapping Idn = new() { UseStd3AsciiRules = true };
     private static readonly TimeSpan TotalLookupBudget = TimeSpan.FromSeconds(4);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "DNS lookup failed for email domain validation")]
@@ -69,6 +69,11 @@ public sealed partial class DnsClientMxValidator(
         {
             throw;
         }
+        catch (ArgumentException ex)
+        {
+            LogDnsFailure(logger, ex);
+            return false;
+        }
         catch (DnsResponseException ex)
         {
             LogDnsFailure(logger, ex);
@@ -108,6 +113,11 @@ public sealed partial class DnsClientMxValidator(
 
         var rawDomain = trimmed[(atIndex + 1)..].Trim().TrimEnd('.');
         if (rawDomain.Length is 0 or > 253 ||
+            rawDomain.Any(char.IsWhiteSpace) ||
+            rawDomain.StartsWith('.') ||
+            rawDomain.StartsWith('[') ||
+            rawDomain.EndsWith(']') ||
+            rawDomain.Contains("..", StringComparison.Ordinal) ||
             !rawDomain.Contains('.', StringComparison.Ordinal) ||
             string.Equals(rawDomain, "localhost", StringComparison.OrdinalIgnoreCase) ||
             rawDomain.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase) ||
@@ -118,7 +128,37 @@ public sealed partial class DnsClientMxValidator(
 
         try
         {
-            return Idn.GetAscii(rawDomain).ToLowerInvariant();
+            var ascii = Idn.GetAscii(rawDomain).ToLowerInvariant();
+            if (ascii.Length is 0 or > 253 || IPAddress.TryParse(ascii, out _))
+            {
+                return null;
+            }
+
+            var labels = ascii.Split('.');
+            if (labels.Length < 2)
+            {
+                return null;
+            }
+
+            foreach (var label in labels)
+            {
+                if (label.Length is 0 or > 63 ||
+                    label.StartsWith('-') ||
+                    label.EndsWith('-'))
+                {
+                    return null;
+                }
+
+                foreach (var ch in label)
+                {
+                    if (!char.IsAsciiLetterLower(ch) && !char.IsAsciiDigit(ch) && ch != '-')
+                    {
+                        return null;
+                    }
+                }
+            }
+
+            return ascii;
         }
         catch (ArgumentException)
         {

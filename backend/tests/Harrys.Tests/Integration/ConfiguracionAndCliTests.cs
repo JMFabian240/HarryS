@@ -61,6 +61,8 @@ public sealed class ConfiguracionAndCliTests
             {
                 new Claim(ClaimTypes.NameIdentifier, userId),
                 new Claim(ClaimTypes.Role, role),
+                new Claim(HarrysClaimTypes.DebeCambiarPassword, "false"),
+                new Claim(HarrysClaimTypes.TotpActivo, string.Equals(role, "ADMIN", StringComparison.OrdinalIgnoreCase) ? "true" : "false"),
             };
             var identity = new ClaimsIdentity(claims, SchemeName);
             var principal = new ClaimsPrincipal(identity);
@@ -174,7 +176,7 @@ public sealed class ConfiguracionAndCliTests
                     {
                         ["ADMIN_SEED:USERNAME"] = "admin_t2",
                         ["ADMIN_SEED:EMAIL"] = "admin-t2@harrys.local",
-                        ["ADMIN_SEED:PASSWORD"] = "harrysadmin12345",
+                        ["ADMIN_SEED:PASSWORD"] = "password12345678",
                     })
                     .Build();
                 using var out2 = new StringWriter();
@@ -431,9 +433,25 @@ public sealed class ConfiguracionAndCliTests
                 Assert.True(await db.CredencialesTotp.AnyAsync(c => c.CuentaAccesoId == adminCuentaId, ct));
                 Assert.All(await db.SesionesUsuario.Where(s => s.CuentaAccesoId == adminCuentaId).ToListAsync(ct), s => Assert.Null(s.RevocadoEn));
 
+                // Fail-closed in Production when SECURITY__EVENT_HMAC_KEY is missing (PS-47).
+                using var noKeyOut = new StringWriter();
+                using var noKeyErr = new StringWriter();
+                var noKeyRunner = new CliCommandRunner(db, hasher, new AuditoriaService(db, time), new ConfigurationBuilder().Build(), time, "Production", noKeyOut, noKeyErr);
+                Assert.NotEqual(0, await noKeyRunner.RunAsync(["admin-reset-totp"], ct));
+                Assert.True(await db.CredencialesTotp.AnyAsync(c => c.CuentaAccesoId == adminCuentaId, ct));
+                Assert.All(await db.SesionesUsuario.Where(s => s.CuentaAccesoId == adminCuentaId).ToListAsync(ct), s => Assert.Null(s.RevocadoEn));
+
+                const string hmacSecret = "test-security-event-hmac-key-at-least-32-bytes-long!";
+                var hmacConfig = new ConfigurationBuilder()
+                    .AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["SECURITY__EVENT_HMAC_KEY"] = hmacSecret,
+                    })
+                    .Build();
+
                 using var output = new StringWriter();
                 using var error = new StringWriter();
-                var runner = new CliCommandRunner(db, hasher, new AuditoriaService(db, time), new ConfigurationBuilder().Build(), time, "Production", output, error);
+                var runner = new CliCommandRunner(db, hasher, new AuditoriaService(db, time), hmacConfig, time, "Production", output, error);
                 var exitCode = await runner.RunAsync(["admin-reset-totp"], ct);
 
                 Assert.Equal(0, exitCode);
@@ -452,6 +470,12 @@ public sealed class ConfiguracionAndCliTests
                     .SingleAsync(e => e.CuentaAccesoId == adminCuentaId && e.Tipo == "TOTP_RESET", ct);
                 Assert.Equal(64, secEvent.IdentificadorHash.Length);
                 Assert.Equal(64, secEvent.IpHash.Length);
+                Assert.Equal(
+                    TokenCryptoHelper.ComputeHmacSha256Hex("admin_t2", Encoding.UTF8.GetBytes(hmacSecret)),
+                    secEvent.IdentificadorHash);
+                Assert.NotEqual(
+                    TokenCryptoHelper.ComputeSha256Hex("admin_t2"),
+                    secEvent.IdentificadorHash);
 
                 var outboxAlert = await db.EmailOutbox.AsNoTracking()
                     .SingleAsync(e => e.UsuarioId == adminUserId && e.Prioridad == "P1", ct);

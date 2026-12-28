@@ -17,7 +17,8 @@ public sealed class SessionAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    ISesionService sesionService)
+    ISesionService sesionService,
+    IOptions<AuthOptions> authOptions)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "HarrysSession";
@@ -30,10 +31,16 @@ public sealed class SessionAuthenticationHandler(
             return AuthenticateResult.NoResult();
         }
 
-        if (!Request.Cookies.TryGetValue(AuthCookieNames.Session, out var rawToken) ||
+        var cookieName = AuthCookieNames.ResolveSession(authOptions.Value.CookieSecure);
+        if (!Request.Cookies.TryGetValue(cookieName, out var rawToken) ||
             string.IsNullOrWhiteSpace(rawToken))
         {
             return AuthenticateResult.NoResult();
+        }
+
+        if (rawToken.Length is < 16 or > 256)
+        {
+            return AuthenticateResult.Fail("Sesión inválida o expirada.");
         }
 
         var validated = await sesionService.ValidateAndSlideSessionAsync(rawToken, Context.RequestAborted);
