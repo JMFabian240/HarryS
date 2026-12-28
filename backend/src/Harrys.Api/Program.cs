@@ -1,13 +1,18 @@
 using System.Text.Json;
 using Harrys.Api.Cli;
 using Harrys.Api.Common.Configuration;
+using Harrys.Api.Common.Email;
 using Harrys.Api.Common.Errors;
 using Harrys.Api.Common.Idempotency;
 using Harrys.Api.Common.Security;
 using Harrys.Api.Data;
+using Harrys.Api.Infrastructure.BackgroundWorkers;
+using Harrys.Api.Infrastructure.Email;
 using Harrys.Api.Modules.Auditoria.Services;
 using Harrys.Api.Modules.Configuracion.Endpoints;
 using Harrys.Api.Modules.Configuracion.Services;
+using Harrys.Api.Modules.Notifications.Endpoints;
+using Harrys.Api.Modules.Notifications.Services;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -25,10 +30,28 @@ builder.Host.UseSerilog((context, configuration) =>
         .WriteTo.Console(new JsonFormatter());
 });
 
+var isCliCommand = CliCommandRunner.IsCliCommand(args);
+var smtpOptions = new SmtpOptions();
+if (!isCliCommand)
+{
+    smtpOptions = SmtpOptionsBinder.Bind(builder.Configuration);
+    var allowInsecureLocalSmtp = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
+    SmtpOptionsValidator.ValidateForEnvironment(smtpOptions, allowInsecureLocalSmtp);
+    builder.Services.Configure<SmtpOptions>(opts => SmtpOptionsBinder.Apply(builder.Configuration, opts));
+}
+else
+{
+    builder.Services.Configure<SmtpOptions>(_ => { });
+}
+
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
 builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
 builder.Services.AddScoped<IConfiguracionService, ConfiguracionService>();
+builder.Services.AddScoped<IEmailSender, MailKitEmailSender>();
+builder.Services.AddScoped<INotificationOutboxService, NotificationOutboxService>();
+builder.Services.AddScoped<IOutboxProcessor, OutboxProcessor>();
+builder.Services.AddScoped<IAvisosService, AvisosService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
@@ -41,6 +64,11 @@ if (!string.IsNullOrWhiteSpace(defaultConnection))
     builder.Services.AddDbContext<HarrysDbContext>(options =>
         options.UseNpgsql(pooledConnection));
     healthChecks.AddNpgSql(pooledConnection, name: "postgresql");
+
+    if (!isCliCommand && smtpOptions.EnableOutboxWorker)
+    {
+        builder.Services.AddHostedService<OutboxWorker>();
+    }
 }
 else
 {
@@ -64,7 +92,7 @@ if (builder.Environment.IsDevelopment())
 
 await using var app = builder.Build();
 
-if (CliCommandRunner.IsCliCommand(args))
+if (isCliCommand)
 {
     await using var scope = app.Services.CreateAsyncScope();
     var runner = new CliCommandRunner(
@@ -158,6 +186,8 @@ app.MapHealthChecks("/api/v1/health", new HealthCheckOptions
 });
 
 app.MapConfiguracionEndpoints();
+app.MapAvisosEndpoints();
+app.MapAdminAvisosEndpoints();
 
 app.Run();
 

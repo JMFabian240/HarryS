@@ -21,11 +21,11 @@ Lista de verificación ejecutable por fases para la **Entrega 1: Operar** de **H
 
 ## Fase 1 — Notificaciones Base y `OutboxWorker` (`T3` · Secuencial)
 
-- [ ] `T3` — Implementar `IEmailSender` sobre `MailKit` con validación anti-CR/LF (`PS-19`) y STARTTLS obligatorio en producción (`PS-31`).
-- [ ] `T3` — Implementar control de cuota/cascada SMTP (`email_proveedor_uso`) con alerta al 80% y techo 40% anónimos (`PS-34`).
-- [ ] `T3` — Implementar encolado transaccional en `email_outbox`, `aviso_in_app`, `GET /avisos` y `GET /admin/avisos/outbox` (`RF-107`–`RF-111`).
-- [ ] `T3` — Implementar `OutboxWorker` con `FOR UPDATE SKIP LOCKED`, purga inmediata P1 (`PS-49`) y retención de 30 días.
-- [ ] `T3` — Verificar prueba `CONC-05` (concurrencia `SKIP LOCKED` y cascada de proveedores SMTP).
+- [x] `T3` — Implementar `IEmailSender` sobre `MailKit` con validación anti-CR/LF (`PS-19`) y STARTTLS obligatorio en producción (`PS-31`).
+- [x] `T3` — Implementar control de cuota/cascada SMTP (`email_proveedor_uso`) con alerta al 80% y techo 40% anónimos (`PS-34`).
+- [x] `T3` — Implementar encolado transaccional en `email_outbox`, `aviso_in_app`, `GET /avisos` y `GET /admin/avisos/outbox` (`RF-107`–`RF-111`).
+- [x] `T3` — Implementar `OutboxWorker` con `FOR UPDATE SKIP LOCKED`, purga inmediata P1 (`PS-49`) y retención de 30 días.
+- [x] `T3` — Verificar prueba `CONC-05` (concurrencia `SKIP LOCKED` y cascada de proveedores SMTP).
 
 ## Fase 2 — Seguridad, Autenticación, 2FA TOTP/Dispositivos y ARCO (`T4`–`T7` · Secuencial)
 

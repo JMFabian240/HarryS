@@ -456,6 +456,7 @@ public sealed class ConfiguracionAndCliTests
                 {
                     builder.UseEnvironment("Development");
                     builder.UseSetting("CONNECTION_STRINGS:DEFAULT", appCs);
+                    builder.UseSetting("SMTP:ENABLE_OUTBOX_WORKER", "false");
                     builder.ConfigureTestServices(services =>
                     {
                         services.RemoveAll<TimeProvider>();
