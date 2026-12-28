@@ -180,6 +180,69 @@ describe('T14 CatalogoView', () => {
     ).toBe(true)
   })
 
+  it('centers side products on click and scrolls infinitely in both directions in the semicircular fan', async () => {
+    const threeProducts: CatalogoResponse = {
+      ...sampleCatalogo,
+      productos: [
+        ...sampleCatalogo.productos,
+        {
+          id: 3,
+          categoria_id: 1,
+          nombre: 'Agua Mineral',
+          descripcion: 'Botella 600 ml',
+          precio_centavos: 1500,
+          stock_regular_libre: 20,
+          elegible_puntos: true,
+        },
+      ],
+    }
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.startsWith('/api/v1/catalogo/estado-tienda')) {
+        return jsonResponse(sampleEstado)
+      }
+      return jsonResponse(threeProducts)
+    })
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/')
+    await router.isReady()
+
+    const wrapper = mount(CatalogoView, {
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    // Initial center for 3 items is index 1 (Papas Bravas, id=2)
+    const getSelectedId = () =>
+      wrapper.find('[role="option"][aria-selected="true"]').attributes('data-product-id')
+    expect(getSelectedId()).toBe('2')
+
+    // Click side product (id=3) -> moves to center
+    await wrapper.find('[role="option"][data-product-id="3"]').trigger('click')
+    expect(getSelectedId()).toBe('3')
+
+    // Infinite wrap forward: next from last (id=3) -> first (id=1)
+    await wrapper.find('button[aria-label="Siguiente producto"]').trigger('click')
+    expect(getSelectedId()).toBe('1')
+
+    // Infinite wrap backward: prev from first (id=1) -> last (id=3)
+    await wrapper.find('button[aria-label="Producto anterior"]').trigger('click')
+    expect(getSelectedId()).toBe('3')
+
+    // Keyboard ArrowRight wraps forward to id=1, ArrowLeft wraps backward to id=3
+    const listbox = wrapper.find('[role="listbox"]')
+    await listbox.trigger('keydown', { key: 'ArrowRight' })
+    expect(getSelectedId()).toBe('1')
+    await listbox.trigger('keydown', { key: 'ArrowLeft' })
+    expect(getSelectedId()).toBe('3')
+
+    // Wheel scroll forward wraps to id=1
+    await listbox.trigger('wheel', { deltaY: 120 })
+    expect(getSelectedId()).toBe('1')
+  })
+
   it('loads and displays Datos Bancarios when authenticated and handles 401 gracefully', async () => {
     const authStore = useAuthStore()
     authStore.establecerUsuario({

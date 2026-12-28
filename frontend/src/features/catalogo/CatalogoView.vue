@@ -15,8 +15,8 @@ import type {
 import { useAuthStore } from '@/shared/stores/auth'
 import { useCatalogoStore } from '@/shared/stores/catalogo'
 import { formatFechaHoraMx } from '@/shared/utils/datetime'
-import { formatMxnFromCentavos } from '@/shared/utils/money'
 import { getDatosBancarios } from './api'
+import CatalogoAbanico from './CatalogoAbanico.vue'
 
 const DIAS_HABILES: Record<DiaSemanaHabil, string> = {
   1: 'Lunes',
@@ -46,29 +46,6 @@ let bancoAbortController: AbortController | null = null
 
 function hasActiveRemate(producto: ProductoPublico): boolean {
   return Boolean(producto.remate && producto.remate.stock_remate_libre > 0)
-}
-
-function getStockTotalLibre(producto: ProductoPublico): number {
-  return producto.stock_regular_libre + (producto.remate?.stock_remate_libre ?? 0)
-}
-
-function formatPromoLabel(producto: ProductoPublico): string | null {
-  const remate = producto.remate
-  if (!remate || remate.stock_remate_libre <= 0 || !remate.promo_tipo) {
-    return null
-  }
-  if (remate.promo_tipo === 'NX1' && remate.promo_cantidad) {
-    return `${remate.promo_cantidad}x1`
-  }
-  if (
-    remate.promo_tipo === 'N_POR_PRECIO' &&
-    remate.promo_cantidad &&
-    remate.promo_precio_total_centavos !== null &&
-    remate.promo_precio_total_centavos !== undefined
-  ) {
-    return `${remate.promo_cantidad} por ${formatMxnFromCentavos(remate.promo_precio_total_centavos)}`
-  }
-  return null
 }
 
 const categoriasOrdenadas = computed(() =>
@@ -428,79 +405,10 @@ onBeforeUnmount(() => {
         </BaseButton>
       </div>
 
-      <section
+      <CatalogoAbanico
         v-else-if="productosFiltrados.length > 0"
-        aria-label="Productos del catálogo"
-        class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-      >
-        <ArmorPlate
-          v-for="(producto, index) in productosFiltrados"
-          :key="producto.id"
-          :hud="index === 0"
-          as="article"
-          class="flex flex-col justify-between gap-4"
-        >
-          <div class="space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <StatusTag :variant="hasActiveRemate(producto) ? 'amber' : 'cyan'">
-                {{ hasActiveRemate(producto) ? 'Remate' : 'Regular' }}
-              </StatusTag>
-              <StatusTag :variant="getStockTotalLibre(producto) > 0 ? 'ok' : 'danger'">
-                {{
-                  getStockTotalLibre(producto) > 0
-                    ? `${getStockTotalLibre(producto)} disp.`
-                    : 'Agotado'
-                }}
-              </StatusTag>
-            </div>
-            <h2 class="font-display text-2xl font-extrabold uppercase tracking-[0.04em] text-bone-canvas">
-              {{ producto.nombre }}
-            </h2>
-            <p v-if="producto.descripcion" class="font-body text-sm text-mist-dark">
-              {{ producto.descripcion }}
-            </p>
-            <p v-if="formatPromoLabel(producto)" class="font-mono text-xs font-bold uppercase text-amber-hot">
-              Promo: {{ formatPromoLabel(producto) }}
-            </p>
-            <p v-if="producto.elegible_puntos" class="font-mono text-[11px] uppercase tracking-[0.08em] text-cyan-signal">
-              Elegible para puntos
-            </p>
-          </div>
-
-          <div class="space-y-3">
-            <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <span class="font-mono text-xl font-bold tabular-nums text-amber-core">
-                {{ formatMxnFromCentavos(producto.precio_centavos) }}
-              </span>
-              <span
-                v-if="hasActiveRemate(producto) && producto.remate"
-                class="font-mono text-xs tabular-nums text-holo-cyan"
-              >
-                Remate {{ formatMxnFromCentavos(producto.remate.precio_remate_centavos) }}
-              </span>
-            </div>
-            <p class="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-mist-dark">
-              Disponibilidad:
-              <span
-                class="tabular-nums"
-                :class="
-                  getStockTotalLibre(producto) <= 0
-                    ? 'text-alert-dark'
-                    : getStockTotalLibre(producto) <= 2
-                      ? 'text-amber-core'
-                      : 'text-ok-dark'
-                "
-              >
-                {{
-                  getStockTotalLibre(producto) > 0
-                    ? `${getStockTotalLibre(producto)} ${getStockTotalLibre(producto) === 1 ? 'unidad libre' : 'unidades libres'}`
-                    : 'Sin unidades libres'
-                }}
-              </span>
-            </p>
-          </div>
-        </ArmorPlate>
-      </section>
+        :productos="productosFiltrados"
+      />
 
       <!-- Info panels: Schedule L-V & Datos Bancarios -->
       <div class="grid gap-4 lg:grid-cols-2">
