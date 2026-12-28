@@ -31,14 +31,18 @@ builder.Host.UseSerilog((context, configuration) =>
 });
 
 var isCliCommand = CliCommandRunner.IsCliCommand(args);
-var smtpOptions = SmtpOptionsBinder.Bind(builder.Configuration);
+var smtpOptions = new SmtpOptions();
 if (!isCliCommand)
 {
+    smtpOptions = SmtpOptionsBinder.Bind(builder.Configuration);
     var allowInsecureLocalSmtp = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
     SmtpOptionsValidator.ValidateForEnvironment(smtpOptions, allowInsecureLocalSmtp);
+    builder.Services.Configure<SmtpOptions>(opts => SmtpOptionsBinder.Apply(builder.Configuration, opts));
 }
-
-builder.Services.Configure<SmtpOptions>(opts => SmtpOptionsBinder.Apply(builder.Configuration, opts));
+else
+{
+    builder.Services.Configure<SmtpOptions>(_ => { });
+}
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();

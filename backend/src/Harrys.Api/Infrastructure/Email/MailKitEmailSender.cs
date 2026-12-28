@@ -15,40 +15,49 @@ public sealed partial class MailKitEmailSender(
 {
     private const int SmtpTimeoutMs = 15_000;
 
-    private static readonly string[] RecipientOrMessageErrorIndicators =
-    [
-        "4.2.2",
-        "5.2.2",
-        "5.2.3",
-        "5.3.4",
-        "4.5.3",
-        "5.5.3",
-        "mailbox",
-        "recipient",
-        "message size",
-        "size limit",
-        "user unknown",
-        "no such user",
-        "does not exist",
-        "invalid address",
-    ];
-
+    // PR11-C3: Only unambiguous provider/account sending-quota exhaustion phrases may disable a shared SMTP relay.
+    // Transient throttling ("rate limit exceeded", "too many messages") and unanchored words ("credit", "quota exceeded")
+    // are intentionally excluded so temporary spikes or content rejections never take down the relay for 24h.
     private static readonly string[] AccountQuotaPhrases =
     [
         "daily limit",
         "daily quota",
-        "daily sending",
+        "daily sending limit",
+        "daily sending quota",
         "monthly limit",
         "monthly quota",
-        "monthly sending",
-        "sending limit",
-        "sending quota",
-        "account quota",
-        "plan limit",
-        "credit",
-        "rate limit exceeded",
-        "too many messages",
-        "quota exceeded",
+        "monthly sending limit",
+        "monthly sending quota",
+        "sending limit exceeded",
+        "sending quota exceeded",
+        "account quota exceeded",
+        "plan limit reached",
+        "plan limit exceeded",
+        "out of credits",
+        "insufficient credits",
+    ];
+
+    private static readonly string[] RecipientOrMessagePermanentIndicators =
+    [
+        "5.1.1",
+        "5.1.2",
+        "5.1.3",
+        "5.2.1",
+        "5.2.2",
+        "5.2.3",
+        "5.3.4",
+        "5.4.4",
+        "5.5.0",
+        "5.5.3",
+        "user unknown",
+        "no such user",
+        "does not exist",
+        "invalid address",
+        "mailbox not found",
+        "mailbox quota exceeded",
+        "message size",
+        "size limit",
+        "rejected by policy",
     ];
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "SMTP quota exhausted for provider {Provider}: {Error}")]
@@ -188,17 +197,7 @@ public sealed partial class MailKitEmailSender(
         var code = (int)statusCode;
         var text = message ?? string.Empty;
 
-        // PR11-C3: Never disable a shared SMTP relay for per-recipient/per-message errors (mailbox full, size limit, unknown user).
-        foreach (var indicator in RecipientOrMessageErrorIndicators)
-        {
-            if (text.Contains(indicator, StringComparison.OrdinalIgnoreCase))
-            {
-                return code is >= 500 and < 600
-                    ? EmailSendOutcome.PermanentFailure
-                    : EmailSendOutcome.TransientFailure;
-            }
-        }
-
+        // 1. Strict provider/account quota exhaustion takes precedence (even if message mentions "recipients").
         if (code is 421 or 450 or 451 or 452 or 535 or 550 or 552 or 554)
         {
             foreach (var phrase in AccountQuotaPhrases)
@@ -212,9 +211,25 @@ public sealed partial class MailKitEmailSender(
             }
         }
 
-        // PR11-W5: Non-quota 5xx errors are permanent failures; fail fast so P1/ARCO payloads purge promptly.
-        return code is >= 500 and < 600
-            ? EmailSendOutcome.PermanentFailure
-            : EmailSendOutcome.TransientFailure;
+        // 2. PR11-R2-S1: Provider auth/config/gateway/server 5xx errors must retry instead of purging P1/ARCO payloads.
+        if (code is 502 or 503 or 504 or 530 or 534 or 535)
+        {
+            return EmailSendOutcome.TransientFailure;
+        }
+
+        // 3. Explicit per-recipient / per-message permanent errors fail fast (PS-49).
+        if (code is >= 500 and < 600)
+        {
+            foreach (var indicator in RecipientOrMessagePermanentIndicators)
+            {
+                if (text.Contains(indicator, StringComparison.OrdinalIgnoreCase))
+                {
+                    return EmailSendOutcome.PermanentFailure;
+                }
+            }
+        }
+
+        // 4. All other 4xx / unknown 5xx responses are treated as transient retries rather than destroying queued payloads.
+        return EmailSendOutcome.TransientFailure;
     }
 }
