@@ -8,6 +8,8 @@ using Harrys.Api.Modules.Auth.Entities;
 using Harrys.Api.Modules.Auth.Models;
 using Harrys.Api.Modules.Auth.Services;
 using Harrys.Api.Modules.Configuracion.Models;
+using Harrys.Api.Modules.Notifications.Entities;
+using Harrys.Api.Modules.Notifications.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -167,6 +169,9 @@ public sealed class AuthInfrastructureIntegrationTests
             string tokenClienteMustChange;
             string tokenAdmin;
             long adminCuentaId;
+            long adminUsuarioId;
+            long c1UsuarioId;
+            long c3UsuarioId;
 
             await using (var db = CreateContext(appCs))
             {
@@ -179,11 +184,20 @@ public sealed class AuthInfrastructureIntegrationTests
                 db.Usuarios.AddRange(admin, c1, c2, c3);
                 await db.SaveChangesAsync(ct);
 
+                adminUsuarioId = admin.Id;
+                c1UsuarioId = c1.Id;
+                c3UsuarioId = c3.Id;
+
                 var adminAcc = new CuentaAcceso { UsuarioId = admin.Id, Username = "admin_csrf", Email = "admin.csrf@harrys.local", Telefono = "5500002001", PasswordHash = hasher.Hash("AdminClaveSegura2026!"), CorreoVerificado = true, AvisoPrivacidadAceptadoEn = clock.GetUtcNow(), CreadoEn = clock.GetUtcNow(), ActualizadoEn = clock.GetUtcNow() };
                 var c1Acc = new CuentaAcceso { UsuarioId = c1.Id, Username = "c1_csrf", Email = "c1.csrf@uaq.mx", Telefono = "5500002002", PasswordHash = hasher.Hash("ClienteClave2026"), CorreoVerificado = true, AvisoPrivacidadAceptadoEn = clock.GetUtcNow(), CreadoEn = clock.GetUtcNow(), ActualizadoEn = clock.GetUtcNow() };
                 var c2Acc = new CuentaAcceso { UsuarioId = c2.Id, Username = "c2_csrf", Email = "c2.csrf@uaq.mx", Telefono = "5500002003", PasswordHash = hasher.Hash("ClienteClave2026"), CorreoVerificado = true, AvisoPrivacidadAceptadoEn = clock.GetUtcNow(), CreadoEn = clock.GetUtcNow(), ActualizadoEn = clock.GetUtcNow() };
                 var c3Acc = new CuentaAcceso { UsuarioId = c3.Id, Username = "c3_pwd", Email = "c3.pwd@uaq.mx", Telefono = "5500002004", PasswordHash = hasher.Hash("ClienteClave2026"), CorreoVerificado = true, DebeCambiarPassword = true, AvisoPrivacidadAceptadoEn = clock.GetUtcNow(), CreadoEn = clock.GetUtcNow(), ActualizadoEn = clock.GetUtcNow() };
                 db.CuentasAcceso.AddRange(adminAcc, c1Acc, c2Acc, c3Acc);
+                db.AvisosInApp.AddRange(
+                    new AvisoInApp { UsuarioId = null, Tipo = AvisoTipos.Manual, Titulo = "Aviso Global", Mensaje = "Visible para todos", EsGlobal = true, Activo = true, IniciaEn = clock.GetUtcNow().AddMinutes(-5), CreadoEn = clock.GetUtcNow() },
+                    new AvisoInApp { UsuarioId = adminUsuarioId, Tipo = AvisoTipos.Manual, Titulo = "Aviso Admin Privado", Mensaje = "Solo con TOTP", EsGlobal = false, Activo = true, IniciaEn = clock.GetUtcNow().AddMinutes(-5), CreadoEn = clock.GetUtcNow() },
+                    new AvisoInApp { UsuarioId = c1UsuarioId, Tipo = AvisoTipos.Manual, Titulo = "Aviso C1 Privado", Mensaje = "Solo C1", EsGlobal = false, Activo = true, IniciaEn = clock.GetUtcNow().AddMinutes(-5), CreadoEn = clock.GetUtcNow() },
+                    new AvisoInApp { UsuarioId = c3UsuarioId, Tipo = AvisoTipos.Manual, Titulo = "Aviso C3 Privado", Mensaje = "Solo tras cambio password", EsGlobal = false, Activo = true, IniciaEn = clock.GetUtcNow().AddMinutes(-5), CreadoEn = clock.GetUtcNow() });
                 await db.SaveChangesAsync(ct);
                 adminCuentaId = adminAcc.Id;
 
@@ -241,11 +255,17 @@ public sealed class AuthInfrastructureIntegrationTests
                 c => c.StartsWith($"{AuthCookieNames.DevAntiforgery}=", StringComparison.Ordinal));
 
             // PS-15: Mutating request without CSRF token -> 403 ACCESO_DENEGADO and must NOT slide session expira_en.
+            // Lower expira_en by 10m so a slide would unmistakably update the DB timestamp (> 1m ADMIN threshold).
             DateTimeOffset initialExpiry;
+            var adminTokenHash = TokenCryptoHelper.ComputeSha256Hex(tokenAdmin);
             await using (var db = CreateContext(appCs))
             {
+                initialExpiry = clock.GetUtcNow().AddMinutes(20);
+                await db.SesionesUsuario
+                    .Where(s => s.TokenHash == adminTokenHash)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.ExpiraEn, initialExpiry), ct);
                 initialExpiry = await db.SesionesUsuario
-                    .Where(s => s.TokenHash == TokenCryptoHelper.ComputeSha256Hex(tokenAdmin))
+                    .Where(s => s.TokenHash == adminTokenHash)
                     .Select(s => s.ExpiraEn)
                     .SingleAsync(ct);
             }
@@ -255,10 +275,36 @@ public sealed class AuthInfrastructureIntegrationTests
             using var noCsrfRes = await client.SendAsync(noCsrfReq, ct);
             Assert.Equal(HttpStatusCode.Forbidden, noCsrfRes.StatusCode);
 
+            // PR14-W1: Duplicate X-CSRF-TOKEN headers -> 403 without sliding session.
+            using var dupCsrfReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/configuracion/restablecer");
+            dupCsrfReq.Headers.Add("Cookie", $"{sessionCookieName}={tokenAdmin}; {AuthCookieNames.DevAntiforgery}=fake");
+            dupCsrfReq.Headers.Add("X-CSRF-TOKEN", ["fake-1", "fake-2"]);
+            using var dupCsrfRes = await client.SendAsync(dupCsrfReq, ct);
+            Assert.Equal(HttpStatusCode.Forbidden, dupCsrfRes.StatusCode);
+
+            // PR14-W1: Fake non-empty CSRF header/cookie -> 403 before auth without sliding session.
+            using var fakeCsrfReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/configuracion/restablecer");
+            fakeCsrfReq.Headers.Add("Cookie", $"{sessionCookieName}={tokenAdmin}; {AuthCookieNames.DevAntiforgery}=fake");
+            fakeCsrfReq.Headers.Add("X-CSRF-TOKEN", "fake");
+            using var fakeCsrfRes = await client.SendAsync(fakeCsrfReq, ct);
+            Assert.Equal(HttpStatusCode.Forbidden, fakeCsrfRes.StatusCode);
+
+            // PR14-W1: Valid anonymous CSRF pair replayed with authenticated session -> 403 without sliding session.
+            using (var anonCsrfDoc = JsonDocument.Parse(await csrfRes.Content.ReadAsStringAsync(ct)))
+            {
+                var anonToken = anonCsrfDoc.RootElement.GetProperty("token").GetString()!;
+                var anonCookie = csrfRes.Headers.GetValues("Set-Cookie").First().Split(';', 2)[0];
+                using var replayReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/admin/configuracion/restablecer");
+                replayReq.Headers.Add("Cookie", $"{sessionCookieName}={tokenAdmin}; {anonCookie}");
+                replayReq.Headers.Add("X-CSRF-TOKEN", anonToken);
+                using var replayRes = await client.SendAsync(replayReq, ct);
+                Assert.Equal(HttpStatusCode.Forbidden, replayRes.StatusCode);
+            }
+
             await using (var db = CreateContext(appCs))
             {
                 var afterExpiry = await db.SesionesUsuario
-                    .Where(s => s.TokenHash == TokenCryptoHelper.ComputeSha256Hex(tokenAdmin))
+                    .Where(s => s.TokenHash == adminTokenHash)
                     .Select(s => s.ExpiraEn)
                     .SingleAsync(ct);
                 Assert.Equal(initialExpiry, afterExpiry);
@@ -284,6 +330,29 @@ public sealed class AuthInfrastructureIntegrationTests
             crossSiteReq.Headers.Add("Sec-Fetch-Site", "cross-site");
             using var crossSiteRes = await client.SendAsync(crossSiteReq, ct);
             Assert.Equal(HttpStatusCode.Forbidden, crossSiteRes.StatusCode);
+
+            // PR14-W2: Restricted sessions on anonymous-compatible GET /api/v1/avisos receive ONLY global avisos.
+            using (var restrictedAdminAvisosReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/avisos"))
+            {
+                restrictedAdminAvisosReq.Headers.Add("Cookie", $"{sessionCookieName}={tokenAdmin}");
+                using var restrictedAdminAvisosRes = await client.SendAsync(restrictedAdminAvisosReq, ct);
+                Assert.Equal(HttpStatusCode.OK, restrictedAdminAvisosRes.StatusCode);
+                AssertPrivateNoStore(restrictedAdminAvisosRes);
+                var body = await restrictedAdminAvisosRes.Content.ReadAsStringAsync(ct);
+                Assert.Contains("Aviso Global", body, StringComparison.Ordinal);
+                Assert.DoesNotContain("Aviso Admin Privado", body, StringComparison.Ordinal);
+            }
+
+            using (var restrictedC3AvisosReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/avisos"))
+            {
+                restrictedC3AvisosReq.Headers.Add("Cookie", $"{sessionCookieName}={tokenClienteMustChange}");
+                using var restrictedC3AvisosRes = await client.SendAsync(restrictedC3AvisosReq, ct);
+                Assert.Equal(HttpStatusCode.OK, restrictedC3AvisosRes.StatusCode);
+                AssertPrivateNoStore(restrictedC3AvisosRes);
+                var body = await restrictedC3AvisosRes.Content.ReadAsStringAsync(ct);
+                Assert.Contains("Aviso Global", body, StringComparison.Ordinal);
+                Assert.DoesNotContain("Aviso C3 Privado", body, StringComparison.Ordinal);
+            }
 
             // PS-39: ADMIN without active TOTP gets 403 TOTP_REQUERIDO even with valid CSRF.
             using (var adminNoTotpCsrfReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/auth/csrf"))
@@ -345,29 +414,17 @@ public sealed class AuthInfrastructureIntegrationTests
                 AssertPrivateNoStore(okRes);
             }
 
-            // PS-23 + PR13-W3: Authenticated GET /api/v1/avisos has private, no-store and partitions by account (limit=2/min).
-            for (var i = 0; i < 2; i++)
+            // PS-23 + PR14-W2 + unified ClienteLectura (limit=2/min):
+            // Unrestricted cliente1 receives global + personal aviso, and GET + PATCH share the SAME account bucket.
+            using (var c1AvisosReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/avisos"))
             {
-                using var authAvisosReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/avisos");
-                authAvisosReq.Headers.Add("Cookie", $"{sessionCookieName}={tokenCliente1}");
-                using var authAvisosRes = await client.SendAsync(authAvisosReq, ct);
-                Assert.Equal(HttpStatusCode.OK, authAvisosRes.StatusCode);
-                AssertPrivateNoStore(authAvisosRes);
-            }
-
-            using (var authAvisosLimitedReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/avisos"))
-            {
-                authAvisosLimitedReq.Headers.Add("Cookie", $"{sessionCookieName}={tokenCliente1}");
-                using var authAvisosLimitedRes = await client.SendAsync(authAvisosLimitedReq, ct);
-                Assert.Equal(HttpStatusCode.TooManyRequests, authAvisosLimitedRes.StatusCode);
-            }
-
-            // Cliente 2 on the same IP is NOT rate-limited on GET /api/v1/avisos.
-            using (var c2AvisosReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/avisos"))
-            {
-                c2AvisosReq.Headers.Add("Cookie", $"{sessionCookieName}={tokenCliente2}");
-                using var c2AvisosRes = await client.SendAsync(c2AvisosReq, ct);
-                Assert.Equal(HttpStatusCode.OK, c2AvisosRes.StatusCode);
+                c1AvisosReq.Headers.Add("Cookie", $"{sessionCookieName}={tokenCliente1}");
+                using var c1AvisosRes = await client.SendAsync(c1AvisosReq, ct);
+                Assert.Equal(HttpStatusCode.OK, c1AvisosRes.StatusCode);
+                AssertPrivateNoStore(c1AvisosRes);
+                var body = await c1AvisosRes.Content.ReadAsStringAsync(ct);
+                Assert.Contains("Aviso Global", body, StringComparison.Ordinal);
+                Assert.Contains("Aviso C1 Privado", body, StringComparison.Ordinal);
             }
 
             // PS-14: CLIENTE with debe_cambiar_password=true gets 403 CAMBIO_PASSWORD_REQUERIDO.
@@ -423,10 +480,9 @@ public sealed class AuthInfrastructureIntegrationTests
                 c2CsrfCookie = c2CsrfRes.Headers.GetValues("Set-Cookie").First().Split(';', 2)[0];
             }
 
-            // PS-33: Two distinct accounts from the SAME IP do NOT exhaust each other's quota (limit=2/min per account).
-            for (var i = 0; i < 2; i++)
+            // Unified ClienteLectura: cliente1 already used 1/2 via GET /api/v1/avisos; 1 PATCH consumes 2/2.
+            using (var r = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/avisos/999999/leer"))
             {
-                using var r = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/avisos/999999/leer");
                 r.Headers.Add("Cookie", $"{sessionCookieName}={tokenCliente1}; {c1CsrfCookie}");
                 r.Headers.Add("X-CSRF-TOKEN", c1CsrfToken);
                 using var res = await client.SendAsync(r, ct);
@@ -444,7 +500,14 @@ public sealed class AuthInfrastructureIntegrationTests
                 Assert.Equal(ErrorCodes.LimiteExcedido, doc.RootElement.GetProperty("code").GetString());
             }
 
-            // Cliente 2 from the exact same IP is NOT rate-limited!
+            // Cliente 2 from the exact same IP is NOT rate-limited on GET or PATCH (PS-33)!
+            using (var c2AvisosReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/avisos"))
+            {
+                c2AvisosReq.Headers.Add("Cookie", $"{sessionCookieName}={tokenCliente2}");
+                using var c2AvisosRes = await client.SendAsync(c2AvisosReq, ct);
+                Assert.Equal(HttpStatusCode.OK, c2AvisosRes.StatusCode);
+            }
+
             using (var c2Req = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/avisos/999999/leer"))
             {
                 c2Req.Headers.Add("Cookie", $"{sessionCookieName}={tokenCliente2}; {c2CsrfCookie}");

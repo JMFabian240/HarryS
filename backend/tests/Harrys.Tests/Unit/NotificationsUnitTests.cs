@@ -166,6 +166,73 @@ public sealed class NotificationsUnitTests
     }
 
     [Fact]
+    public void SmtpOptionsBinderAndConnectionStringHelperSupportSecretFilesPerPs30()
+    {
+        var tempFile = Path.Combine(Path.GetTempPath(), $"harrys-secret-{Guid.NewGuid():N}.txt");
+        File.WriteAllText(tempFile, "secret-value-2026\r\n");
+
+        try
+        {
+            var smtpConfig = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["SMTP:PROVIDERS:0:NAME"] = "Brevo",
+                    ["SMTP:PROVIDERS:0:HOST"] = "smtp-relay.brevo.com",
+                    ["SMTP:PROVIDERS:0:PORT"] = "587",
+                    ["SMTP:PROVIDERS:0:USE_STARTTLS"] = "true",
+                    ["SMTP:PROVIDERS:0:PASS_FILE"] = tempFile,
+                    ["SMTP:PROVIDERS:0:DAILY_LIMIT"] = "300",
+                    ["SMTP:PROVIDERS:0:QUOTA_RESET"] = "00:00 UTC",
+                })
+                .Build();
+
+            var smtpOpts = SmtpOptionsBinder.Bind(smtpConfig);
+            Assert.Equal("secret-value-2026", smtpOpts.Providers[0].Pass);
+
+            var missingSmtpConfig = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["SMTP:PROVIDERS:0:NAME"] = "Brevo",
+                    ["SMTP:PROVIDERS:0:HOST"] = "smtp-relay.brevo.com",
+                    ["SMTP:PROVIDERS:0:PASS_FILE"] = $"{tempFile}.missing",
+                })
+                .Build();
+
+            var smtpEx = Assert.Throws<InvalidOperationException>(() => SmtpOptionsBinder.Bind(missingSmtpConfig));
+            Assert.Contains("PASS_FILE", smtpEx.Message, StringComparison.Ordinal);
+
+            var csConfig = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["CONNECTION_STRINGS:DEFAULT_FILE"] = tempFile,
+                })
+                .Build();
+
+            Assert.Equal(
+                "secret-value-2026",
+                Harrys.Api.Common.Configuration.ConnectionStringHelper.ResolveDefaultConnection(csConfig));
+
+            var missingCsConfig = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["CONNECTION_STRINGS:DEFAULT_FILE"] = $"{tempFile}.missing",
+                })
+                .Build();
+
+            var csEx = Assert.Throws<InvalidOperationException>(() =>
+                Harrys.Api.Common.Configuration.ConnectionStringHelper.ResolveDefaultConnection(missingCsConfig));
+            Assert.Contains("CONNECTION_STRINGS__DEFAULT_FILE", csEx.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Fact]
     public void QuotaScheduleHelperHandlesMexicoCityUtcCustomResetAndBackoff()
     {
         // 2026-12-27 05:30 UTC is 2026-12-26 23:30 America/Mexico_City (UTC-6).

@@ -22,6 +22,11 @@ internal static class TestCsrfClientHelper
                 csrfReq.Headers.Add("X-Test-UserId", ids);
             }
 
+            if (request.Headers.TryGetValues("Cookie", out var requestCookies))
+            {
+                csrfReq.Headers.Add("Cookie", requestCookies);
+            }
+
             using var csrfRes = await client.SendAsync(csrfReq, ct);
             csrfRes.EnsureSuccessStatusCode();
 

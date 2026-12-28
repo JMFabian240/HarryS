@@ -141,37 +141,52 @@ public sealed class AuthInfrastructureUnitTests
         const string validHmac = "test-hmac-key-minimum-32-bytes-long!!";
 
         var insecure = new AuthOptions { CookieSecure = false, AllowedHosts = "harrys.example", SecurityEventHmacKey = validHmac, KeysRoot = "/app/keys", DataProtectionCertPath = "/missing.pfx" };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(insecure, requireStrictEnvironment: true));
+        var insecureEx = Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(insecure, requireStrictEnvironment: true));
+        Assert.Contains("PS-01", insecureEx.Message, StringComparison.Ordinal);
 
         var noHmac = new AuthOptions { CookieSecure = true, TrustedProxies = ["172.18.0.0/16"], AllowedHosts = "harrys.example", KeysRoot = "/app/keys", DataProtectionCertPath = "/nonexistent-cert.pfx" };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noHmac, requireStrictEnvironment: true));
+        var noHmacEx = Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noHmac, requireStrictEnvironment: true));
+        Assert.Contains("PS-47", noHmacEx.Message, StringComparison.Ordinal);
 
         var shortHmac = new AuthOptions { CookieSecure = false, SecurityEventHmacKey = "short-key" };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(shortHmac, requireStrictEnvironment: false));
+        var shortHmacEx = Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(shortHmac, requireStrictEnvironment: false));
+        Assert.Contains("PS-47", shortHmacEx.Message, StringComparison.Ordinal);
 
         var wildcardHosts = new AuthOptions { CookieSecure = true, TrustedProxies = ["172.18.0.0/16"], AllowedHosts = "*", SecurityEventHmacKey = validHmac, KeysRoot = "/app/keys", DataProtectionCertPath = "/nonexistent-cert.pfx" };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(wildcardHosts, requireStrictEnvironment: true));
+        var wildcardHostsEx = Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(wildcardHosts, requireStrictEnvironment: true));
+        Assert.Contains("AllowedHosts", wildcardHostsEx.Message, StringComparison.Ordinal);
+
+        var nonEmptyOrigins = new AuthOptions { CookieSecure = true, TrustedProxies = ["172.18.0.0/16"], AllowedHosts = "harrys.example", AllowedOrigins = ["http://localhost:5173"], SecurityEventHmacKey = validHmac, KeysRoot = "/app/keys", DataProtectionCertPath = "/nonexistent-cert.pfx" };
+        var nonEmptyOriginsEx = Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(nonEmptyOrigins, requireStrictEnvironment: true));
+        Assert.Contains("AUTH__ALLOWED_ORIGINS", nonEmptyOriginsEx.Message, StringComparison.Ordinal);
 
         var noKeys = new AuthOptions { CookieSecure = true, TrustedProxies = ["172.18.0.0/16"], AllowedHosts = "harrys.example", SecurityEventHmacKey = validHmac, KeysRoot = "", DataProtectionCertPath = "/missing.pfx" };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noKeys, requireStrictEnvironment: true));
+        var noKeysEx = Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noKeys, requireStrictEnvironment: true));
+        Assert.Contains("APP__KEYS_ROOT", noKeysEx.Message, StringComparison.Ordinal);
 
         var noCert = new AuthOptions { CookieSecure = true, TrustedProxies = ["172.18.0.0/16"], AllowedHosts = "harrys.example", SecurityEventHmacKey = validHmac, KeysRoot = "/app/keys", DataProtectionCertPath = "/nonexistent-cert.pfx" };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noCert, requireStrictEnvironment: true));
+        var noCertEx = Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noCert, requireStrictEnvironment: true));
+        Assert.Contains("DATA_PROTECTION__CERT_PATH", noCertEx.Message, StringComparison.Ordinal);
 
         var noProxies = new AuthOptions { CookieSecure = true, TrustedProxies = [], AllowedHosts = "harrys.example", SecurityEventHmacKey = validHmac, KeysRoot = "/app/keys", DataProtectionCertPath = "/nonexistent-cert.pfx" };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noProxies, requireStrictEnvironment: true));
+        var noProxiesEx = Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(noProxies, requireStrictEnvironment: true));
+        Assert.Contains("NETWORK__TRUSTED_PROXIES", noProxiesEx.Message, StringComparison.Ordinal);
 
         var badProxy = new AuthOptions { CookieSecure = false, TrustedProxies = ["not-a-cidr"] };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(badProxy, requireStrictEnvironment: false));
+        var badProxyEx = Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(badProxy, requireStrictEnvironment: false));
+        Assert.Contains("NETWORK__TRUSTED_PROXIES", badProxyEx.Message, StringComparison.Ordinal);
 
         var wildcardV4 = new AuthOptions { CookieSecure = false, TrustedProxies = ["0.0.0.0/0"] };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(wildcardV4, requireStrictEnvironment: false));
+        var wildcardV4Ex = Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(wildcardV4, requireStrictEnvironment: false));
+        Assert.Contains("wildcard", wildcardV4Ex.Message, StringComparison.OrdinalIgnoreCase);
 
         var wildcardV6 = new AuthOptions { CookieSecure = false, TrustedProxies = ["::/0"] };
-        Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(wildcardV6, requireStrictEnvironment: false));
+        var wildcardV6Ex = Assert.Throws<InvalidOperationException>(() => AuthOptionsValidator.ValidateForEnvironment(wildcardV6, requireStrictEnvironment: false));
+        Assert.Contains("wildcard", wildcardV6Ex.Message, StringComparison.OrdinalIgnoreCase);
 
         var missingPwdFile = new AuthOptions { DataProtectionCertPasswordFile = "/nonexistent-secret-file" };
-        Assert.Throws<InvalidOperationException>(missingPwdFile.ResolveDataProtectionCertPassword);
+        var missingPwdEx = Assert.Throws<InvalidOperationException>(missingPwdFile.ResolveDataProtectionCertPassword);
+        Assert.Contains("DATA_PROTECTION__CERT_PASSWORD_FILE", missingPwdEx.Message, StringComparison.Ordinal);
 
         Assert.Null(AuthOptionsBinder.NormalizeOrigin("https://evil:pass@harrys.example"));
         Assert.Null(AuthOptionsBinder.NormalizeOrigin("https://harrys.example/path"));
@@ -299,6 +314,9 @@ public sealed class AuthInfrastructureUnitTests
         Assert.False(await validMx.HasValidMailDomainAsync("user@localhost", ct));
         Assert.False(await validMx.HasValidMailDomainAsync("user@127.0.0.1", ct));
         Assert.False(await validMx.HasValidMailDomainAsync("not-an-email", ct));
+        Assert.False(await validMx.HasValidMailDomainAsync("a@b@uaq.mx", ct));
+        Assert.False(await validMx.HasValidMailDomainAsync("user@uaq.mx..", ct));
+        Assert.True(await validMx.HasValidMailDomainAsync("user@uaq.mx.", ct));
         Assert.False(await validMx.HasValidMailDomainAsync("user@.example.com", ct));
         Assert.False(await validMx.HasValidMailDomainAsync("user@a..b.com", ct));
         Assert.False(await validMx.HasValidMailDomainAsync("user@exa mple.com", ct));
