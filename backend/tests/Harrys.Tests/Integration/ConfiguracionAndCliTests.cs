@@ -15,6 +15,7 @@ using Harrys.Api.Modules.Configuracion.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -34,15 +35,6 @@ public sealed class ConfiguracionAndCliTests
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
-    }
-
-    private sealed class TestAuthStartupFilter : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.UseAuthentication();
-            next(app);
-        };
     }
 
     private sealed class TestAuthHandler(
@@ -75,6 +67,18 @@ public sealed class ConfiguracionAndCliTests
             var ticket = new AuthenticationTicket(principal, SchemeName);
             return Task.FromResult(AuthenticateResult.Success(ticket));
         }
+
+        protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+        {
+            Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        }
+
+        protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
+        {
+            Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class ThrowingConfiguracionService : IConfiguracionService
@@ -97,13 +101,18 @@ public sealed class ConfiguracionAndCliTests
             .WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Development");
+                builder.UseSetting("AUTH:COOKIE_SECURE", "false");
                 builder.ConfigureTestServices(services =>
                 {
                     services.RemoveAll<IConfiguracionService>();
                     services.AddScoped<IConfiguracionService, ThrowingConfiguracionService>();
-                    services.AddAuthentication(TestAuthHandler.SchemeName)
+                    services.AddAuthentication(options =>
+                        {
+                            options.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;
+                            options.DefaultChallengeScheme = TestAuthHandler.SchemeName;
+                            options.DefaultForbidScheme = TestAuthHandler.SchemeName;
+                        })
                         .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
-                    services.AddTransient<IStartupFilter, TestAuthStartupFilter>();
                 });
             });
 
@@ -457,13 +466,18 @@ public sealed class ConfiguracionAndCliTests
                     builder.UseEnvironment("Development");
                     builder.UseSetting("CONNECTION_STRINGS:DEFAULT", appCs);
                     builder.UseSetting("SMTP:ENABLE_OUTBOX_WORKER", "false");
+                    builder.UseSetting("AUTH:COOKIE_SECURE", "false");
                     builder.ConfigureTestServices(services =>
                     {
                         services.RemoveAll<TimeProvider>();
                         services.AddSingleton<TimeProvider>(time);
-                        services.AddAuthentication(TestAuthHandler.SchemeName)
+                        services.AddAuthentication(options =>
+                            {
+                                options.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;
+                                options.DefaultChallengeScheme = TestAuthHandler.SchemeName;
+                                options.DefaultForbidScheme = TestAuthHandler.SchemeName;
+                            })
                             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
-                        services.AddTransient<IStartupFilter, TestAuthStartupFilter>();
                     });
                 });
 
@@ -481,7 +495,7 @@ public sealed class ConfiguracionAndCliTests
             {
                 req.Headers.Add("X-Test-Role", "CLIENTE");
                 req.Headers.Add("X-Test-UserId", "999");
-                using var res = await client.SendAsync(req, ct);
+                using var res = await TestCsrfClientHelper.SendWithCsrfAsync(client, req, ct);
                 Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
                 AssertPrivateNoStore(res);
             }
@@ -491,7 +505,7 @@ public sealed class ConfiguracionAndCliTests
             {
                 req.Headers.Add("X-Test-Role", "ADMIN");
                 req.Headers.Add("X-Test-UserId", adminUserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                using var res = await client.SendAsync(req, ct);
+                using var res = await TestCsrfClientHelper.SendWithCsrfAsync(client, req, ct);
                 Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
                 AssertPrivateNoStore(res);
             }
@@ -501,7 +515,7 @@ public sealed class ConfiguracionAndCliTests
             {
                 req.Headers.Add("X-Test-Role", "ADMIN");
                 req.Headers.Add("X-Test-UserId", adminUserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                using var res = await client.SendAsync(req, ct);
+                using var res = await TestCsrfClientHelper.SendWithCsrfAsync(client, req, ct);
                 Assert.Equal(HttpStatusCode.MethodNotAllowed, res.StatusCode);
                 AssertPrivateNoStore(res);
             }
@@ -511,7 +525,7 @@ public sealed class ConfiguracionAndCliTests
             {
                 req.Headers.Add("X-Test-Role", "ADMIN");
                 req.Headers.Add("X-Test-UserId", adminUserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                using var res = await client.SendAsync(req, ct);
+                using var res = await TestCsrfClientHelper.SendWithCsrfAsync(client, req, ct);
                 Assert.Equal(HttpStatusCode.OK, res.StatusCode);
                 AssertPrivateNoStore(res);
 
@@ -531,7 +545,7 @@ public sealed class ConfiguracionAndCliTests
                     Encoding.UTF8);
                 req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/merge-patch+json");
 
-                using var res = await client.SendAsync(req, ct);
+                using var res = await TestCsrfClientHelper.SendWithCsrfAsync(client, req, ct);
                 Assert.Equal(HttpStatusCode.OK, res.StatusCode);
                 Assert.True(res.Headers.CacheControl?.Private == true && res.Headers.CacheControl?.NoStore == true);
 
@@ -559,7 +573,7 @@ public sealed class ConfiguracionAndCliTests
                 req.Headers.Add("X-Test-UserId", adminUserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 req.Content = new StringContent("{}", Encoding.UTF8);
                 req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/merge-patch+json");
-                using var res = await client.SendAsync(req, ct);
+                using var res = await TestCsrfClientHelper.SendWithCsrfAsync(client, req, ct);
                 Assert.Equal(HttpStatusCode.OK, res.StatusCode);
             }
 
@@ -576,7 +590,7 @@ public sealed class ConfiguracionAndCliTests
                 req.Headers.Add("X-Test-UserId", adminUserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 req.Content = new StringContent("{}", Encoding.UTF8);
                 req.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(badMediaType);
-                using var res = await client.SendAsync(req, ct);
+                using var res = await TestCsrfClientHelper.SendWithCsrfAsync(client, req, ct);
                 Assert.Equal(HttpStatusCode.UnsupportedMediaType, res.StatusCode);
                 AssertPrivateNoStore(res);
             }
@@ -603,7 +617,7 @@ public sealed class ConfiguracionAndCliTests
                 req.Content = new StringContent(badJson, Encoding.UTF8);
                 req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/merge-patch+json");
 
-                using var res = await client.SendAsync(req, ct);
+                using var res = await TestCsrfClientHelper.SendWithCsrfAsync(client, req, ct);
                 Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
                 AssertPrivateNoStore(res);
                 using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -626,7 +640,7 @@ public sealed class ConfiguracionAndCliTests
                 req.Content = new StringContent("""{"punto_fijo":"Bloqueado"}""", Encoding.UTF8);
                 req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/merge-patch+json");
 
-                using var res = await client.SendAsync(req, ct);
+                using var res = await TestCsrfClientHelper.SendWithCsrfAsync(client, req, ct);
                 Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
                 AssertPrivateNoStore(res);
                 using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -648,7 +662,7 @@ public sealed class ConfiguracionAndCliTests
             {
                 req.Headers.Add("X-Test-Role", "ADMIN");
                 req.Headers.Add("X-Test-UserId", adminUserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                using var res = await client.SendAsync(req, ct);
+                using var res = await TestCsrfClientHelper.SendWithCsrfAsync(client, req, ct);
                 Assert.Equal(HttpStatusCode.OK, res.StatusCode);
                 Assert.True(res.Headers.CacheControl?.Private == true && res.Headers.CacheControl?.NoStore == true);
 

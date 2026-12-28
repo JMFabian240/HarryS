@@ -9,11 +9,15 @@ using Harrys.Api.Data;
 using Harrys.Api.Infrastructure.BackgroundWorkers;
 using Harrys.Api.Infrastructure.Email;
 using Harrys.Api.Modules.Auditoria.Services;
+using Harrys.Api.Modules.Auth.Endpoints;
+using Harrys.Api.Modules.Auth.Infrastructure;
+using Harrys.Api.Modules.Auth.Models;
 using Harrys.Api.Modules.Configuracion.Endpoints;
 using Harrys.Api.Modules.Configuracion.Services;
 using Harrys.Api.Modules.Notifications.Endpoints;
 using Harrys.Api.Modules.Notifications.Services;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Scalar.AspNetCore;
@@ -32,16 +36,37 @@ builder.Host.UseSerilog((context, configuration) =>
 
 var isCliCommand = CliCommandRunner.IsCliCommand(args);
 var smtpOptions = new SmtpOptions();
+var authOptions = new AuthOptions();
 if (!isCliCommand)
 {
     smtpOptions = SmtpOptionsBinder.Bind(builder.Configuration);
     var allowInsecureLocalSmtp = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
     SmtpOptionsValidator.ValidateForEnvironment(smtpOptions, allowInsecureLocalSmtp);
     builder.Services.Configure<SmtpOptions>(opts => SmtpOptionsBinder.Apply(builder.Configuration, opts));
+
+    authOptions = AuthOptionsBinder.Bind(builder.Configuration);
+    AuthOptionsValidator.ValidateForEnvironment(authOptions, builder.Environment.IsProduction());
+    builder.Services.AddHarrysAuthInfrastructure(builder.Configuration, authOptions, builder.Environment.IsProduction());
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        var (proxyAddresses, proxyNetworks) = AuthOptionsBinder.ParseTrustedProxies(authOptions.TrustedProxies);
+        foreach (var proxyIp in proxyAddresses)
+        {
+            options.KnownProxies.Add(proxyIp);
+        }
+
+        foreach (var network in proxyNetworks)
+        {
+            options.KnownIPNetworks.Add(network);
+        }
+    });
 }
 else
 {
     builder.Services.Configure<SmtpOptions>(_ => { });
+    builder.Services.Configure<AuthOptions>(_ => { });
 }
 
 builder.Services.AddSingleton(TimeProvider.System);
@@ -108,6 +133,7 @@ if (isCliCommand)
     return;
 }
 
+app.UseForwardedHeaders();
 app.UseMiddleware<RequestIdMiddleware>();
 app.UseSerilogRequestLogging();
 app.UseMiddleware<AdminNoStoreMiddleware>();
@@ -139,14 +165,17 @@ app.UseStatusCodePages(async statusCodeContext =>
         statusCodeContext.HttpContext.RequestAborted);
 });
 
-// NOTE: When Auth/CSRF/RateLimiter are added in T4, place UseAuthentication(), UseAuthorization(),
-// CSRF validation, and UseRateLimiter() BEFORE IdempotencyMiddleware.
+app.UseMiddleware<OriginCheckMiddleware>();
+app.UseAuthentication();
+app.UseMiddleware<CsrfAndOriginMiddleware>();
+app.UseRateLimiter();
+app.UseAuthorization();
 app.UseMiddleware<IdempotencyMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference().AllowAnonymous();
 }
 
 app.MapHealthChecks("/api/v1/health", new HealthCheckOptions
@@ -183,8 +212,9 @@ app.MapHealthChecks("/api/v1/health", new HealthCheckOptions
             });
         await context.Response.WriteAsJsonAsync(errorPayload, context.RequestAborted);
     },
-});
+}).AllowAnonymous();
 
+app.MapAuthCsrfEndpoints();
 app.MapConfiguracionEndpoints();
 app.MapAvisosEndpoints();
 app.MapAdminAvisosEndpoints();

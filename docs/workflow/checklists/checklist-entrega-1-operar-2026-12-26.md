@@ -29,9 +29,9 @@ Lista de verificación ejecutable por fases para la **Entrega 1: Operar** de **H
 
 ## Fase 2 — Seguridad, Autenticación, 2FA TOTP/Dispositivos y ARCO (`T4`–`T7` · Secuencial)
 
-- [ ] `T4` — Implementar hashing `Argon2id` (`19 MiB / t=2 / p=1`), comparación en tiempo constante (`PS-08`), diccionario de 10 000 contraseñas comunes y política de longitudes (`CLIENTE` 8–128, `ADMIN` ≥16 + `debe_cambiar_password=true`).
-- [ ] `T4` — Configurar Data Protection cifrado con certificado en `/app/keys` (`PS-45`), `IDnsMxValidator` (`DnsClient`), cookies `__Host-harrys_session`, `__Host-harrys_2fa`, `__Host-harrys_device` (`PS-01`–`PS-04`) y fallo de arranque en `Production` si `AUTH__COOKIE_SECURE=false`.
-- [ ] `T4` — Implementar `GET /csrf`, validación `X-CSRF-TOKEN` + `Origin` estricto (`PS-15`), `FallbackPolicy` + `AdminOnly` + anti-IDOR `404` (`PS-16`) y `RateLimiter` (`PS-33`).
+- [x] `T4` — Implementar hashing `Argon2id` (`19 MiB / t=2 / p=1`), comparación en tiempo constante (`PS-08`), diccionario de 10 000 contraseñas comunes y política de longitudes (`CLIENTE` 8–128, `ADMIN` ≥16 + `debe_cambiar_password=true`).
+- [x] `T4` — Configurar Data Protection cifrado con certificado en `/app/keys` (`PS-45`), `IDnsMxValidator` (`DnsClient`), cookies `__Host-harrys_session`, `__Host-harrys_2fa`, `__Host-harrys_device` (`PS-01`–`PS-04`) y fallo de arranque en `Production` si `AUTH__COOKIE_SECURE=false`.
+- [x] `T4` — Implementar `GET /csrf`, validación `X-CSRF-TOKEN` + `Origin` estricto (`PS-15`), `FallbackPolicy` + `AdminOnly` + anti-IDOR `404` (`PS-16`) y `RateLimiter` (`PS-33`).
 - [ ] `T5` — Implementar `GET /aviso-privacidad`, `POST /registro`, `POST /verificar-otp`, `POST /registro/reenviar-otp`, `POST /registro/corregir-correo`, `DELETE /registro/cancelar` respetando contrato anti-enumeración `PS-13` y consumo atómico `PS-52`.
 - [ ] `T5` — Implementar `CleanupPendientesWorker` (purga automática 24–48 h) y verificar prueba de integración `CA-02` con `FakeTimeProvider`.
 - [ ] `T6` — Implementar `POST /login`, `POST /segundo-factor`, `POST /logout`, `POST /totp/{configurar,activar,desactivar}`, `GET/DELETE /dispositivos`, `POST /recuperar-password`, `POST /restablecer-password`, `POST /cambiar-password`, `POST /cambiar-correo`, `POST /confirmar-correo`, `GET /perfil`.

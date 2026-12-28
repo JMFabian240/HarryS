@@ -18,4 +18,7 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Common\Security\common-passwords-10k.txt" />
+  </ItemGroup>
 </Project>

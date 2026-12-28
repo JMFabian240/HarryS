@@ -22,19 +22,8 @@ public sealed class CliCommandRunner(
     TextWriter stdout,
     TextWriter stderr)
 {
-    public const int AdminMinPasswordLength = 16;
-    public const int AdminMaxPasswordLength = 128;
-
-    // TODO: [2026-12-27] Cargar diccionario embebido de 10 000 contraseñas comunes (PS-06) en T4 junto con el módulo Auth.
-    private static readonly HashSet<string> CommonWeakPasswords = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "password12345678",
-        "1234567890123456",
-        "qwertyuiopasdfgh",
-        "administrador123",
-        "harrysadmin12345",
-        "cambiar_admin_password_min_16_chars",
-    };
+    public const int AdminMinPasswordLength = PasswordPolicyValidator.AdminMinLength;
+    public const int AdminMaxPasswordLength = PasswordPolicyValidator.MaxLength;
 
     private static readonly HashSet<string> SupportedCommands = new(StringComparer.Ordinal)
     {
@@ -108,21 +97,10 @@ public sealed class CliCommandRunner(
                 return 1;
             }
 
-            if (string.IsNullOrEmpty(adminPassword) ||
-                adminPassword.Length < AdminMinPasswordLength ||
-                adminPassword.Length > AdminMaxPasswordLength)
+            var passwordValidation = PasswordPolicyValidator.Validate(adminPassword, "ADMIN", adminUsername, adminEmail);
+            if (!passwordValidation.IsValid)
             {
-                await stderr.WriteLineAsync(
-                    $"ERROR (PS-14/PS-06): ADMIN_SEED__PASSWORD es obligatorio al crear el administrador y debe tener entre {AdminMinPasswordLength} y {AdminMaxPasswordLength} caracteres.");
-                return 1;
-            }
-
-            if (string.Equals(adminPassword, adminUsername, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(adminPassword, adminEmail, StringComparison.OrdinalIgnoreCase) ||
-                CommonWeakPasswords.Contains(adminPassword))
-            {
-                await stderr.WriteLineAsync(
-                    "ERROR (PS-06): ADMIN_SEED__PASSWORD no puede ser común ni coincidir con el usuario o correo del administrador.");
+                await stderr.WriteLineAsync($"ERROR (PS-14/PS-06): {passwordValidation.ErrorMessage}");
                 return 1;
             }
 

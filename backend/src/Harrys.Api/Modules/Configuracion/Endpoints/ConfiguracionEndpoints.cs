@@ -1,8 +1,7 @@
-using System.Globalization;
 using System.Net.Mime;
-using System.Security.Claims;
 using System.Text.Json;
 using Harrys.Api.Common.Errors;
+using Harrys.Api.Common.Security;
 using Harrys.Api.Modules.Configuracion.Services;
 
 namespace Harrys.Api.Modules.Configuracion.Endpoints;
@@ -13,26 +12,23 @@ public static class ConfiguracionEndpoints
 
     public static IEndpointRouteBuilder MapConfiguracionEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/admin/configuracion");
+        var group = app.MapGroup("/api/v1/admin/configuracion")
+            .RequireAuthorization(AuthPolicyNames.AdminOnly)
+            .RequireRateLimiting(RateLimitPolicyNames.Admin);
 
-        group.MapGet("/", async (HttpContext ctx, IConfiguracionService service, CancellationToken ct) =>
+        group.MapGet("/", async (IConfiguracionService service, CancellationToken ct) =>
         {
-            var auth = RequireAdmin(ctx);
-            if (auth.Error is not null)
-            {
-                return auth.Error;
-            }
-
             var dto = await service.ObtenerAsync(ct);
             return Results.Ok(dto);
         });
 
         group.MapPatch("/", async (HttpContext ctx, IConfiguracionService service, CancellationToken ct) =>
         {
-            var auth = RequireAdmin(ctx);
-            if (auth.Error is not null)
+            if (!ctx.User.TryGetUsuarioId(out var usuarioId))
             {
-                return auth.Error;
+                return Results.Json(
+                    ApiErrorEnvelope.Create(ErrorCodes.SesionRequerida, "Sesión inválida."),
+                    statusCode: StatusCodes.Status401Unauthorized);
             }
 
             if (!IsSupportedPatchContentType(ctx.Request.ContentType))
@@ -59,20 +55,21 @@ public static class ConfiguracionEndpoints
 
             using (doc)
             {
-                var updated = await service.ActualizarAsync(doc.RootElement, auth.UsuarioId, ct);
+                var updated = await service.ActualizarAsync(doc.RootElement, usuarioId, ct);
                 return Results.Ok(updated);
             }
         });
 
         group.MapPost("/restablecer", async (HttpContext ctx, IConfiguracionService service, CancellationToken ct) =>
         {
-            var auth = RequireAdmin(ctx);
-            if (auth.Error is not null)
+            if (!ctx.User.TryGetUsuarioId(out var usuarioId))
             {
-                return auth.Error;
+                return Results.Json(
+                    ApiErrorEnvelope.Create(ErrorCodes.SesionRequerida, "Sesión inválida."),
+                    statusCode: StatusCodes.Status401Unauthorized);
             }
 
-            var restored = await service.RestablecerFabricaAsync(auth.UsuarioId, ct);
+            var restored = await service.RestablecerFabricaAsync(usuarioId, ct);
             return Results.Ok(restored);
         });
 
@@ -101,35 +98,5 @@ public static class ConfiguracionEndpoints
         {
             return false;
         }
-    }
-
-    // TODO: [2026-12-26] Auth cookie middleware pendiente de T4 - reemplazar verificacion manual de ClaimsPrincipal por .RequireAuthorization("AdminOnly")
-    private static (long UsuarioId, IResult? Error) RequireAdmin(HttpContext ctx)
-    {
-        if (ctx.User.Identity?.IsAuthenticated != true)
-        {
-            return (0, Results.Json(
-                ApiErrorEnvelope.Create(ErrorCodes.SesionRequerida, "Debes iniciar sesión para continuar."),
-                statusCode: StatusCodes.Status401Unauthorized));
-        }
-
-        if (!ctx.User.IsInRole("ADMIN"))
-        {
-            return (0, Results.Json(
-                ApiErrorEnvelope.Create(ErrorCodes.AccesoDenegado, "No tienes permisos para ejecutar esta operación."),
-                statusCode: StatusCodes.Status403Forbidden));
-        }
-
-        var rawId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ctx.User.FindFirstValue("sub");
-        if (string.IsNullOrEmpty(rawId) ||
-            !long.TryParse(rawId, NumberStyles.None, CultureInfo.InvariantCulture, out var usuarioId) ||
-            usuarioId <= 0)
-        {
-            return (0, Results.Json(
-                ApiErrorEnvelope.Create(ErrorCodes.SesionRequerida, "Sesión inválida."),
-                statusCode: StatusCodes.Status401Unauthorized));
-        }
-
-        return (usuarioId, null);
     }
 }
