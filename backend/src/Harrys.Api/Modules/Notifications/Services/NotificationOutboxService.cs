@@ -10,6 +10,7 @@ namespace Harrys.Api.Modules.Notifications.Services;
 
 public sealed class NotificationOutboxService(
     HarrysDbContext db,
+    IServiceScopeFactory scopeFactory,
     IOptions<SmtpOptions> smtpOptions,
     TimeProvider timeProvider) : INotificationOutboxService
 {
@@ -105,7 +106,10 @@ public sealed class NotificationOutboxService(
             ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct)
             : null;
 
-        await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", ct);
+        if (ownsTx)
+        {
+            await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", ct);
+        }
 
         // PR11-W3: Serialize anonymous capacity checks within the quota window to prevent TOCTOU races.
         var lockKey = $"anon_cap:{startWindowUtc.UtcDateTime:yyyy-MM-ddTHH:mm}";
@@ -149,19 +153,35 @@ public sealed class NotificationOutboxService(
             return true;
         }
 
-        await EmitDailyAdminAlertIfMissingAsync(
-            db,
-            nowUtc,
-            startWindowUtc,
-            endWindowUtc,
-            AvisoTipos.AlertaCuotaAnon40,
-            "Límite diario de correos anónimos alcanzado",
-            $"Los flujos anónimos alcanzaron el {options.AnonymousDailyCapPercent}% ({usedAnonToday}/{maxAnon} de {usableDailyLimit} diarios utilizables). Se pausan temporalmente nuevos envíos anónimos para proteger la cuota transaccional.",
-            ct);
+        // PR11-W3: When inside a caller transaction, persist the admin alert in an isolated DbContext/transaction
+        // so rolling back the caller (e.g. to return 429) never loses ALERTA_CUOTA_ANON_40 or flushes dirty caller state.
+        var alertTitle = "Límite diario de correos anónimos alcanzado";
+        var alertMessage = $"Los flujos anónimos alcanzaron el {options.AnonymousDailyCapPercent}% ({usedAnonToday}/{maxAnon} de {usableDailyLimit} diarios utilizables). Se pausan temporalmente nuevos envíos anónimos para proteger la cuota transaccional.";
 
-        if (tx is not null)
+        if (ownsTx)
         {
-            await tx.CommitAsync(ct);
+            await EmitDailyAdminAlertIfMissingAsync(
+                db,
+                nowUtc,
+                startWindowUtc,
+                endWindowUtc,
+                AvisoTipos.AlertaCuotaAnon40,
+                alertTitle,
+                alertMessage,
+                ct);
+            await tx!.CommitAsync(ct);
+        }
+        else
+        {
+            await EmitDailyAdminAlertInIsolatedScopeAsync(
+                scopeFactory,
+                nowUtc,
+                startWindowUtc,
+                endWindowUtc,
+                AvisoTipos.AlertaCuotaAnon40,
+                alertTitle,
+                alertMessage,
+                ct);
         }
 
         return false;
@@ -210,6 +230,29 @@ public sealed class NotificationOutboxService(
         return (startUtc, window.NextDailyResetUtc);
     }
 
+    private static async Task EmitDailyAdminAlertInIsolatedScopeAsync(
+        IServiceScopeFactory scopeFactory,
+        DateTimeOffset nowUtc,
+        DateTimeOffset startWindowUtc,
+        DateTimeOffset endWindowUtc,
+        string tipo,
+        string titulo,
+        string mensaje,
+        CancellationToken ct)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var isolatedDb = scope.ServiceProvider.GetRequiredService<HarrysDbContext>();
+        await EmitDailyAdminAlertIfMissingAsync(
+            isolatedDb,
+            nowUtc,
+            startWindowUtc,
+            endWindowUtc,
+            tipo,
+            titulo,
+            mensaje,
+            ct);
+    }
+
     internal static async Task EmitDailyAdminAlertIfMissingAsync(
         HarrysDbContext db,
         DateTimeOffset nowUtc,
@@ -225,7 +268,10 @@ public sealed class NotificationOutboxService(
             ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct)
             : null;
 
-        await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", ct);
+        if (ownsTx)
+        {
+            await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", ct);
+        }
 
         // Atomic deduplication per (tipo, windowStart) across concurrent workers without requiring a schema change.
         var lockKey = $"{tipo}:{startWindowUtc.UtcDateTime:yyyy-MM-ddTHH:mm}";

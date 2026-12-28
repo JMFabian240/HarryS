@@ -23,6 +23,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -105,7 +106,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
         {
             await using (var seedDb = CreateContext(appCs))
             {
-                var notifier = new NotificationOutboxService(seedDb, Options.Create(SingleProviderOptions(100)), new MutableTimeProvider(now));
+                var notifier = CreateNotifier(seedDb, appCs, Options.Create(SingleProviderOptions(100)), new MutableTimeProvider(now));
                 for (var i = 1; i <= 20; i++)
                 {
                     notifier.EncolarCorreo(new EncolarCorreoEntrada(
@@ -130,7 +131,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
             var task1 = Task.Run(async () =>
             {
                 await using var db1 = CreateContext(appCs);
-                var p1 = new OutboxProcessor(db1, sender, options, new MutableTimeProvider(now));
+                var p1 = new OutboxProcessor(db1, sender, options, new MutableTimeProvider(now), NullLogger<OutboxProcessor>.Instance);
                 var totalSent = 0;
                 for (var round = 0; round < 5; round++)
                 {
@@ -148,7 +149,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
             var task2 = Task.Run(async () =>
             {
                 await using var db2 = CreateContext(appCs);
-                var p2 = new OutboxProcessor(db2, sender, options, new MutableTimeProvider(now));
+                var p2 = new OutboxProcessor(db2, sender, options, new MutableTimeProvider(now), NullLogger<OutboxProcessor>.Instance);
                 var totalSent = 0;
                 for (var round = 0; round < 5; round++)
                 {
@@ -215,7 +216,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
             long expiredP1Id;
             await using (var db = CreateContext(appCs))
             {
-                var notifier = new NotificationOutboxService(db, cascadeOptions, clock);
+                var notifier = CreateNotifier(db, appCs, cascadeOptions, clock);
                 var p1 = notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "otp@uaq.mx", "Código de verificación — Harry'S", "Tu OTP es 123456", EmailPriorities.P1, now.AddMinutes(10)));
                 var arco = notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "arco@uaq.mx", EmailTemplateSubjects.ArcoBajaConfirmacion, "Tu cuenta fue eliminada.", EmailPriorities.P1, now.AddHours(1)));
                 var expired = notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "exp@uaq.mx", "Código de verificación — expirado", "OTP viejo 999999", EmailPriorities.P1, now.AddMinutes(-1)));
@@ -227,7 +228,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
 
             await using (var db = CreateContext(appCs))
             {
-                var processor = new OutboxProcessor(db, cascadeSender, cascadeOptions, clock);
+                var processor = new OutboxProcessor(db, cascadeSender, cascadeOptions, clock, NullLogger<OutboxProcessor>.Instance);
                 var summary = await processor.ProcessPendingBatchAsync(ct);
                 Assert.Equal(2, summary.Sent);
                 Assert.Equal(1, summary.Expired);
@@ -265,7 +266,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
             long allExhaustedId;
             await using (var db = CreateContext(appCs))
             {
-                var notifier = new NotificationOutboxService(db, cascadeOptions, clock);
+                var notifier = CreateNotifier(db, appCs, cascadeOptions, clock);
                 var row = notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "wait@uaq.mx", "Espera cuota", "Body", EmailPriorities.P2));
                 await db.SaveChangesAsync(ct);
                 allExhaustedId = row.Id;
@@ -273,7 +274,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
 
             await using (var db = CreateContext(appCs))
             {
-                var processor = new OutboxProcessor(db, exhaustedSender, cascadeOptions, clock);
+                var processor = new OutboxProcessor(db, exhaustedSender, cascadeOptions, clock, NullLogger<OutboxProcessor>.Instance);
                 var summary = await processor.ProcessPendingBatchAsync(ct);
                 Assert.Equal(1, summary.Deferred);
             }
@@ -317,7 +318,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
                     ActualizadoEn = now,
                 });
 
-                var notifier = new NotificationOutboxService(db, reserveOptions, clock);
+                var notifier = CreateNotifier(db, appCs, reserveOptions, clock);
                 var p2 = notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "p2@uaq.mx", "Aviso regular", "Body P2", EmailPriorities.P2));
                 var p1 = notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "p1@uaq.mx", "Código de verificación", "OTP 424242", EmailPriorities.P1));
                 await db.SaveChangesAsync(ct);
@@ -327,7 +328,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
 
             await using (var db = CreateContext(appCs))
             {
-                var processor = new OutboxProcessor(db, okSender, reserveOptions, clock);
+                var processor = new OutboxProcessor(db, okSender, reserveOptions, clock, NullLogger<OutboxProcessor>.Instance);
                 var summary = await processor.ProcessPendingBatchAsync(ct);
                 Assert.Equal(1, summary.Sent);
                 Assert.Equal(1, summary.Deferred);
@@ -372,7 +373,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
                 db.EmailOutbox.RemoveRange(db.EmailOutbox);
                 await db.SaveChangesAsync(ct);
 
-                var notifier = new NotificationOutboxService(db, failOptions, clock);
+                var notifier = CreateNotifier(db, appCs, failOptions, clock);
                 var row = notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "flaky@uaq.mx", "Código de verificación flaky", "Secret OTP", EmailPriorities.P1));
                 await db.SaveChangesAsync(ct);
                 flakyId = row.Id;
@@ -383,7 +384,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
             {
                 var attemptNow = clock.GetUtcNow();
                 await using var db = CreateContext(appCs);
-                var processor = new OutboxProcessor(db, flakySender, failOptions, clock);
+                var processor = new OutboxProcessor(db, flakySender, failOptions, clock, NullLogger<OutboxProcessor>.Instance);
                 await processor.ProcessPendingBatchAsync(ct);
 
                 var row = await db.EmailOutbox.AsNoTracking().SingleAsync(e => e.Id == flakyId, ct);
@@ -407,7 +408,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
             // Password recovery, TOTP alerts, and non-OTP UsuarioId==null rows MUST NOT consume the 40% anonymous cap.
             await using (var db = CreateContext(appCs))
             {
-                var notifier = new NotificationOutboxService(db, failOptions, clock);
+                var notifier = CreateNotifier(db, appCs, failOptions, clock);
                 notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "recover@uaq.mx", "Recuperación de contraseña — Harry'S", "Reset", EmailPriorities.P1));
                 notifier.EncolarCorreo(new EncolarCorreoEntrada(adminId, "admin@harrys.local", "Alerta de seguridad: TOTP reiniciado por CLI", "TOTP reset", EmailPriorities.P1));
                 notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "info@uaq.mx", "Confirmación de venta", "Recibo", EmailPriorities.P2));
@@ -423,7 +424,13 @@ public sealed class OutboxConcurrencyAndPolicyTests
                 notifier.EncolarCorreo(new EncolarCorreoEntrada(null, "anon2@uaq.mx", "Código de verificación 2", "Body", EmailPriorities.P1));
                 await db.SaveChangesAsync(ct);
 
-                Assert.False(await notifier.VerificarCapacidadAnonimaAsync(ct));
+                // PR11-W3: Even if the caller rolls back to return 429, ALERTA_CUOTA_ANON_40 persists via isolated scope.
+                await using (var rolledBackTx = await db.Database.BeginTransactionAsync(ct))
+                {
+                    Assert.False(await notifier.VerificarCapacidadAnonimaAsync(ct));
+                    await rolledBackTx.RollbackAsync(ct);
+                }
+
                 Assert.False(await notifier.VerificarCapacidadAnonimaAsync(ct));
 
                 var anonAlerts = await db.AvisosInApp
@@ -469,7 +476,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
 
             await using (var db = CreateContext(appCs))
             {
-                var processor = new OutboxProcessor(db, okSender, failOptions, clock);
+                var processor = new OutboxProcessor(db, okSender, failOptions, clock, NullLogger<OutboxProcessor>.Instance);
                 var sweepSummary = await processor.ProcessPendingBatchAsync(ct);
                 Assert.Equal(2, sweepSummary.Expired);
 
@@ -520,7 +527,7 @@ public sealed class OutboxConcurrencyAndPolicyTests
 
             await using (var db = CreateContext(appCs))
             {
-                var processor = new OutboxProcessor(db, okSender, failOptions, clock);
+                var processor = new OutboxProcessor(db, okSender, failOptions, clock, NullLogger<OutboxProcessor>.Instance);
                 var purged = await processor.PurgeExpiredRetentionAsync(ct);
                 Assert.Equal(1, purged);
 
@@ -534,6 +541,60 @@ public sealed class OutboxConcurrencyAndPolicyTests
                 var recentAfter = await db.EmailOutbox.AsNoTracking().SingleAsync(e => e.Id == recentSentId, ct);
                 Assert.Equal("recent@uaq.mx", recentAfter.DestinatarioEmail);
                 Assert.Equal("Detalle reciente", recentAfter.CuerpoTexto);
+            }
+
+            // 7. PR11-R2-C1: Lease renewed during cascade followed by ArgumentException still records FALLIDO & purges P1 body.
+            long renewedFailId;
+            await using (var db = CreateContext(appCs))
+            {
+                var row = new EmailOutbox
+                {
+                    DestinatarioEmail = "renewfail@uaq.mx",
+                    Asunto = "Código de verificación",
+                    CuerpoTexto = "OTP_TO_PURGE",
+                    Prioridad = EmailPriorities.P1,
+                    Estado = EmailOutboxStates.Pendiente,
+                    Intentos = 0,
+                    ProximoIntentoEn = clock.GetUtcNow().AddMinutes(-1),
+                    CreadoEn = clock.GetUtcNow().AddMinutes(-1),
+                };
+                db.EmailOutbox.Add(row);
+                await db.SaveChangesAsync(ct);
+                renewedFailId = row.Id;
+            }
+
+            var renewOptions = Options.Create(new SmtpOptions
+            {
+                P1Reserve = 0,
+                AdminAlertThresholdPercent = 80,
+                OutboxBatchSize = 20,
+                Providers =
+                [
+                    new SmtpProviderOptions { Name = "RenewP1", Host = "p1", Port = 587, UseStartTls = true, DailyLimit = 5, QuotaReset = "00:00 UTC" },
+                    new SmtpProviderOptions { Name = "RenewP2", Host = "p2", Port = 587, UseStartTls = true, DailyLimit = 5, QuotaReset = "00:00 UTC" },
+                ],
+            });
+
+            var renewThenThrowSender = new FakeEmailSender((prov, _, _) =>
+            {
+                if (prov.Name == "RenewP1")
+                {
+                    return Task.FromResult(new EmailSendResult(EmailSendOutcome.DailyQuotaExhausted, "452 daily limit exceeded"));
+                }
+
+                throw new ArgumentException("Simulated PS-19 header injection after lease renewal");
+            });
+
+            await using (var db = CreateContext(appCs))
+            {
+                var processor = new OutboxProcessor(db, renewThenThrowSender, renewOptions, clock, NullLogger<OutboxProcessor>.Instance);
+                var summary = await processor.ProcessPendingBatchAsync(ct);
+                Assert.Equal(1, summary.Failed);
+
+                var rowAfter = await db.EmailOutbox.AsNoTracking().SingleAsync(e => e.Id == renewedFailId, ct);
+                Assert.Equal(EmailOutboxStates.Fallido, rowAfter.Estado);
+                Assert.Equal(1, rowAfter.Intentos);
+                Assert.Null(rowAfter.CuerpoTexto);
             }
         }
         finally
@@ -822,6 +883,22 @@ public sealed class OutboxConcurrencyAndPolicyTests
             },
         ],
     };
+
+    private static NotificationOutboxService CreateNotifier(
+        HarrysDbContext db,
+        string appCs,
+        IOptions<SmtpOptions> options,
+        TimeProvider timeProvider)
+    {
+        var services = new ServiceCollection();
+        services.AddDbContext<HarrysDbContext>(o => o.UseNpgsql(appCs));
+        var provider = services.BuildServiceProvider();
+        return new NotificationOutboxService(
+            db,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            options,
+            timeProvider);
+    }
 
     private static HarrysDbContext CreateContext(string connectionString) =>
         new(new DbContextOptionsBuilder<HarrysDbContext>().UseNpgsql(connectionString).Options);

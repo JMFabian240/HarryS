@@ -8,15 +8,31 @@ using Microsoft.Extensions.Options;
 
 namespace Harrys.Api.Modules.Notifications.Services;
 
-public sealed class OutboxProcessor(
+public sealed partial class OutboxProcessor(
     HarrysDbContext db,
     IEmailSender emailSender,
     IOptions<SmtpOptions> smtpOptions,
-    TimeProvider timeProvider) : IOutboxProcessor
+    TimeProvider timeProvider,
+    ILogger<OutboxProcessor> logger) : IOutboxProcessor
 {
     private const int MaxDeliveryAttempts = 5;
     private const int DefaultRetentionDays = 30;
     private static readonly TimeSpan FallbackDeferralDelay = TimeSpan.FromMinutes(15);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to evaluate or emit SMTP quota alert")]
+    private partial void LogQuotaAlertFailed(Exception exception);
+
+    private sealed class ActiveClaim(ClaimedOutboxItem item)
+    {
+        public ClaimedOutboxItem Item { get; set; } = item;
+    }
+
+    private enum MutationResult
+    {
+        LeaseLost,
+        FailedPermanent,
+        RetriedDeferred,
+    }
 
     private sealed record ClaimedOutboxItem(
         long Id,
@@ -99,11 +115,12 @@ public sealed class OutboxProcessor(
                 }
             }
 
+            var active = new ActiveClaim(item);
             try
             {
-                if (item.ExpiraEn.HasValue && item.ExpiraEn.Value <= nowUtc)
+                if (active.Item.ExpiraEn.HasValue && active.Item.ExpiraEn.Value <= nowUtc)
                 {
-                    if (await MarkExpiredAsync(item, ct))
+                    if (await MarkExpiredAsync(active.Item, ct))
                     {
                         expired++;
                     }
@@ -111,9 +128,9 @@ public sealed class OutboxProcessor(
                     continue;
                 }
 
-                if (string.IsNullOrWhiteSpace(item.DestinatarioEmail))
+                if (string.IsNullOrWhiteSpace(active.Item.DestinatarioEmail))
                 {
-                    if (await RecordPermanentFailureAsync(item, "Destinatario vacío en outbox.", ct))
+                    if (await RecordPermanentFailureAsync(active.Item, "Destinatario vacío en outbox.", ct))
                     {
                         failed++;
                     }
@@ -126,28 +143,28 @@ public sealed class OutboxProcessor(
 
                 if (availableProviders.Count == 0)
                 {
-                    var nextReset = CapAtExpiry(ComputeEarliestReset(availabilities, nowUtc), item.ExpiraEn);
-                    await DeferWithoutConsumingAttemptAsync(item, nextReset, ct);
+                    var nextReset = CapAtExpiry(ComputeEarliestReset(availabilities, nowUtc), active.Item.ExpiraEn);
+                    await DeferWithoutConsumingAttemptAsync(active.Item, nextReset, ct);
                     deferred++;
                     continue;
                 }
 
                 var totalRemainingDaily = availableProviders.Sum(a => a.RemainingDaily);
-                if (string.Equals(item.Prioridad, EmailPriorities.P2, StringComparison.Ordinal) &&
+                if (string.Equals(active.Item.Prioridad, EmailPriorities.P2, StringComparison.Ordinal) &&
                     totalRemainingDaily <= options.P1Reserve)
                 {
-                    var nextReset = CapAtExpiry(ComputeEarliestDailyReset(availabilities, nowUtc), item.ExpiraEn);
-                    await DeferWithoutConsumingAttemptAsync(item, nextReset, ct);
+                    var nextReset = CapAtExpiry(ComputeEarliestDailyReset(availabilities, nowUtc), active.Item.ExpiraEn);
+                    await DeferWithoutConsumingAttemptAsync(active.Item, nextReset, ct);
                     deferred++;
                     continue;
                 }
 
                 var message = new EmailMessage(
-                    item.DestinatarioEmail,
-                    item.Asunto,
-                    item.CuerpoTexto ?? string.Empty);
+                    active.Item.DestinatarioEmail,
+                    active.Item.Asunto,
+                    active.Item.CuerpoTexto ?? string.Empty);
 
-                var outcome = await SendWithCascadeAsync(item, message, availabilities, availableProviders, options, leaseHalfLife, nowUtc, ct);
+                var outcome = await SendWithCascadeAsync(active, message, availabilities, availableProviders, options, leaseHalfLife, nowUtc, ct);
                 switch (outcome)
                 {
                     case CascadeOutcome.Sent:
@@ -173,20 +190,21 @@ public sealed class OutboxProcessor(
             }
             catch (ArgumentException ex)
             {
-                // Header/encoding validation errors on persisted rows (PS-19) are permanent, not retryable.
-                if (await RecordPermanentFailureAsync(item, ex.Message, ct))
+                // PR11-R2-C1: active.Item always holds the latest renewed LeaseUntilUtc.
+                if (await RecordPermanentFailureAsync(active.Item, ex.Message, ct))
                 {
                     failed++;
                 }
             }
             catch (Exception ex)
             {
-                var permanent = await RecordTransientFailureAsync(item, ex.Message, timeProvider.GetUtcNow(), ct);
-                if (permanent)
+                // PR11-R2-W1: Distinguish LeaseLost from RetriedDeferred so metrics stay accurate.
+                var mutation = await RecordTransientFailureAsync(active.Item, ex.Message, timeProvider.GetUtcNow(), ct);
+                if (mutation == MutationResult.FailedPermanent)
                 {
                     failed++;
                 }
-                else
+                else if (mutation == MutationResult.RetriedDeferred)
                 {
                     deferred++;
                 }
@@ -418,7 +436,7 @@ public sealed class OutboxProcessor(
     }
 
     private async Task<CascadeOutcome> SendWithCascadeAsync(
-        ClaimedOutboxItem item,
+        ActiveClaim active,
         EmailMessage message,
         IReadOnlyList<ProviderAvailability> allAvailabilities,
         IReadOnlyList<ProviderAvailability> availableProviders,
@@ -427,30 +445,30 @@ public sealed class OutboxProcessor(
         DateTimeOffset nowUtc,
         CancellationToken ct)
     {
-        var currentItem = item;
-        var isP2 = string.Equals(currentItem.Prioridad, EmailPriorities.P2, StringComparison.Ordinal);
+        var isP2 = string.Equals(active.Item.Prioridad, EmailPriorities.P2, StringComparison.Ordinal);
+        DateTimeOffset? nextResetAfterCascade = null;
 
         for (var idx = 0; idx < availableProviders.Count; idx++)
         {
             var candidate = availableProviders[idx];
             var attemptNow = timeProvider.GetUtcNow();
 
-            if (currentItem.ExpiraEn.HasValue && currentItem.ExpiraEn.Value <= attemptNow)
+            if (active.Item.ExpiraEn.HasValue && active.Item.ExpiraEn.Value <= attemptNow)
             {
-                await MarkExpiredAsync(currentItem, ct);
-                return CascadeOutcome.Expired;
+                var expiredMarked = await MarkExpiredAsync(active.Item, ct);
+                return expiredMarked ? CascadeOutcome.Expired : CascadeOutcome.LeaseLost;
             }
 
-            // PR11-C2: Verify/renew lease before cascading to subsequent providers (or when close to expiry).
-            if (idx > 0 || currentItem.LeaseUntilUtc - attemptNow <= leaseHalfLife)
+            // PR11-C2 / PR11-R2-C1: Update active.Item in place so outer catch blocks always see the renewed lease.
+            if (idx > 0 || active.Item.LeaseUntilUtc - attemptNow <= leaseHalfLife)
             {
                 var renewedUntil = attemptNow.AddMinutes(options.OutboxLeaseMinutes);
-                if (!await TryRenewLeaseAsync(currentItem.Id, currentItem.LeaseUntilUtc, renewedUntil, ct))
+                if (!await TryRenewLeaseAsync(active.Item.Id, active.Item.LeaseUntilUtc, renewedUntil, ct))
                 {
                     return CascadeOutcome.LeaseLost;
                 }
 
-                currentItem = currentItem with { LeaseUntilUtc = renewedUntil };
+                active.Item = active.Item with { LeaseUntilUtc = renewedUntil };
             }
 
             // PR11-W2: Re-evaluate P1_RESERVE on remaining providers after a failover.
@@ -459,8 +477,8 @@ public sealed class OutboxProcessor(
                 var remainingAfterFailover = availableProviders.Skip(idx).Sum(a => a.RemainingDaily);
                 if (remainingAfterFailover <= options.P1Reserve)
                 {
-                    var nextReset = CapAtExpiry(ComputeEarliestDailyReset(allAvailabilities, attemptNow), currentItem.ExpiraEn);
-                    await DeferWithoutConsumingAttemptAsync(currentItem, nextReset, ct);
+                    var nextReset = CapAtExpiry(ComputeEarliestDailyReset(allAvailabilities, attemptNow), active.Item.ExpiraEn);
+                    await DeferWithoutConsumingAttemptAsync(active.Item, nextReset, ct);
                     return CascadeOutcome.AllQuotaExhausted;
                 }
             }
@@ -468,38 +486,51 @@ public sealed class OutboxProcessor(
             var sendResult = await emailSender.SendAsync(candidate.Options, message, ct);
             if (sendResult.Outcome == EmailSendOutcome.Sent)
             {
-                var updated = await MarkSentAndIncrementQuotaAsync(currentItem, candidate.Options, options, timeProvider.GetUtcNow(), ct);
+                var updated = await MarkSentAndIncrementQuotaAsync(active.Item, candidate.Options, options, timeProvider.GetUtcNow(), ct);
                 return updated ? CascadeOutcome.Sent : CascadeOutcome.LeaseLost;
             }
 
             if (sendResult.Outcome == EmailSendOutcome.DailyQuotaExhausted)
             {
-                await MarkProviderQuotaExhaustedAsync(candidate.Options.Name, candidate.Window.NextDailyResetUtc, timeProvider.GetUtcNow(), ct);
+                var resetUntil = candidate.Window.NextDailyResetUtc;
+                nextResetAfterCascade = nextResetAfterCascade is null || resetUntil < nextResetAfterCascade
+                    ? resetUntil
+                    : nextResetAfterCascade;
+                await MarkProviderQuotaExhaustedAsync(candidate.Options.Name, resetUntil, timeProvider.GetUtcNow(), ct);
                 continue;
             }
 
             if (sendResult.Outcome == EmailSendOutcome.MonthlyQuotaExhausted)
             {
-                await MarkProviderQuotaExhaustedAsync(candidate.Options.Name, candidate.Window.NextMonthlyResetUtc, timeProvider.GetUtcNow(), ct);
+                var resetUntil = candidate.Window.NextMonthlyResetUtc;
+                nextResetAfterCascade = nextResetAfterCascade is null || resetUntil < nextResetAfterCascade
+                    ? resetUntil
+                    : nextResetAfterCascade;
+                await MarkProviderQuotaExhaustedAsync(candidate.Options.Name, resetUntil, timeProvider.GetUtcNow(), ct);
                 continue;
             }
 
             if (sendResult.Outcome == EmailSendOutcome.PermanentFailure)
             {
-                var marked = await RecordPermanentFailureAsync(currentItem, sendResult.SanitizedError, ct);
+                var marked = await RecordPermanentFailureAsync(active.Item, sendResult.SanitizedError, ct);
                 return marked ? CascadeOutcome.FailedPermanent : CascadeOutcome.LeaseLost;
             }
 
-            var permanent = await RecordTransientFailureAsync(
-                currentItem,
+            var mutation = await RecordTransientFailureAsync(
+                active.Item,
                 sendResult.SanitizedError,
                 timeProvider.GetUtcNow(),
                 ct);
-            return permanent ? CascadeOutcome.FailedPermanent : CascadeOutcome.RetriedDeferred;
+            return mutation switch
+            {
+                MutationResult.FailedPermanent => CascadeOutcome.FailedPermanent,
+                MutationResult.RetriedDeferred => CascadeOutcome.RetriedDeferred,
+                _ => CascadeOutcome.LeaseLost,
+            };
         }
 
-        var earliest = ComputeEarliestReset(allAvailabilities, nowUtc);
-        await DeferWithoutConsumingAttemptAsync(currentItem, CapAtExpiry(earliest, currentItem.ExpiraEn), ct);
+        var fallbackReset = nextResetAfterCascade ?? ComputeEarliestReset(allAvailabilities, nowUtc);
+        await DeferWithoutConsumingAttemptAsync(active.Item, CapAtExpiry(fallbackReset, active.Item.ExpiraEn), ct);
         return CascadeOutcome.AllQuotaExhausted;
     }
 
@@ -590,9 +621,10 @@ public sealed class OutboxProcessor(
             {
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 db.ChangeTracker.Clear();
+                LogQuotaAlertFailed(ex);
             }
         }
 
@@ -745,7 +777,7 @@ public sealed class OutboxProcessor(
         }
     }
 
-    private async Task<bool> RecordTransientFailureAsync(
+    private async Task<MutationResult> RecordTransientFailureAsync(
         ClaimedOutboxItem item,
         string? rawError,
         DateTimeOffset nowUtc,
@@ -768,7 +800,7 @@ public sealed class OutboxProcessor(
             if (outboxRow is null)
             {
                 await tx.CommitAsync(ct);
-                return false;
+                return MutationResult.LeaseLost;
             }
 
             var nextIntentos = (short)(outboxRow.Intentos + 1);
@@ -791,7 +823,7 @@ public sealed class OutboxProcessor(
 
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
-            return isPermanent;
+            return isPermanent ? MutationResult.FailedPermanent : MutationResult.RetriedDeferred;
         }
         finally
         {
