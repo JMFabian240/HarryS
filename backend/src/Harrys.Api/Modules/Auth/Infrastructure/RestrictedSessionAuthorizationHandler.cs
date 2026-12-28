@@ -19,20 +19,10 @@ public sealed class UnrestrictedSessionAuthorizationHandler : AuthorizationHandl
         }
 
         // Fail-closed per S-26, PS-39, and PS-14: missing or unexpected claim values deny access.
-        if (context.User.IsInRole("ADMIN"))
+        var restrictionCode = context.User.GetSessionRestrictionErrorCode();
+        if (restrictionCode is not null)
         {
-            var totpClaim = context.User.FindFirst(HarrysClaimTypes.TotpActivo)?.Value;
-            if (!string.Equals(totpClaim, "true", StringComparison.OrdinalIgnoreCase))
-            {
-                context.Fail(new AuthorizationFailureReason(this, ErrorCodes.TotpRequerido));
-                return Task.CompletedTask;
-            }
-        }
-
-        var mustChangeClaim = context.User.FindFirst(HarrysClaimTypes.DebeCambiarPassword)?.Value;
-        if (!string.Equals(mustChangeClaim, "false", StringComparison.OrdinalIgnoreCase))
-        {
-            context.Fail(new AuthorizationFailureReason(this, ErrorCodes.CambioPasswordRequerido));
+            context.Fail(new AuthorizationFailureReason(this, restrictionCode));
             return Task.CompletedTask;
         }
 

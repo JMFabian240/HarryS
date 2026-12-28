@@ -25,14 +25,18 @@ public static class AvisosEndpoints
                         statusCode: StatusCodes.Status401Unauthorized);
                 }
 
-                currentUserId = parsedUserId;
+                // PR14-W2 / PS-39 / PS-14: restricted sessions only see public global avisos.
+                if (ctx.User.GetSessionRestrictionErrorCode() is null)
+                {
+                    currentUserId = parsedUserId;
+                }
             }
 
             var items = await service.ListarAvisosAsync(currentUserId, ct);
             return Results.Ok(items);
         })
         .AllowAnonymous()
-        .RequireRateLimiting(RateLimitPolicyNames.AvisosLectura);
+        .RequireRateLimiting(RateLimitPolicyNames.ClienteLectura);
 
         group.MapPatch("/{avisoId:long}/leer", async (long avisoId, HttpContext ctx, IAvisosService service, CancellationToken ct) =>
         {
